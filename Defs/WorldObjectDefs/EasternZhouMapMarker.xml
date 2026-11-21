@@ -1,0 +1,47 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+  <WorldObjectDef>
+    <defName>RimHistory_EasternZhouMapMarker</defName>
+    <label>历史地点</label>
+    <description>先秦剧本的历史地点标记。</description>
+    <worldObjectClass>RimHistory.Core.EasternZhouMapMarker</worldObjectClass>
+    <texture>World/WorldObjects/DefaultSettlement</texture>
+    <expandingIcon>true</expandingIcon>
+    <expandingIconTexture>World/WorldObjects/Expanding/Town</expandingIconTexture>
+    <expandingIconPriority>80</expandingIconPriority>
+    <canHaveMap>false</canHaveMap>
+  </WorldObjectDef>
+  <WorldObjectDef>
+    <defName>HR_MapMarker_Town</defName>
+    <label>历史乡镇示例</label>
+    <description>Historical map marker for a small town.</description>
+    <worldObjectClass>RimHistory.Core.EasternZhouMapMarker</worldObjectClass>
+    <texture>World/WorldObjects/Camp</texture>
+    <expandingIcon>true</expandingIcon>
+    <expandingIconTexture>World/WorldObjects/Expanding/RimHistoryTown</expandingIconTexture>
+    <expandingIconPriority>80</expandingIconPriority>
+    <canHaveMap>false</canHaveMap>
+  </WorldObjectDef>
+  <WorldObjectDef>
+    <defName>HR_MapMarker_City</defName>
+    <label>历史大城市示例</label>
+    <description>Historical map marker for a major walled city.</description>
+    <worldObjectClass>RimHistory.Core.EasternZhouMapMarker</worldObjectClass>
+    <texture>World/WorldObjects/DefaultSettlement</texture>
+    <expandingIcon>true</expandingIcon>
+    <expandingIconTexture>World/WorldObjects/Expanding/Town</expandingIconTexture>
+    <expandingIconPriority>80</expandingIconPriority>
+    <canHaveMap>false</canHaveMap>
+  </WorldObjectDef>
+  <WorldObjectDef>
+    <defName>HR_MapMarker_MountainPeak</defName>
+    <label>山峰</label>
+    <description>Named mountain peak or historically significant mountain landmark.</description>
+    <worldObjectClass>RimHistory.Core.EasternZhouMapMarker</worldObjectClass>
+    <texture>World/HR/MountainPeak</texture>
+    <expandingIcon>true</expandingIcon>
+    <expandingIconTexture>World/WorldObjects/Expanding/MountainPeak</expandingIconTexture>
+    <expandingIconPriority>80</expandingIconPriority>
+    <canHaveMap>false</canHaveMap>
+  </WorldObjectDef>
+</Defs>

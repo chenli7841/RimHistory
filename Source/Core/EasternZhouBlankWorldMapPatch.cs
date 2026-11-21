@@ -11,10 +11,20 @@ namespace RimHistory.Core
     [HarmonyPatch(typeof(WorldGenerator), nameof(WorldGenerator.GenerateWorld))]
     internal static class EasternZhouBlankWorldMapPatch
     {
+        [HarmonyPriority(Priority.Last)]
         private static void Postfix(World __result)
         {
-            if (Find.Scenario == null || Find.Scenario.name != "先秦") return;
-            if (__result?.grid?.Surface == null) return;
+            if (Find.Scenario == null || Find.Scenario.name != "先秦")
+            {
+                Log.Message("[RimHistory] Skipped Eastern Zhou world map pass; active scenario is '"
+                    + (Find.Scenario?.name ?? "<none>") + "'.");
+                return;
+            }
+            if (__result?.grid?.Surface == null)
+            {
+                Log.Warning("[RimHistory] Skipped Eastern Zhou map locations because the generated world has no surface grid.");
+                return;
+            }
 
             BiomeDef biome = DefDatabase<BiomeDef>.GetNamedSilentFail("TemperateForest");
             if (biome == null || biome.impassable || !biome.canBuildBase)
@@ -67,6 +77,8 @@ namespace RimHistory.Core
                     Log.Message("[RimHistory] Removed " + generatedSettlements.Count
                         + " randomly generated settlement(s) for 先秦.");
                 }
+
+                EasternZhouMapLocationPlacer.Place(__result, EasternZhouWorldMapSettings.GetCurrentSettings());
 
                 __result.pathGrid?.RecalculateAllLayersPathCosts();
                 Log.Message("[RimHistory] Replaced the random surface with a uniform TemperateForest template for 先秦.");

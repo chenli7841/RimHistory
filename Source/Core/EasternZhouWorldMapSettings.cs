@@ -18,6 +18,7 @@ namespace RimHistory.Core
         public double maxLatitude;
         public double minLongitude;
         public double maxLongitude;
+        public List<EasternZhouMapLocation> locations = new List<EasternZhouMapLocation>();
 
         public override IEnumerable<string> ConfigErrors()
         {
@@ -31,7 +32,26 @@ namespace RimHistory.Core
                 yield return "Latitude bounds must be ordered and within -90..90.";
             if (minLongitude < -180d || maxLongitude > 180d || minLongitude >= maxLongitude)
                 yield return "Longitude bounds must be ordered and within -180..180.";
+            foreach (EasternZhouMapLocation location in locations ?? new List<EasternZhouMapLocation>())
+            {
+                if (location == null) continue;
+                if (string.IsNullOrWhiteSpace(location.defName)) yield return "Each map location requires a landmark defName.";
+                if (string.IsNullOrWhiteSpace(location.label)) yield return "Each map location requires a label.";
+                if (location.latitude < -90d || location.latitude > 90d) yield return "Map location latitude must be within -90..90.";
+                if (location.longitude < -180d || location.longitude > 180d) yield return "Map location longitude must be within -180..180.";
+            }
         }
+    }
+
+    public sealed class EasternZhouMapLocation
+    {
+        public string defName;
+        public string label;
+        public string description;
+        public double longitude;
+        public double latitude;
+        public WorldObjectDef worldObjectDef;
+        public FactionDef factionDef;
     }
 
     internal static class EasternZhouWorldMapSettings

@@ -16,8 +16,218 @@
     <centerLongitude>111.5</centerLongitude>
     <minLatitude>31</minLatitude>
     <maxLatitude>37</maxLatitude>
-    <minLongitude>106</minLongitude>
-    <maxLongitude>126</maxLongitude>
+    <minLongitude>104</minLongitude>
+    <maxLongitude>122</maxLongitude>
+    <locations>
+      <li Class="RimHistory.Core.EasternZhouMapLocation">
+        <defName>HR_Landmark_Haojing</defName>
+        <label>镐京（西安）</label>
+        <description>所属派系：周王室（西周国都遗址）</description>
+        <longitude>108.7600</longitude>
+        <latitude>34.2200</latitude>
+        <factionDef>Faction_Royal</factionDef>
+      </li>
+      <li Class="RimHistory.Core.EasternZhouMapLocation">
+        <defName>HR_Landmark_AnKang</defName>
+        <label>安康</label>
+        <description>秦国/楚国</description>
+        <longitude>109.040350</longitude>
+        <latitude>32.697272</latitude>
+        <worldObjectDef>HR_MapMarker_Town</worldObjectDef>
+        <factionDef>Faction_Chu</factionDef>
+      </li>
+      <li Class="RimHistory.Core.EasternZhouMapLocation">
+        <defName>HR_Landmark_Shiyan</defName>
+        <label>庸（十堰）</label>
+        <description>秦国/楚国之间</description>
+        <longitude>110.78172</longitude>
+        <latitude>32.60641</latitude>
+        <worldObjectDef>HR_MapMarker_Town</worldObjectDef>
+        <factionDef>Faction_Locals</factionDef>
+      </li>
+      <li Class="RimHistory.Core.EasternZhouMapLocation">
+        <defName>HR_Landmark_Hanzhongeast</defName>
+        <label>巴（汉中）</label>
+        <description>巴国</description>
+        <longitude>107.36708</longitude>
+        <latitude>33.15916</latitude>
+        <worldObjectDef>HR_MapMarker_Town</worldObjectDef>
+        <factionDef>Faction_Locals</factionDef>
+      </li>
+      <li Class="RimHistory.Core.EasternZhouMapLocation">
+        <defName>HR_Landmark_Nanyang</defName>
+        <label>申（南阳）</label>
+        <description>楚国</description>
+        <longitude>112.49335</longitude>
+        <latitude>33.03363</latitude>
+        <worldObjectDef>HR_MapMarker_Town</worldObjectDef>
+        <factionDef>Faction_Locals</factionDef>
+      </li>
+      <li Class="RimHistory.Core.EasternZhouMapLocation">
+        <defName>HR_Landmark_Shangluo</defName>
+        <label>商洛</label>
+        <description>秦国/晋国之间</description>
+        <longitude>109.95393</longitude>
+        <latitude>33.85787</latitude>
+        <worldObjectDef>HR_MapMarker_Town</worldObjectDef>
+        <factionDef>Faction_Locals</factionDef>
+      </li>
+      <li Class="RimHistory.Core.EasternZhouMapLocation">
+        <defName>HR_Landmark_Xiangyang</defName>
+        <label>邓（襄阳）</label>
+        <description>楚国</description>
+        <longitude>112.10466</longitude>
+        <latitude>32.04247</latitude>
+        <worldObjectDef>HR_MapMarker_Town</worldObjectDef>
+        <factionDef>Faction_Locals</factionDef>
+      </li>
+      <li Class="RimHistory.Core.EasternZhouMapLocation">
+        <defName>HR_Landmark_Luoyi</defName>
+        <label>洛邑（洛阳）</label>
+        <description>所属派系：周王室（国都）</description>
+        <longitude>112.437111</longitude>
+        <latitude>34.674611</latitude>
+        <worldObjectDef>HR_MapMarker_City</worldObjectDef>
+        <factionDef>Faction_Royal</factionDef>
+      </li>
+      <li Class="RimHistory.Core.EasternZhouMapLocation">
+        <defName>HR_Landmark_Linzi</defName>
+        <label>临淄（淄博）</label>
+        <description>所属派系：齐国（国都）</description>
+        <longitude>118.3500</longitude>
+        <latitude>36.8200</latitude>
+        <worldObjectDef>HR_MapMarker_City</worldObjectDef>
+        <factionDef>Faction_Qi</factionDef>
+      </li>
+      <li Class="RimHistory.Core.EasternZhouMapLocation">
+        <defName>HR_Landmark_Qufu</defName>
+        <label>曲阜（济宁）</label>
+        <description>所属派系：鲁国（国都）</description>
+        <longitude>116.99</longitude>
+        <latitude>35.60</latitude>
+        <worldObjectDef>HR_MapMarker_City</worldObjectDef>
+        <factionDef>Faction_Lu</factionDef>
+      </li>
+      <li Class="RimHistory.Core.EasternZhouMapLocation">
+        <defName>HR_Landmark_Xinzheng</defName>
+        <label>新郑</label>
+        <description>所属派系：郑国（国都）</description>
+        <longitude>113.74</longitude>
+        <latitude>34.4</latitude>
+        <worldObjectDef>HR_MapMarker_City</worldObjectDef>
+        <factionDef>Faction_Zheng</factionDef>
+      </li>
+      <li Class="RimHistory.Core.EasternZhouMapLocation">
+        <defName>HR_Landmark_Shangqiu</defName>
+        <label>商丘</label>
+        <description>所属派系：宋国（国都）</description>
+        <longitude>115.65</longitude>
+        <latitude>34.42</latitude>
+        <worldObjectDef>HR_MapMarker_City</worldObjectDef>
+        <factionDef>Faction_Locals</factionDef>
+      </li>
+
+      <li Class="RimHistory.Core.EasternZhouMapLocation">
+        <defName>HR_Landmark_Xintian</defName>
+        <label>新田（临汾）</label>
+        <description>所属派系：晋国。新田作为晋都的年代晚于本剧本范围，故此处不标为国都。</description>
+        <longitude>111.3700</longitude>
+        <latitude>35.62</latitude>
+        <worldObjectDef>HR_MapMarker_City</worldObjectDef>
+        <factionDef>Faction_Jin</factionDef>
+      </li>
+      <li Class="RimHistory.Core.EasternZhouMapLocation">
+        <defName>HR_Landmark_Yongcheng</defName>
+        <label>雍城（宝鸡）</label>
+        <description>所属派系：秦国。雍城成为秦都的年代晚于本剧本范围，故此处不标为国都。</description>
+        <longitude>107.38</longitude>
+        <latitude>34.46</latitude>
+        <worldObjectDef>HR_MapMarker_City</worldObjectDef>
+        <factionDef>Faction_Qin</factionDef>
+      </li>
+      <li Class="RimHistory.Core.EasternZhouMapLocation">
+        <defName>HR_Landmark_Yingdu</defName>
+        <label>郢都（荆州）</label>
+        <description>所属派系：楚国。郢成为楚都的年代晚于本剧本范围，故此处不标为国都。</description>
+        <longitude>112.2</longitude>
+        <latitude>30.35</latitude>
+        <worldObjectDef>HR_MapMarker_City</worldObjectDef>
+        <factionDef>Faction_Chu</factionDef>
+      </li>
+      <li Class="RimHistory.Core.EasternZhouMapLocation">
+        <defName>HR_Landmark_Jicheng</defName>
+        <label>蓟城（北京）</label>
+        <description>未知据点</description>
+        <longitude>116.32</longitude>
+        <latitude>39.9</latitude>
+        <worldObjectDef>HR_MapMarker_City</worldObjectDef>
+        <factionDef>Faction_Locals</factionDef>
+      </li>
+      <li Class="RimHistory.Core.EasternZhouMapLocation">
+        <defName>HR_Landmark_Wudu</defName>
+        <label>吴都（苏州）</label>
+        <description>未知据点</description>
+        <longitude>120.62</longitude>
+        <latitude>31.32</latitude>
+        <worldObjectDef>HR_MapMarker_City</worldObjectDef>
+        <factionDef>Faction_Locals</factionDef>
+      </li>
+      <li Class="RimHistory.Core.EasternZhouMapLocation">
+        <defName>HR_Landmark_Kuaiji</defName>
+        <label>会稽（绍兴）</label>
+        <description>未知据点</description>
+        <longitude>120.58</longitude>
+        <latitude>30</latitude>
+        <worldObjectDef>HR_MapMarker_City</worldObjectDef>
+        <factionDef>Faction_Locals</factionDef>
+      </li>
+      <li Class="RimHistory.Core.EasternZhouMapLocation">
+        <defName>HR_Landmark_Chen</defName>
+        <label>陈（周口）</label>
+        <description>所属政权：陈国（国都）</description>
+        <longitude>114.88</longitude>
+        <latitude>33.78</latitude>
+        <worldObjectDef>HR_MapMarker_City</worldObjectDef>
+        <factionDef>Faction_Locals</factionDef>
+      </li>
+      <li Class="RimHistory.Core.EasternZhouMapLocation">
+        <defName>HR_Landmark_Shangcai</defName>
+        <label>上蔡（驻马店）</label>
+        <description>所属政权：蔡国（国都）</description>
+        <longitude>114.27</longitude>
+        <latitude>33.26</latitude>
+        <worldObjectDef>HR_MapMarker_City</worldObjectDef>
+        <factionDef>Faction_Locals</factionDef>
+      </li>
+      <li Class="RimHistory.Core.EasternZhouMapLocation">
+        <defName>HR_Landmark_Diqiu</defName>
+        <label>帝丘（濮阳）</label>
+        <description>所属派系：卫国。</description>
+        <longitude>115.03</longitude>
+        <latitude>35.76</latitude>
+        <worldObjectDef>HR_MapMarker_City</worldObjectDef>
+        <factionDef>Faction_Wei</factionDef>
+      </li>
+
+      <li Class="RimHistory.Core.EasternZhouMapLocation">
+        <defName>HR_Landmark_Wudangshan</defName>
+        <label>武当山</label>
+        <description>武当山主峰</description>
+        <longitude>111.04221</longitude>
+        <latitude>32.39757</latitude>
+        <worldObjectDef>HR_MapMarker_MountainPeak</worldObjectDef>
+      </li>
+      <li Class="RimHistory.Core.EasternZhouMapLocation">
+        <defName>HR_Landmark_Lishan</defName>
+        <label>骊山</label>
+        <description>传说中的烽火戏诸侯</description>
+        <longitude>109.23933</longitude>
+        <latitude>34.30720</latitude>
+        <worldObjectDef>HR_MapMarker_MountainPeak</worldObjectDef>
+      </li>
+
+
+    </locations>
   </RimHistory.Core.EasternZhouWorldMapSettingsDef>
   <FactionDef ParentName="OutlanderFactionBase">
     <defName>Faction_Royal</defName>
