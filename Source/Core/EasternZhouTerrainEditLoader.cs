@@ -1,0 +1,380 @@
+using RimWorld;
+using RimWorld.Planet;
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Xml;
+using UnityEngine;
+using Verse;
+
+namespace RimHistory.Core
+{
+    internal static class EasternZhouTerrainEditLoader
+    {
+        private const double MaximumTileDistanceDegrees = 5d;
+        private static readonly CultureInfo Invariant = CultureInfo.InvariantCulture;
+
+        public static void Apply(World world, EasternZhouWorldMapSettingsDef settings)
+        {
+            if (world?.grid?.Surface == null || settings == null) return;
+
+            string path = Path.Combine(GenFilePaths.ConfigFolderPath,
+                "HistoricalRimWorld", "MapEdits", "HR_Scenario_EasternZhou_770BCE.xml");
+            if (!File.Exists(path))
+            {
+                Log.Warning("[RimHistory] Eastern Zhou terrain edits were not found at " + path + ".");
+                return;
+            }
+
+            try
+            {
+                XmlDocument document = new XmlDocument { XmlResolver = null };
+                document.Load(path);
+                XmlElement root = document.DocumentElement;
+                if (root == null || root.Name != "HistoricalMapEdits")
+                    throw new InvalidDataException("The root element must be HistoricalMapEdits.");
+
+                XmlNodeList entries = root.SelectNodes("TerrainOverride");
+                if (entries == null || entries.Count == 0)
+                {
+                    Log.Warning("[RimHistory] Eastern Zhou map edit file contains no TerrainOverride entries.");
+                    return;
+                }
+
+                var projection = new AzimuthalEquidistantProjection(
+                    settings.centerLatitude, settings.centerLongitude);
+                TileSpatialIndex tileIndex = new TileSpatialIndex(world);
+                HashSet<int> occupiedTiles = new HashSet<int>();
+                int applied = 0;
+                int skipped = 0;
+
+                foreach (XmlNode node in entries)
+                {
+                    XmlElement entry = node as XmlElement;
+                    if (entry == null
+                        || !double.TryParse(entry.GetAttribute("longitude"), NumberStyles.Float, Invariant, out double longitude)
+                        || !double.TryParse(entry.GetAttribute("latitude"), NumberStyles.Float, Invariant, out double latitude)
+                        || longitude < -180d || longitude > 180d || latitude < -90d || latitude > 90d
+                        || !Enum.TryParse(entry.GetAttribute("terrain"), false, out Hilliness terrain)
+                        || !Enum.IsDefined(typeof(Hilliness), terrain))
+                    {
+                        skipped++;
+                        continue;
+                    }
+
+                    var point = projection.Project(latitude, longitude);
+                    var projected = projection.Unproject(
+                        point.degreeX * settings.scaleFactor, point.degreeY * settings.scaleFactor);
+                    int tileId = tileIndex.FindNearest(projected.historicalLongitude,
+                        projected.historicalLatitude, out double distance);
+                    if (tileId < 0 || distance > MaximumTileDistanceDegrees || !occupiedTiles.Add(tileId))
+                    {
+                        skipped++;
+                        continue;
+                    }
+
+                    world.grid.Surface.Tiles[tileId].hilliness = terrain;
+                    applied++;
+                }
+
+                int appliedBiomes = ApplyBiomeOverrides(world, settings, projection, tileIndex,
+                    root.SelectNodes("BiomeOverride"), out int skippedBiomes);
+                int appliedRivers = ApplyRiverPaths(world, settings, projection, tileIndex,
+                    root.SelectNodes("RiverPath"), out int skippedRivers);
+                world.pathGrid?.RecalculateAllLayersPathCosts();
+                world.renderer?.SetAllLayersDirty();
+
+                Log.Message("[RimHistory] Applied " + applied + " terrain override(s), "
+                    + appliedBiomes + " biome override(s), and "
+                    + appliedRivers + " river path(s) from the Eastern Zhou map edit file"
+                    + (skipped + skippedBiomes + skippedRivers == 0 ? "." : "; skipped " + skipped
+                        + " terrain, " + skippedBiomes + " biome, and " + skippedRivers + " river entry(s)."));
+            }
+            catch (Exception exception)
+            {
+                Log.Warning("[RimHistory] Could not load Eastern Zhou terrain edits: "
+                    + exception.GetBaseException().Message);
+            }
+        }
+
+        private static int ApplyBiomeOverrides(World world, EasternZhouWorldMapSettingsDef settings,
+            AzimuthalEquidistantProjection projection, TileSpatialIndex tileIndex,
+            XmlNodeList entries, out int skipped)
+        {
+            skipped = 0;
+            int applied = 0;
+            HashSet<int> occupiedTiles = new HashSet<int>();
+            foreach (XmlNode node in entries ?? new XmlDocument().ChildNodes)
+            {
+                XmlElement entry = node as XmlElement;
+                if (entry == null
+                    || !double.TryParse(entry.GetAttribute("longitude"), NumberStyles.Float, Invariant, out double longitude)
+                    || !double.TryParse(entry.GetAttribute("latitude"), NumberStyles.Float, Invariant, out double latitude)
+                    || longitude < -180d || longitude > 180d || latitude < -90d || latitude > 90d)
+                {
+                    skipped++;
+                    continue;
+                }
+
+                string biomeDefName = entry.GetAttribute("biome");
+                BiomeDef biome = DefDatabase<BiomeDef>.GetNamedSilentFail(biomeDefName);
+                if (biome == null)
+                {
+                    skipped++;
+                    Log.Warning("[RimHistory] Skipped Eastern Zhou biome override with missing BiomeDef '"
+                        + biomeDefName + "'.");
+                    continue;
+                }
+
+                var point = projection.Project(latitude, longitude);
+                var projected = projection.Unproject(
+                    point.degreeX * settings.scaleFactor, point.degreeY * settings.scaleFactor);
+                int tileId = tileIndex.FindNearest(projected.historicalLongitude,
+                    projected.historicalLatitude, out double distance);
+                if (tileId < 0 || distance > MaximumTileDistanceDegrees || !occupiedTiles.Add(tileId))
+                {
+                    skipped++;
+                    continue;
+                }
+
+                Tile tile = world.grid.Surface.Tiles[tileId];
+                if (tile == null)
+                {
+                    skipped++;
+                    continue;
+                }
+                tile.PrimaryBiome = biome;
+                applied++;
+            }
+            return applied;
+        }
+
+        private static int ApplyRiverPaths(World world, EasternZhouWorldMapSettingsDef settings,
+            AzimuthalEquidistantProjection projection, TileSpatialIndex tileIndex,
+            XmlNodeList entries, out int skipped)
+        {
+            skipped = 0;
+            int applied = 0;
+            foreach (XmlNode node in entries ?? new XmlDocument().ChildNodes)
+            {
+                XmlElement entry = node as XmlElement;
+                if (entry == null) continue;
+                string id = entry.GetAttribute("id");
+                string riverDefName = entry.GetAttribute("riverDefName");
+                RiverDef river = DefDatabase<RiverDef>.GetNamedSilentFail(riverDefName);
+                XmlNodeList pointNodes = entry.SelectNodes("Point");
+                if (string.IsNullOrWhiteSpace(id) || river == null || pointNodes == null
+                    || pointNodes.Count < 2 || pointNodes.Count > 512)
+                {
+                    skipped++;
+                    Log.Warning("[RimHistory] Skipped an Eastern Zhou river path with an invalid ID, RiverDef, or waypoint count.");
+                    continue;
+                }
+
+                List<int> waypointTiles = new List<int>();
+                bool valid = true;
+                foreach (XmlNode pointNode in pointNodes)
+                {
+                    XmlElement point = pointNode as XmlElement;
+                    if (point == null
+                        || !double.TryParse(point.GetAttribute("longitude"), NumberStyles.Float, Invariant, out double longitude)
+                        || !double.TryParse(point.GetAttribute("latitude"), NumberStyles.Float, Invariant, out double latitude)
+                        || longitude < -180d || longitude > 180d || latitude < -90d || latitude > 90d)
+                    {
+                        valid = false;
+                        break;
+                    }
+
+                    var projectedPoint = projection.Project(latitude, longitude);
+                    var projected = projection.Unproject(projectedPoint.degreeX * settings.scaleFactor,
+                        projectedPoint.degreeY * settings.scaleFactor);
+                    int tileId = tileIndex.FindNearest(projected.historicalLongitude,
+                        projected.historicalLatitude, out double distance);
+                    if (tileId < 0 || distance > MaximumTileDistanceDegrees)
+                    {
+                        valid = false;
+                        break;
+                    }
+                    if (waypointTiles.Count == 0 || waypointTiles[waypointTiles.Count - 1] != tileId)
+                        waypointTiles.Add(tileId);
+                }
+
+                if (!valid || waypointTiles.Count < 2
+                    || !TryBuildRiverRoute(world.grid, waypointTiles, out List<int> route))
+                {
+                    skipped++;
+                    Log.Warning("[RimHistory] Skipped Eastern Zhou river path '" + id
+                        + "': its points could not be projected or connected on this world grid.");
+                    continue;
+                }
+
+                try
+                {
+                    for (int index = 1; index < route.Count; index++)
+                        world.grid.OverlayRiver(new PlanetTile(route[index - 1], world.grid.Surface),
+                            new PlanetTile(route[index], world.grid.Surface), river);
+                    applied++;
+                    Log.Message("[RimHistory] Applied river path '" + id + "' with " + route.Count
+                        + " world tile(s) using RiverDef '" + river.defName + "'.");
+                }
+                catch (Exception exception)
+                {
+                    skipped++;
+                    Log.Warning("[RimHistory] Could not apply Eastern Zhou river path '" + id + "': "
+                        + exception.GetBaseException().Message);
+                }
+            }
+            return applied;
+        }
+
+        private static bool TryBuildRiverRoute(WorldGrid grid, IList<int> waypointTiles, out List<int> route)
+        {
+            route = new List<int> { waypointTiles[0] };
+            HashSet<int> routeTiles = new HashSet<int> { waypointTiles[0] };
+            for (int index = 1; index < waypointTiles.Count; index++)
+            {
+                if (!TryFindShortestTilePath(grid, waypointTiles[index - 1], waypointTiles[index],
+                    out List<int> segment)) return false;
+                foreach (int tileId in segment.Skip(1))
+                {
+                    if (!routeTiles.Add(tileId)) return false;
+                    route.Add(tileId);
+                }
+            }
+            return route.Count > 1;
+        }
+
+        private static bool TryFindShortestTilePath(WorldGrid grid, int start, int end, out List<int> path)
+        {
+            path = null;
+            if (start == end) { path = new List<int> { start }; return true; }
+            Queue<int> queue = new Queue<int>();
+            Dictionary<int, int> previous = new Dictionary<int, int> { [start] = start };
+            List<PlanetTile> neighbors = new List<PlanetTile>(8);
+            queue.Enqueue(start);
+            while (queue.Count > 0)
+            {
+                int current = queue.Dequeue();
+                neighbors.Clear();
+                grid.GetTileNeighbors(new PlanetTile(current, grid.Surface), neighbors);
+                foreach (PlanetTile neighbor in neighbors)
+                {
+                    int next = (int)neighbor;
+                    if (previous.ContainsKey(next)) continue;
+                    previous[next] = current;
+                    if (next == end)
+                    {
+                        List<int> reversed = new List<int> { end };
+                        int cursor = end;
+                        while (cursor != start)
+                        {
+                            cursor = previous[cursor];
+                            reversed.Add(cursor);
+                        }
+                        reversed.Reverse();
+                        path = reversed;
+                        return true;
+                    }
+                    queue.Enqueue(next);
+                }
+            }
+            return false;
+        }
+
+        private static Vector3 ToUnitVector(double longitude, double latitude)
+        {
+            double lon = longitude * Math.PI / 180d;
+            double lat = latitude * Math.PI / 180d;
+            double cosLat = Math.Cos(lat);
+            return new Vector3((float)(Math.Sin(lon) * cosLat), (float)Math.Sin(lat),
+                (float)(-Math.Cos(lon) * cosLat));
+        }
+
+        private sealed class TileSpatialIndex
+        {
+            private readonly Node root;
+
+            public TileSpatialIndex(World world)
+            {
+                TilePoint[] points = new TilePoint[world.grid.TilesCount];
+                for (int tileId = 0; tileId < points.Length; tileId++)
+                {
+                    Vector2 coordinate = world.grid.Surface.LongLatOf(tileId);
+                    points[tileId] = new TilePoint(tileId, ToUnitVector(coordinate.x, coordinate.y));
+                }
+                root = Build(points, 0, points.Length, 0);
+            }
+
+            public int FindNearest(double longitude, double latitude, out double angularDistance)
+            {
+                TilePoint best = default(TilePoint);
+                double distanceSquared = double.PositiveInfinity;
+                Search(root, ToUnitVector(longitude, latitude), ref best, ref distanceSquared);
+                angularDistance = Math.Acos(Math.Max(-1d, Math.Min(1d,
+                    1d - distanceSquared / 2d))) * 180d / Math.PI;
+                return root == null ? -1 : best.TileId;
+            }
+
+            private static Node Build(TilePoint[] points, int start, int end, int axis)
+            {
+                if (start >= end) return null;
+                Array.Sort(points, start, end - start, new AxisComparer(axis));
+                int middle = start + (end - start) / 2;
+                return new Node(points[middle], axis,
+                    Build(points, start, middle, (axis + 1) % 3),
+                    Build(points, middle + 1, end, (axis + 1) % 3));
+            }
+
+            private static void Search(Node node, Vector3 target, ref TilePoint best, ref double bestDistanceSquared)
+            {
+                if (node == null) return;
+                double dx = node.Point.Position.x - target.x;
+                double dy = node.Point.Position.y - target.y;
+                double dz = node.Point.Position.z - target.z;
+                double distanceSquared = dx * dx + dy * dy + dz * dz;
+                if (distanceSquared < bestDistanceSquared)
+                {
+                    bestDistanceSquared = distanceSquared;
+                    best = node.Point;
+                }
+
+                double difference = AxisValue(target, node.Axis) - AxisValue(node.Point.Position, node.Axis);
+                Node first = difference < 0d ? node.Left : node.Right;
+                Node second = difference < 0d ? node.Right : node.Left;
+                Search(first, target, ref best, ref bestDistanceSquared);
+                if (difference * difference < bestDistanceSquared)
+                    Search(second, target, ref best, ref bestDistanceSquared);
+            }
+
+            private static double AxisValue(Vector3 value, int axis) =>
+                axis == 0 ? value.x : axis == 1 ? value.y : value.z;
+
+            private sealed class Node
+            {
+                public readonly TilePoint Point;
+                public readonly int Axis;
+                public readonly Node Left;
+                public readonly Node Right;
+                public Node(TilePoint point, int axis, Node left, Node right)
+                { Point = point; Axis = axis; Left = left; Right = right; }
+            }
+
+            private struct TilePoint
+            {
+                public readonly int TileId;
+                public readonly Vector3 Position;
+                public TilePoint(int tileId, Vector3 position) { TileId = tileId; Position = position; }
+            }
+
+            private sealed class AxisComparer : IComparer<TilePoint>
+            {
+                private readonly int axis;
+                public AxisComparer(int axis) { this.axis = axis; }
+                public int Compare(TilePoint left, TilePoint right) =>
+                    AxisValue(left.Position, axis).CompareTo(AxisValue(right.Position, axis));
+            }
+        }
+    }
+}

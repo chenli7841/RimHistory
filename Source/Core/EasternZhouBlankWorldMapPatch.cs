@@ -78,7 +78,9 @@ namespace RimHistory.Core
                         + " randomly generated settlement(s) for 先秦.");
                 }
 
-                EasternZhouMapLocationPlacer.Place(__result, EasternZhouWorldMapSettings.GetCurrentSettings());
+                EasternZhouWorldMapSettingsDef settings = EasternZhouWorldMapSettings.GetCurrentSettings();
+                EasternZhouTerrainEditLoader.Apply(__result, settings);
+                EasternZhouMapLocationPlacer.Place(__result, settings);
 
                 __result.pathGrid?.RecalculateAllLayersPathCosts();
                 Log.Message("[RimHistory] Replaced the random surface with a uniform TemperateForest template for 先秦.");
