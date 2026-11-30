@@ -37,9 +37,15 @@ namespace RimHistory.Core
                     throw new InvalidDataException("The root element must be HistoricalMapEdits.");
 
                 XmlNodeList entries = root.SelectNodes("TerrainOverride");
-                if (entries == null || entries.Count == 0)
+                XmlNodeList biomeEntries = root.SelectNodes("BiomeOverride");
+                XmlNodeList riverEntries = root.SelectNodes("RiverPath");
+                XmlNodeList localTerrainEntries = root.SelectNodes("LocalTerrainLayout");
+                if ((entries == null || entries.Count == 0)
+                    && (biomeEntries == null || biomeEntries.Count == 0)
+                    && (riverEntries == null || riverEntries.Count == 0)
+                    && (localTerrainEntries == null || localTerrainEntries.Count == 0))
                 {
-                    Log.Warning("[RimHistory] Eastern Zhou map edit file contains no TerrainOverride entries.");
+                    Log.Warning("[RimHistory] Eastern Zhou map edit file contains no supported map entries.");
                     return;
                 }
 
@@ -50,7 +56,7 @@ namespace RimHistory.Core
                 int applied = 0;
                 int skipped = 0;
 
-                foreach (XmlNode node in entries)
+                foreach (XmlNode node in entries ?? new XmlDocument().ChildNodes)
                 {
                     XmlElement entry = node as XmlElement;
                     if (entry == null
@@ -80,23 +86,81 @@ namespace RimHistory.Core
                 }
 
                 int appliedBiomes = ApplyBiomeOverrides(world, settings, projection, tileIndex,
-                    root.SelectNodes("BiomeOverride"), out int skippedBiomes);
+                    biomeEntries, out int skippedBiomes);
+                int appliedLocalLayouts = ApplyLocalTerrainLayouts(world, settings, projection, tileIndex,
+                    localTerrainEntries, out int skippedLocalLayouts);
                 int appliedRivers = ApplyRiverPaths(world, settings, projection, tileIndex,
-                    root.SelectNodes("RiverPath"), out int skippedRivers);
+                    riverEntries, out int skippedRivers);
                 world.pathGrid?.RecalculateAllLayersPathCosts();
                 world.renderer?.SetAllLayersDirty();
 
                 Log.Message("[RimHistory] Applied " + applied + " terrain override(s), "
-                    + appliedBiomes + " biome override(s), and "
+                    + appliedBiomes + " biome override(s), " + appliedLocalLayouts
+                    + " local tile mountain layout(s), and "
                     + appliedRivers + " river path(s) from the Eastern Zhou map edit file"
-                    + (skipped + skippedBiomes + skippedRivers == 0 ? "." : "; skipped " + skipped
-                        + " terrain, " + skippedBiomes + " biome, and " + skippedRivers + " river entry(s)."));
+                    + (skipped + skippedBiomes + skippedLocalLayouts + skippedRivers == 0 ? "." : "; skipped "
+                        + skipped + " terrain, " + skippedBiomes + " biome, " + skippedLocalLayouts
+                        + " local layout, and " + skippedRivers + " river entry(s)."));
             }
             catch (Exception exception)
             {
                 Log.Warning("[RimHistory] Could not load Eastern Zhou terrain edits: "
                     + exception.GetBaseException().Message);
             }
+        }
+
+        private static int ApplyLocalTerrainLayouts(World world, EasternZhouWorldMapSettingsDef settings,
+            AzimuthalEquidistantProjection projection, TileSpatialIndex tileIndex,
+            XmlNodeList entries, out int skipped)
+        {
+            skipped = 0;
+            int applied = 0;
+            EasternZhouLocalTerrainLayoutWorldComponent component =
+                world.GetComponent<EasternZhouLocalTerrainLayoutWorldComponent>();
+            if (component == null)
+            {
+                int entryCount = entries?.Count ?? 0;
+                skipped = entryCount;
+                if (entryCount > 0)
+                    Log.Warning("[RimHistory] Could not load tile mountain layouts: world component is unavailable.");
+                return 0;
+            }
+
+            foreach (XmlNode node in entries ?? new XmlDocument().ChildNodes)
+            {
+                XmlElement entry = node as XmlElement;
+                string cells = entry?.GetAttribute("cells");
+                if (entry == null
+                    || !int.TryParse(entry.GetAttribute("gridWidth"), NumberStyles.Integer, Invariant, out int width)
+                    || !int.TryParse(entry.GetAttribute("gridHeight"), NumberStyles.Integer, Invariant, out int height)
+                    || !EasternZhouLocalTerrainLayout.IsValidData(cells, width, height)
+                    || !double.TryParse(entry.GetAttribute("longitude"), NumberStyles.Float, Invariant, out double longitude)
+                    || !double.TryParse(entry.GetAttribute("latitude"), NumberStyles.Float, Invariant, out double latitude)
+                    || longitude < -180d || longitude > 180d || latitude < -90d || latitude > 90d)
+                {
+                    skipped++;
+                    Log.Warning("[RimHistory] Ignored an invalid saved local tile mountain layout.");
+                    continue;
+                }
+
+                var point = projection.Project(latitude, longitude);
+                var projected = projection.Unproject(
+                    point.degreeX * settings.scaleFactor, point.degreeY * settings.scaleFactor);
+                int tileId = tileIndex.FindNearest(projected.historicalLongitude,
+                    projected.historicalLatitude, out double distance);
+                if (tileId < 0 || distance > MaximumTileDistanceDegrees)
+                {
+                    skipped++;
+                    Log.Warning("[RimHistory] Skipped a local tile mountain layout at "
+                        + longitude.ToString("0.####", Invariant) + "°, "
+                        + latitude.ToString("0.####", Invariant) + "°; no nearby world tile was found.");
+                    continue;
+                }
+
+                component.SetLayout(tileId, cells, width, height);
+                applied++;
+            }
+            return applied;
         }
 
         private static int ApplyBiomeOverrides(World world, EasternZhouWorldMapSettingsDef settings,
