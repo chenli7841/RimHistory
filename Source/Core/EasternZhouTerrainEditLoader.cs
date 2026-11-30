@@ -158,6 +158,11 @@ namespace RimHistory.Core
                 }
 
                 component.SetLayout(tileId, cells, width, height);
+                Log.Message("[RimHistory] Loaded local terrain layout for Tile " + tileId + " ("
+                    + width + "x" + height + "): clear=" + cells.Count(cell => cell == '2')
+                    + ", mountain=" + cells.Count(cell => cell == '1')
+                    + ", deep-water=" + cells.Count(cell => cell == '3')
+                    + ", river=" + cells.Count(cell => cell == '4') + ".");
                 applied++;
             }
             return applied;

@@ -18,6 +18,14 @@ namespace RimHistory.Core
             int tileId = (int)Find.WorldSelector.SelectedTile;
             if (tileId < 0 || tileId >= Find.World.grid.TilesCount) return;
 
+            EasternZhouMapLocation pass = EasternZhouPassTileRenderer.GetPassAtTile(tileId);
+            if (pass != null)
+            {
+                Tile selectedTile = Find.World.grid.Surface.Tiles[tileId];
+                string biome = selectedTile?.PrimaryBiome?.LabelCap ?? "地标";
+                __result = biome + "\n" + (__result ?? string.Empty);
+            }
+
             try
             {
                 Vector2 gameCoordinate = Find.World.grid.Surface.LongLatOf(tileId);
@@ -36,6 +44,19 @@ namespace RimHistory.Core
             {
                 Log.Warning("[RimHistory] Could not calculate the selected tile's historical coordinate: " + exception.Message);
             }
+        }
+    }
+
+    [HarmonyPatch(typeof(WorldInspectPane), nameof(WorldInspectPane.GetLabel))]
+    internal static class EasternZhouPassTileInspectTitlePatch
+    {
+        private static void Postfix(WorldInspectPane __instance, ref string __result)
+        {
+            if (__instance == null || Find.WorldSelector == null) return;
+            int tileId = (int)Find.WorldSelector.SelectedTile;
+            EasternZhouMapLocation pass = EasternZhouPassTileRenderer.GetPassAtTile(tileId);
+            if (pass != null && !string.IsNullOrWhiteSpace(pass.label))
+                __result = pass.label;
         }
     }
 }

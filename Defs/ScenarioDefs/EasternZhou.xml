@@ -225,8 +225,46 @@
         <latitude>34.30720</latitude>
         <worldObjectDef>HR_MapMarker_MountainPeak</worldObjectDef>
       </li>
-
-
+      <li Class="RimHistory.Core.EasternZhouMapLocation">
+        <defName>HR_Pass_Zhiguanxing</defName>
+        <label>轵关陉</label>
+        <description>太行第一陉</description>
+        <longitude>111.62266</longitude>
+        <latitude>35.34261</latitude>
+        <renderAsMapOverlay>true</renderAsMapOverlay>
+      </li>
+      <li Class="RimHistory.Core.EasternZhouMapLocation">
+        <defName>HR_Pass_Taihangxing</defName>
+        <label>太行陉</label>
+        <description>太行第二陉</description>
+        <longitude>112.82797</longitude>
+        <latitude>35.29385</latitude>
+        <renderAsMapOverlay>true</renderAsMapOverlay>
+      </li>
+      <li Class="RimHistory.Core.EasternZhouMapLocation">
+        <defName>HR_Pass_Baixing</defName>
+        <label>白陉</label>
+        <description>太行第三陉</description>
+        <longitude>113.44629</longitude>
+        <latitude>35.60720</latitude>
+        <renderAsMapOverlay>true</renderAsMapOverlay>
+      </li>
+      <li Class="RimHistory.Core.EasternZhouMapLocation">
+        <defName>HR_Pass_Fukouxing</defName>
+        <label>滏口陉</label>
+        <description>太行第四陉</description>
+        <longitude>113.67405</longitude>
+        <latitude>36.60140</latitude>
+        <renderAsMapOverlay>true</renderAsMapOverlay>
+      </li>
+      <li Class="RimHistory.Core.EasternZhouMapLocation">
+        <defName>HR_Pass_Hanguguan</defName>
+        <label>函谷关</label>
+        <description>太行第四陉</description>
+        <longitude>110.95123</longitude>
+        <latitude>34.60408</latitude>
+        <renderAsMapOverlay>true</renderAsMapOverlay>
+      </li>
     </locations>
   </RimHistory.Core.EasternZhouWorldMapSettingsDef>
   <FactionDef ParentName="OutlanderFactionBase">

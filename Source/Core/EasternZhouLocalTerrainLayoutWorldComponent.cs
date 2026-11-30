@@ -60,7 +60,7 @@ namespace RimHistory.Core
             (width == 32 && height == 32 || width == CurrentGridWidth && height == CurrentGridHeight)
             && cells != null
             && cells.Length == width * height
-            && cells.All(cell => cell == '0' || cell == '1' || cell == '2' || cell == '3');
+            && cells.All(cell => cell == '0' || cell == '1' || cell == '2' || cell == '3' || cell == '4');
 
         public bool IsValid => IsValidData(Cells, GridWidth, GridHeight);
 

@@ -50,6 +50,7 @@ namespace RimHistory.Core
         public string description;
         public double longitude;
         public double latitude;
+        public bool renderAsMapOverlay;
         public WorldObjectDef worldObjectDef;
         public FactionDef factionDef;
     }

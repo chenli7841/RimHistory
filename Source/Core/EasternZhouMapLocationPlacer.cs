@@ -65,6 +65,13 @@ namespace RimHistory.Core
             int tileId = FindNearestTile(world, gameCoordinate.historicalLongitude, gameCoordinate.historicalLatitude);
             if (tileId < 0) return false;
 
+            if (location.renderAsMapOverlay)
+            {
+                Log.Message("[RimHistory] Registered tile overlay '" + location.label
+                    + "' at tile " + tileId + ".");
+                return true;
+            }
+
             WorldObjectDef markerDef = FindMarkerDef(location);
             if (markerDef == null)
             {
