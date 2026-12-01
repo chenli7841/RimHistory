@@ -1,0 +1,243 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Fill each Ruler's name, accessionYearBCE, and abdicationYearBCE.
+  Both reign years are inclusive. For example, a ruler active from 770 BCE
+  through 750 BCE uses accessionYearBCE="770" and abdicationYearBCE="750".
+  Add one Ruler element for each successive ruler. Leave unused entries blank.
+-->
+<HistoricalRulerTimeline scenario="先秦" startingYearBCE="772">
+  <Faction defName="Faction_Royal">
+    <Ruler name="周幽王（姬宫湦）" accessionYearBCE="781" abdicationYearBCE="771" />
+    <Ruler name="周平王（姬宜臼）" accessionYearBCE="770" abdicationYearBCE="720" />
+    <Ruler name="周恒王（姬林）" accessionYearBCE="719" abdicationYearBCE="697" />
+    <Ruler name="周庄王（姬佗）" accessionYearBCE="696" abdicationYearBCE="682" />
+    <Ruler name="周僖王（姬胡齐）" accessionYearBCE="681" abdicationYearBCE="677" />
+    <Ruler name="周惠王（姬阆）" accessionYearBCE="676" abdicationYearBCE="652" />
+    <Ruler name="周襄王（姬郑）" accessionYearBCE="651" abdicationYearBCE="619" />
+    <Ruler name="周顷王（姬壬臣）" accessionYearBCE="618" abdicationYearBCE="613" />
+    <Ruler name="周匡王（姬班）" accessionYearBCE="612" abdicationYearBCE="607" />
+    <Ruler name="周定王（姬瑜）" accessionYearBCE="606" abdicationYearBCE="586" />
+    <Ruler name="周简王（姬夷）" accessionYearBCE="585" abdicationYearBCE="572" />
+    <Ruler name="周灵王（姬泄心）" accessionYearBCE="571" abdicationYearBCE="545" />
+    <Ruler name="周景王（姬贵）" accessionYearBCE="544" abdicationYearBCE="520" />
+    <Ruler name="周敬王（姬匄）" accessionYearBCE="519" abdicationYearBCE="477" />
+    <Ruler name="周元王（姬仁）" accessionYearBCE="476" abdicationYearBCE="469" />
+    <Ruler name="周贞定王（姬介）" accessionYearBCE="468" abdicationYearBCE="441" />
+    <Ruler name="周考王（姬嵬）" accessionYearBCE="440" abdicationYearBCE="426" />
+    <Ruler name="周威烈王（姬午）" accessionYearBCE="425" abdicationYearBCE="402" />
+    <Ruler name="周安王（姬骄）" accessionYearBCE="401" abdicationYearBCE="376" />
+    <Ruler name="周夷王（姬喜）" accessionYearBCE="375" abdicationYearBCE="369" />
+    <Ruler name="周显王（姬扁）" accessionYearBCE="368" abdicationYearBCE="321" />
+    <Ruler name="周慎靓王（姬定）" accessionYearBCE="320" abdicationYearBCE="315" />
+    <Ruler name="周赧王（姬延）" accessionYearBCE="314" abdicationYearBCE="256" />
+  </Faction>
+  <Faction defName="Faction_Zheng">
+    <Ruler name="郑桓公（姬友）" accessionYearBCE="806" abdicationYearBCE="771" />
+    <Ruler name="郑武公（姬掘突）" accessionYearBCE="806" abdicationYearBCE="771" />
+    <Ruler name="郑庄公（姬寤生）" accessionYearBCE="806" abdicationYearBCE="771" />
+    <Ruler name="郑厉公（姬突）" accessionYearBCE="806" abdicationYearBCE="771" />
+    <Ruler name="郑昭公（姬忽-复位）" accessionYearBCE="806" abdicationYearBCE="771" />
+    <Ruler name="郑子亹（姬亹）" accessionYearBCE="806" abdicationYearBCE="771" />
+    <Ruler name="郑子婴（姬婴）" accessionYearBCE="806" abdicationYearBCE="771" />
+    <Ruler name="郑厉公（姬突-复位）" accessionYearBCE="806" abdicationYearBCE="771" />
+    <Ruler name="郑文公（姬踕）" accessionYearBCE="806" abdicationYearBCE="771" />
+    <Ruler name="郑穆公（姬兰）" accessionYearBCE="627" abdicationYearBCE="606" />
+    <Ruler name="郑灵公（姬夷）" accessionYearBCE="605" abdicationYearBCE="605" />
+    <Ruler name="郑襄公（姬坚）" accessionYearBCE="604" abdicationYearBCE="587" />
+    <Ruler name="郑悼公（姬沸）" accessionYearBCE="586" abdicationYearBCE="585" />
+    <Ruler name="郑成公（姬睔）" accessionYearBCE="584" abdicationYearBCE="571" />
+    <Ruler name="郑僖公（姬髡顽）" accessionYearBCE="570" abdicationYearBCE="566" />
+    <Ruler name="郑简公（姬嘉）" accessionYearBCE="565" abdicationYearBCE="530" />
+    <Ruler name="郑定公（姬宁）" accessionYearBCE="529" abdicationYearBCE="514" />
+    <Ruler name="郑献公（姬趸）" accessionYearBCE="513" abdicationYearBCE="501" />
+    <Ruler name="郑声公（姬胜）" accessionYearBCE="500" abdicationYearBCE="463" />
+    <Ruler name="郑哀公（姬易）" accessionYearBCE="462" abdicationYearBCE="456" />
+    <Ruler name="郑共公（姬丑）" accessionYearBCE="455" abdicationYearBCE="424" />
+    <Ruler name="郑幽公（姬已）" accessionYearBCE="423" abdicationYearBCE="423" />
+    <Ruler name="郑繻公（姬骀）" accessionYearBCE="422" abdicationYearBCE="396" />
+    <Ruler name="郑康公（姬乙）" accessionYearBCE="395" abdicationYearBCE="375" />
+  </Faction>
+  <Faction defName="Faction_Qin">
+	  <Ruler name="秦襄公" accessionYearBCE="777" abdicationYearBCE="766" />
+	  <Ruler name="秦文公" accessionYearBCE="765" abdicationYearBCE="716" />
+	  <Ruler name="秦宪公（秦宁公）" accessionYearBCE="715" abdicationYearBCE="704" />
+	  <Ruler name="秦出子" accessionYearBCE="703" abdicationYearBCE="698" />
+	  <Ruler name="秦武公" accessionYearBCE="697" abdicationYearBCE="678" />
+	  <Ruler name="秦德公" accessionYearBCE="677" abdicationYearBCE="676" />
+	  <Ruler name="秦宣公" accessionYearBCE="675" abdicationYearBCE="664" />
+	  <Ruler name="秦成公" accessionYearBCE="663" abdicationYearBCE="660" />
+	  <Ruler name="秦穆公（嬴任好）" accessionYearBCE="659" abdicationYearBCE="621" />
+	  <Ruler name="秦康公（嬴罃）" accessionYearBCE="620" abdicationYearBCE="609" />
+	  <Ruler name="秦共公" accessionYearBCE="608" abdicationYearBCE="604" />
+	  <Ruler name="秦桓公" accessionYearBCE="603" abdicationYearBCE="577" />
+	  <Ruler name="秦景公" accessionYearBCE="576" abdicationYearBCE="537" />
+	  <Ruler name="秦哀公" accessionYearBCE="536" abdicationYearBCE="501" />
+	  <Ruler name="秦惠公" accessionYearBCE="500" abdicationYearBCE="492" />
+	  <Ruler name="秦悼公" accessionYearBCE="491" abdicationYearBCE="477" />
+	  <Ruler name="秦厉共公" accessionYearBCE="476" abdicationYearBCE="443" />
+	  <Ruler name="秦躁公" accessionYearBCE="442" abdicationYearBCE="429" />
+	  <Ruler name="秦怀公" accessionYearBCE="428" abdicationYearBCE="425" />
+	  <Ruler name="秦灵公" accessionYearBCE="424" abdicationYearBCE="415" />
+	  <Ruler name="秦简公（嬴悼子）" accessionYearBCE="414" abdicationYearBCE="400" />
+	  <Ruler name="秦惠公" accessionYearBCE="399" abdicationYearBCE="387" />
+	  <Ruler name="秦出公" accessionYearBCE="386" abdicationYearBCE="385" />
+	  <Ruler name="秦献公（嬴师隰）" accessionYearBCE="384" abdicationYearBCE="362" />
+	  <Ruler name="秦孝公（嬴渠梁）" accessionYearBCE="361" abdicationYearBCE="338" />
+	  <Ruler name="秦惠文王（嬴驷）" accessionYearBCE="337" abdicationYearBCE="311" />
+	  <Ruler name="秦武王（嬴荡）" accessionYearBCE="310" abdicationYearBCE="307" />
+	  <Ruler name="秦昭襄王（嬴稷）" accessionYearBCE="306" abdicationYearBCE="251" />
+	  <Ruler name="秦孝文王（嬴柱）" accessionYearBCE="250" abdicationYearBCE="250" />
+	  <Ruler name="秦庄襄王（嬴子楚）" accessionYearBCE="249" abdicationYearBCE="247" />
+	  <Ruler name="秦王政（嬴政）" accessionYearBCE="246" abdicationYearBCE="221" />
+	</Faction>
+	<Faction defName="Faction_Chu">
+	  <Ruler name="若敖（熊仪）" accessionYearBCE="790" abdicationYearBCE="764" />
+	  <Ruler name="霄敖（熊坎）" accessionYearBCE="763" abdicationYearBCE="758" />
+	  <Ruler name="蚡冒（熊眴）" accessionYearBCE="757" abdicationYearBCE="741" />
+	  <Ruler name="楚武王（熊通）" accessionYearBCE="740" abdicationYearBCE="690" />
+	  <Ruler name="楚文王（熊赀）" accessionYearBCE="689" abdicationYearBCE="677" />
+	  <Ruler name="楚堵敖（熊艰）" accessionYearBCE="676" abdicationYearBCE="672" />
+	  <Ruler name="楚成王（熊恽）" accessionYearBCE="671" abdicationYearBCE="626" />
+	  <Ruler name="楚穆王（熊商臣）" accessionYearBCE="625" abdicationYearBCE="614" />
+	  <Ruler name="楚庄王（熊旅）" accessionYearBCE="613" abdicationYearBCE="591" />
+	  <Ruler name="楚共王（熊审）" accessionYearBCE="590" abdicationYearBCE="560" />
+	  <Ruler name="楚康王（熊招）" accessionYearBCE="559" abdicationYearBCE="545" />
+	  <Ruler name="楚郏敖（熊员）" accessionYearBCE="544" abdicationYearBCE="541" />
+	  <Ruler name="楚灵王（熊围）" accessionYearBCE="540" abdicationYearBCE="529" />
+	  <Ruler name="楚平王（熊弃疾）" accessionYearBCE="528" abdicationYearBCE="516" />
+	  <Ruler name="楚昭王（熊轸）" accessionYearBCE="515" abdicationYearBCE="489" />
+	  <Ruler name="楚惠王（熊章）" accessionYearBCE="488" abdicationYearBCE="432" />
+	  <Ruler name="楚简王（熊中）" accessionYearBCE="431" abdicationYearBCE="408" />
+	  <Ruler name="楚声王（熊当）" accessionYearBCE="407" abdicationYearBCE="402" />
+	  <Ruler name="楚悼王（熊疑）" accessionYearBCE="401" abdicationYearBCE="381" />
+	  <Ruler name="楚肃王（熊臧）" accessionYearBCE="380" abdicationYearBCE="370" />
+	  <Ruler name="楚宣王（熊良夫）" accessionYearBCE="369" abdicationYearBCE="340" />
+	  <Ruler name="楚威王（熊商）" accessionYearBCE="339" abdicationYearBCE="329" />
+	  <Ruler name="楚怀王（熊槐）" accessionYearBCE="328" abdicationYearBCE="299" />
+	  <Ruler name="楚顷襄王（熊横）" accessionYearBCE="298" abdicationYearBCE="263" />
+	  <Ruler name="楚考烈王（熊完）" accessionYearBCE="262" abdicationYearBCE="238" />
+	  <Ruler name="楚幽王（熊悍）" accessionYearBCE="237" abdicationYearBCE="228" />
+	  <Ruler name="楚王负刍（熊负刍）" accessionYearBCE="227" abdicationYearBCE="223" />
+	</Faction>	
+	<Faction defName="Faction_Jin">
+	  <Ruler name="晋文侯（姬仇）" accessionYearBCE="780" abdicationYearBCE="746" />
+	  <Ruler name="晋昭侯（姬伯）" accessionYearBCE="745" abdicationYearBCE="740" />
+	  <Ruler name="晋孝侯（姬平）" accessionYearBCE="739" abdicationYearBCE="724" />
+	  <Ruler name="晋鄂侯（姬郄）" accessionYearBCE="723" abdicationYearBCE="718" />
+	  <Ruler name="晋哀侯（姬光）" accessionYearBCE="717" abdicationYearBCE="709" />
+	  <Ruler name="晋小子侯" accessionYearBCE="708" abdicationYearBCE="705" />
+	  <Ruler name="晋侯缗（姬缗）" accessionYearBCE="704" abdicationYearBCE="679" />
+	  <Ruler name="晋武公（姬称）" accessionYearBCE="678" abdicationYearBCE="677" />
+	  <Ruler name="晋献公（姬诡诸）" accessionYearBCE="676" abdicationYearBCE="651" />
+	  <Ruler name="晋惠公（姬夷吾）" accessionYearBCE="650" abdicationYearBCE="637" />
+	  <Ruler name="晋怀公（姬圉）" accessionYearBCE="636" abdicationYearBCE="636" />
+	  <Ruler name="晋文公（姬重耳）" accessionYearBCE="635" abdicationYearBCE="628" />
+	  <Ruler name="晋襄公（姬欢）" accessionYearBCE="627" abdicationYearBCE="621" />
+	  <Ruler name="晋灵公（姬夷皋）" accessionYearBCE="620" abdicationYearBCE="607" />
+	  <Ruler name="晋成公（姬黑臀）" accessionYearBCE="606" abdicationYearBCE="600" />
+	  <Ruler name="晋景公（姬獳）" accessionYearBCE="599" abdicationYearBCE="581" />
+	  <Ruler name="晋厉公（姬寿曼）" accessionYearBCE="580" abdicationYearBCE="573" />
+	  <Ruler name="晋悼公（姬周）" accessionYearBCE="572" abdicationYearBCE="558" />
+	  <Ruler name="晋平公（姬彪）" accessionYearBCE="557" abdicationYearBCE="532" />
+	  <Ruler name="晋昭公（姬夷）" accessionYearBCE="531" abdicationYearBCE="526" />
+	  <Ruler name="晋顷公（姬去疾）" accessionYearBCE="525" abdicationYearBCE="512" />
+	  <Ruler name="晋定公（姬午）" accessionYearBCE="511" abdicationYearBCE="475" />
+	  <Ruler name="晋出公（姬凿）" accessionYearBCE="474" abdicationYearBCE="452" />
+	  <Ruler name="晋哀公（姬骄）" accessionYearBCE="451" abdicationYearBCE="434" />
+	  <Ruler name="晋幽公（姬柳）" accessionYearBCE="433" abdicationYearBCE="416" />
+	  <Ruler name="晋烈公（姬止）" accessionYearBCE="415" abdicationYearBCE="389" />
+	  <Ruler name="晋孝公（姬颀）" accessionYearBCE="388" abdicationYearBCE="380" />
+	  <Ruler name="晋静公（姬俱酒）" accessionYearBCE="379" abdicationYearBCE="376" />
+	</Faction>
+	<Faction defName="Faction_Qi">
+	  <Ruler name="齐庄公（吕购）" accessionYearBCE="794" abdicationYearBCE="731" />
+	  <Ruler name="齐僖公（吕禄甫）" accessionYearBCE="730" abdicationYearBCE="698" />
+	  <Ruler name="齐襄公（吕诸儿）" accessionYearBCE="697" abdicationYearBCE="686" />
+	  <Ruler name="齐桓公（吕小白）" accessionYearBCE="685" abdicationYearBCE="643" />
+	  <Ruler name="齐孝公（吕昭）" accessionYearBCE="642" abdicationYearBCE="633" />
+	  <Ruler name="齐昭公（吕潘）" accessionYearBCE="632" abdicationYearBCE="613" />
+	  <Ruler name="齐懿公（吕商人）" accessionYearBCE="612" abdicationYearBCE="609" />
+	  <Ruler name="齐惠公（吕元）" accessionYearBCE="608" abdicationYearBCE="599" />
+	  <Ruler name="齐顷公（吕无野）" accessionYearBCE="598" abdicationYearBCE="582" />
+	  <Ruler name="齐灵公（吕环）" accessionYearBCE="581" abdicationYearBCE="554" />
+	  <Ruler name="齐庄公（吕光）" accessionYearBCE="553" abdicationYearBCE="548" />
+	  <Ruler name="齐景公（吕杵臼）" accessionYearBCE="547" abdicationYearBCE="490" />
+	  <Ruler name="齐悼公（吕阳生）" accessionYearBCE="489" abdicationYearBCE="485" />
+	  <Ruler name="齐简公（吕壬）" accessionYearBCE="484" abdicationYearBCE="481" />
+	  <Ruler name="齐平公（吕骜）" accessionYearBCE="480" abdicationYearBCE="456" />
+	  <Ruler name="齐宣公（吕积）" accessionYearBCE="455" abdicationYearBCE="405" />
+	  <Ruler name="齐康公（吕贷）" accessionYearBCE="404" abdicationYearBCE="387" />
+	
+	  <!-- 田氏代齐 -->
+	  <Ruler name="齐太公（田和）" accessionYearBCE="386" abdicationYearBCE="385" />
+	  <Ruler name="齐侯剡（田剡）" accessionYearBCE="384" abdicationYearBCE="375" />
+	  <Ruler name="齐桓公（田午）" accessionYearBCE="374" abdicationYearBCE="357" />
+	  <Ruler name="齐威王（田因齐）" accessionYearBCE="356" abdicationYearBCE="320" />
+	  <Ruler name="齐宣王（田辟疆）" accessionYearBCE="319" abdicationYearBCE="301" />
+	  <Ruler name="齐湣王（田地）" accessionYearBCE="300" abdicationYearBCE="284" />
+	  <Ruler name="齐襄王（田法章）" accessionYearBCE="283" abdicationYearBCE="265" />
+	  <Ruler name="齐王建（田建）" accessionYearBCE="264" abdicationYearBCE="221" />
+	</Faction>
+	<Faction defName="Faction_Lu">
+	  <Ruler name="鲁孝公（姬称）" accessionYearBCE="795" abdicationYearBCE="769" />
+	  <Ruler name="鲁惠公（姬弗湟）" accessionYearBCE="768" abdicationYearBCE="723" />
+	  <Ruler name="鲁隐公（姬息姑）" accessionYearBCE="722" abdicationYearBCE="712" />
+	  <Ruler name="鲁桓公（姬允）" accessionYearBCE="711" abdicationYearBCE="694" />
+	  <Ruler name="鲁庄公（姬同）" accessionYearBCE="693" abdicationYearBCE="662" />
+	  <Ruler name="鲁闵公（姬启）" accessionYearBCE="661" abdicationYearBCE="660" />
+	  <Ruler name="鲁僖公（姬申）" accessionYearBCE="659" abdicationYearBCE="627" />
+	  <Ruler name="鲁文公（姬兴）" accessionYearBCE="626" abdicationYearBCE="609" />
+	  <Ruler name="鲁宣公（姬俀）" accessionYearBCE="608" abdicationYearBCE="591" />
+	  <Ruler name="鲁成公（姬黑肱）" accessionYearBCE="590" abdicationYearBCE="573" />
+	  <Ruler name="鲁襄公（姬午）" accessionYearBCE="572" abdicationYearBCE="542" />
+	  <Ruler name="鲁昭公（姬稠）" accessionYearBCE="541" abdicationYearBCE="510" />
+	  <Ruler name="鲁定公（姬宋）" accessionYearBCE="509" abdicationYearBCE="495" />
+	  <Ruler name="鲁哀公（姬蒋）" accessionYearBCE="494" abdicationYearBCE="468" />
+	  <Ruler name="鲁悼公（姬宁）" accessionYearBCE="467" abdicationYearBCE="437" />
+	  <Ruler name="鲁元公（姬嘉）" accessionYearBCE="436" abdicationYearBCE="416" />
+	  <Ruler name="鲁穆公（姬显）" accessionYearBCE="415" abdicationYearBCE="383" />
+	  <Ruler name="鲁共公（姬奋）" accessionYearBCE="382" abdicationYearBCE="353" />
+	  <Ruler name="鲁康公（姬屯）" accessionYearBCE="352" abdicationYearBCE="344" />
+	  <Ruler name="鲁景公（姬匽）" accessionYearBCE="343" abdicationYearBCE="323" />
+	  <Ruler name="鲁平公（姬叔）" accessionYearBCE="322" abdicationYearBCE="303" />
+	  <Ruler name="鲁文公（姬贾）" accessionYearBCE="302" abdicationYearBCE="280" />
+	  <Ruler name="鲁顷公（姬仇）" accessionYearBCE="279" abdicationYearBCE="256" />
+	</Faction>
+	<Faction defName="Faction_Wei">
+	  <Ruler name="卫武公（姬和）" accessionYearBCE="812" abdicationYearBCE="758" />
+	  <Ruler name="卫庄公（姬扬）" accessionYearBCE="757" abdicationYearBCE="735" />
+	  <Ruler name="卫桓公（姬完）" accessionYearBCE="734" abdicationYearBCE="719" />
+	  <Ruler name="卫宣公（姬晋）" accessionYearBCE="718" abdicationYearBCE="700" />
+	  <Ruler name="卫惠公（姬朔）" accessionYearBCE="699" abdicationYearBCE="697" />
+	  <Ruler name="卫君黔牟（姬黔牟）" accessionYearBCE="696" abdicationYearBCE="689" />
+	  <Ruler name="卫惠公（姬朔-复位）" accessionYearBCE="688" abdicationYearBCE="669" />
+	  <Ruler name="卫懿公（姬赤）" accessionYearBCE="668" abdicationYearBCE="660" />
+	  <Ruler name="卫文公（姬毁）" accessionYearBCE="659" abdicationYearBCE="635" />
+	  <Ruler name="卫成公（姬郑）" accessionYearBCE="634" abdicationYearBCE="600" />
+	  <Ruler name="卫穆公（姬遬）" accessionYearBCE="599" abdicationYearBCE="589" />
+	  <Ruler name="卫定公（姬臧）" accessionYearBCE="588" abdicationYearBCE="577" />
+	  <Ruler name="卫献公（姬衎）" accessionYearBCE="576" abdicationYearBCE="559" />
+	  <Ruler name="卫殇公（姬秋）" accessionYearBCE="558" abdicationYearBCE="547" />
+	  <Ruler name="卫献公（姬衎-复位）" accessionYearBCE="546" abdicationYearBCE="544" />
+	  <Ruler name="卫襄公（姬恶）" accessionYearBCE="543" abdicationYearBCE="535" />
+	  <Ruler name="卫灵公（姬元）" accessionYearBCE="534" abdicationYearBCE="493" />
+	  <Ruler name="卫出公（姬辄）" accessionYearBCE="492" abdicationYearBCE="481" />
+	  <Ruler name="卫庄公（姬蒯聩）" accessionYearBCE="480" abdicationYearBCE="478" />
+	  <Ruler name="卫出公（姬辄-复位）" accessionYearBCE="477" abdicationYearBCE="470" />
+	  <Ruler name="卫悼公（姬黔）" accessionYearBCE="469" abdicationYearBCE="465" />
+	  <Ruler name="卫敬公（姬弗）" accessionYearBCE="464" abdicationYearBCE="432" />
+	  <Ruler name="卫昭公（姬纠）" accessionYearBCE="431" abdicationYearBCE="426" />
+	  <Ruler name="卫怀公" accessionYearBCE="425" abdicationYearBCE="415" />
+	  <Ruler name="卫慎公（姬颓）" accessionYearBCE="414" abdicationYearBCE="383" />
+	  <Ruler name="卫声公（姬训）" accessionYearBCE="382" abdicationYearBCE="372" />
+	  <Ruler name="卫成侯（姬遬）" accessionYearBCE="371" abdicationYearBCE="343" />
+	  <Ruler name="卫平侯" accessionYearBCE="342" abdicationYearBCE="335" />
+	  <Ruler name="卫嗣君" accessionYearBCE="334" abdicationYearBCE="293" />
+	  <Ruler name="卫怀君" accessionYearBCE="292" abdicationYearBCE="252" />
+	  <Ruler name="卫元君" accessionYearBCE="251" abdicationYearBCE="230" />
+	  <Ruler name="卫君角（姬角）" accessionYearBCE="229" abdicationYearBCE="209" />
+	</Faction>
+  <Faction defName="Faction_Locals">
+    <Ruler name="" accessionYearBCE="" abdicationYearBCE="" />
+  </Faction>
+</HistoricalRulerTimeline>
