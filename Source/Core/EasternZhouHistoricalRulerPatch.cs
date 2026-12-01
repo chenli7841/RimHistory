@@ -14,7 +14,6 @@ namespace RimHistory.Core
     internal static class EasternZhouHistoricalRulerPatch
     {
         private const string TargetScenario = "先秦";
-        private const int StartingYearBce = 772;
         private const string TimelineFileName = "EasternZhouRulerTimeline.xml";
         private static readonly HashSet<string> EasternZhouFactionDefs = new HashSet<string>
         {
@@ -41,7 +40,7 @@ namespace RimHistory.Core
                 lastAppliedYearBce = int.MinValue;
                 return;
             }
-            int currentYearBce = GetCurrentYearBce();
+            int currentYearBce = HistoricalCalendar.YearBceAt(Find.TickManager?.TicksAbs ?? 0);
             if (currentYearBce != lastAppliedYearBce)
                 ApplyForCurrentYear(false);
         }
@@ -51,7 +50,7 @@ namespace RimHistory.Core
             if (Find.Scenario == null || Find.Scenario.name != TargetScenario
                 || Find.World?.factionManager == null) return;
 
-            int currentYearBce = GetCurrentYearBce();
+            int currentYearBce = HistoricalCalendar.YearBceAt(Find.TickManager?.TicksAbs ?? 0);
             if (!force && currentYearBce == lastAppliedYearBce) return;
 
             LoadTimelineIfChanged();
@@ -70,14 +69,6 @@ namespace RimHistory.Core
                     faction.leader.Name = new NameSingle(historicalName, false);
             }
             lastAppliedYearBce = currentYearBce;
-        }
-
-        private static int GetCurrentYearBce()
-        {
-            const long TicksPerDay = 60_000L;
-            const long DaysPerYear = 60L;
-            long ticks = Find.TickManager?.TicksGame ?? 0L;
-            return StartingYearBce - (int)(ticks / (TicksPerDay * DaysPerYear));
         }
 
         private static void LoadTimelineIfChanged()

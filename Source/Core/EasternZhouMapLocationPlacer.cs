@@ -62,7 +62,7 @@ namespace RimHistory.Core
             var projected = projection.Project(location.latitude, location.longitude);
             var gameCoordinate = projection.Unproject(
                 projected.degreeX * settings.scaleFactor, projected.degreeY * settings.scaleFactor);
-            int tileId = FindNearestTile(world, gameCoordinate.historicalLongitude, gameCoordinate.historicalLatitude);
+            int tileId = FindTileForLocation(world, settings, location);
             if (tileId < 0) return false;
 
             if (location.renderAsMapOverlay)
@@ -81,11 +81,12 @@ namespace RimHistory.Core
 
             WorldObject marker = WorldObjectMaker.MakeWorldObject(markerDef);
             if (marker == null) return false;
+            string localizedLabel = location.label;
             Faction faction = location.factionDef == null ? null : world.factionManager?.AllFactionsListForReading
                 .FirstOrDefault(item => item != null && item.def == location.factionDef);
             if (marker is EasternZhouMapMarker localMarker)
             {
-                localMarker.Configure(location.label, location.description, faction?.Color);
+                localMarker.Configure(localizedLabel, location.description, faction?.Color);
             }
             else
             {
@@ -97,7 +98,7 @@ namespace RimHistory.Core
                     return false;
                 }
 
-                Invoke(marker, "SetHistoricalLabel", location.label);
+                Invoke(marker, "SetHistoricalLabel", localizedLabel);
                 Invoke(marker, "SetHistoricalDescription", location.description);
                 Invoke(marker, "SetHistoricalLandmark", location.defName);
                 Invoke(marker, "SetHistoricalGeoCoordinates", location.latitude, location.longitude,
@@ -112,6 +113,18 @@ namespace RimHistory.Core
                 + gameCoordinate.historicalLatitude.ToString("0.####") + "°, "
                 + gameCoordinate.historicalLongitude.ToString("0.####") + "°).");
             return true;
+        }
+
+        internal static int FindTileForLocation(World world, EasternZhouWorldMapSettingsDef settings,
+            EasternZhouMapLocation location)
+        {
+            if (world?.grid?.Surface == null || settings == null || location == null) return -1;
+            AzimuthalEquidistantProjection projection = new AzimuthalEquidistantProjection(
+                settings.centerLatitude, settings.centerLongitude);
+            var projected = projection.Project(location.latitude, location.longitude);
+            var gameCoordinate = projection.Unproject(
+                projected.degreeX * settings.scaleFactor, projected.degreeY * settings.scaleFactor);
+            return FindNearestTile(world, gameCoordinate.historicalLongitude, gameCoordinate.historicalLatitude);
         }
 
         private static WorldObjectDef FindMarkerDef(EasternZhouMapLocation location)

@@ -260,9 +260,17 @@
       <li Class="RimHistory.Core.EasternZhouMapLocation">
         <defName>HR_Pass_Hanguguan</defName>
         <label>函谷关</label>
-        <description>太行第四陉</description>
+        <description>崤函谷道</description>
         <longitude>110.95123</longitude>
         <latitude>34.60408</latitude>
+        <renderAsMapOverlay>true</renderAsMapOverlay>
+      </li>
+      <li Class="RimHistory.Core.EasternZhouMapLocation">
+        <defName>HR_Pass_Luoyihepan</defName>
+        <label>洛邑河畔</label>
+        <description>洛邑河畔</description>
+        <longitude>112.32925</longitude>
+        <latitude>34.53297</latitude>
         <renderAsMapOverlay>true</renderAsMapOverlay>
       </li>
     </locations>

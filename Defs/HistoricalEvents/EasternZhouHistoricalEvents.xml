@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+  <RimHistory.Core.HistoricalEventDef>
+    <defName>HE_LishanBattle</defName>
+    <label>骊山之变</label>
+    <description>周幽王在犬戎攻入镐京后身死，西周王朝由此终结。</description>
+    <scenarioName>先秦</scenarioName>
+    <historicalYear>771</historicalYear>
+    <!-- Editable date: 1..60 in this scenario's historical year; hourOfDay is 0..23. -->
+    <dayOfYear>1</dayOfYear>
+    <hourOfDay>0</hourOfDay>
+    <locationId>HR_Landmark_Lishan</locationId>
+    <eventType>HistoricalBattle</eventType>
+    <outcomeDescription>周幽王死亡，西周王朝终结。</outcomeDescription>
+    <reminderDays>
+      <li>15</li>
+      <li>5</li>
+      <li>1</li>
+    </reminderDays>
+  </RimHistory.Core.HistoricalEventDef>
+</Defs>

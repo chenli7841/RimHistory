@@ -1,0 +1,56 @@
+using System.Collections.Generic;
+using Verse;
+
+namespace RimHistory.Core
+{
+    public sealed class HistoricalEventDef : Def
+    {
+        public string scenarioName;
+        public int historicalYear;
+        public int dayOfYear = 1;
+        public int hourOfDay;
+        public string locationId;
+        public string eventType;
+        public string outcomeDescription;
+        public List<int> reminderDays = new List<int> { 15, 5, 1 };
+
+        public override IEnumerable<string> ConfigErrors()
+        {
+            foreach (string error in base.ConfigErrors()) yield return error;
+            if (string.IsNullOrWhiteSpace(scenarioName)) yield return "scenarioName is required.";
+            if (historicalYear <= 0) yield return "historicalYear must be a positive BCE year.";
+            if (dayOfYear < 1 || dayOfYear > HistoricalCalendar.DaysPerYear)
+                yield return "dayOfYear must be within 1.." + HistoricalCalendar.DaysPerYear + ".";
+            if (hourOfDay < 0 || hourOfDay >= HistoricalCalendar.HoursPerDay)
+                yield return "hourOfDay must be within 0..23.";
+            if (string.IsNullOrWhiteSpace(locationId)) yield return "locationId is required.";
+            if (string.IsNullOrWhiteSpace(eventType)) yield return "eventType is required.";
+            if (string.IsNullOrWhiteSpace(outcomeDescription)) yield return "outcomeDescription is required.";
+            foreach (int days in reminderDays ?? new List<int>())
+                if (days < 0) yield return "reminderDays cannot contain negative values.";
+        }
+    }
+
+    public enum HistoricalEventState
+    {
+        Scheduled,
+        Active,
+        Resolving,
+        Completed
+    }
+
+    public enum HistoricalWitnessStatus
+    {
+        Pending,
+        Witnessed,
+        PartiallyWitnessed,
+        Missed
+    }
+
+    public enum HistoricalExecutionMode
+    {
+        None,
+        LiveSimulation,
+        AbstractResolution
+    }
+}
