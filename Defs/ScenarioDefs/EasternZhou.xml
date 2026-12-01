@@ -223,6 +223,7 @@
         <description>传说中的烽火戏诸侯</description>
         <longitude>109.23933</longitude>
         <latitude>34.30720</latitude>
+        <renderAsMapOverlay>true</renderAsMapOverlay>
         <worldObjectDef>HR_MapMarker_MountainPeak</worldObjectDef>
       </li>
       <li Class="RimHistory.Core.EasternZhouMapLocation">

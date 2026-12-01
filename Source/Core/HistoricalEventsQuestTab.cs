@@ -57,21 +57,18 @@ namespace RimHistory.Core
         }
     }
 
-    /// <summary>Draws only the custom page; original tabs continue through the vanilla window unchanged.</summary>
+    /// <summary>Draws the custom page after vanilla has rendered its tab bar.</summary>
     [HarmonyPatch(typeof(MainTabWindow_Quests), "DoWindowContents")]
     internal static class HistoricalEventsQuestTabContentsPatch
     {
-        private static bool Prefix(MainTabWindow_Quests __instance, Rect rect, ref List<TabRecord> ___tabs)
+        private static void Postfix(MainTabWindow_Quests __instance, Rect rect)
         {
             HistoricalEventsQuestTabState state = HistoricalEventsQuestTabsPatch.StateFor(__instance);
-            if (!state.MainlineSelected) return true;
-            DrawMainline(rect, ___tabs, state);
-            return false;
+            if (state.MainlineSelected) DrawMainline(rect, state);
         }
 
-        private static void DrawMainline(Rect inRect, List<TabRecord> tabs, HistoricalEventsQuestTabState state)
+        private static void DrawMainline(Rect inRect, HistoricalEventsQuestTabState state)
         {
-            if (tabs != null) TabDrawer.DrawTabs(inRect, tabs, 220f);
             Rect content = inRect;
             content.yMin += 36f;
             content = content.ContractedBy(8f);
@@ -119,12 +116,9 @@ namespace RimHistory.Core
 
                 Text.Font = GameFont.Small;
                 Widgets.Label(new Rect(row.x + 6f, row.y + 4f, row.width - 12f, 24f), def.label);
-                string dateAndStatus = HistoricalCalendar.FormatDateTime(instance.scheduledTick)
-                    + " · " + StatusLabel(instance);
-                if (instance.state == HistoricalEventState.Scheduled && manager != null)
-                    dateAndStatus += " · " + Countdown(manager.TicksUntil(instance));
                 Text.Font = GameFont.Tiny;
-                Widgets.Label(new Rect(row.x + 6f, row.y + 29f, row.width - 12f, 21f), dateAndStatus);
+                Widgets.Label(new Rect(row.x + 6f, row.y + 29f, row.width - 12f, 21f),
+                    HistoricalCalendar.FormatDateTime(instance.scheduledTick));
             }
             Widgets.EndScrollView();
             if (filtered.Count == 0)

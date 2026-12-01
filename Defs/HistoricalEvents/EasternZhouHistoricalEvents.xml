@@ -8,7 +8,7 @@
     <historicalYear>771</historicalYear>
     <!-- Editable date: 1..60 in this scenario's historical year; hourOfDay is 0..23. -->
     <dayOfYear>1</dayOfYear>
-    <hourOfDay>0</hourOfDay>
+    <hourOfDay>14</hourOfDay>
     <locationId>HR_Landmark_Lishan</locationId>
     <eventType>HistoricalBattle</eventType>
     <outcomeDescription>周幽王死亡，西周王朝终结。</outcomeDescription>
