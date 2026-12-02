@@ -115,6 +115,8 @@ namespace RimHistory.Core
         {
             skipped = 0;
             int applied = 0;
+            int appliedMarkers = 0;
+            int skippedMarkers = 0;
             EasternZhouLocalTerrainLayoutWorldComponent component =
                 world.GetComponent<EasternZhouLocalTerrainLayoutWorldComponent>();
             if (component == null)
@@ -129,11 +131,13 @@ namespace RimHistory.Core
             foreach (XmlNode node in entries ?? new XmlDocument().ChildNodes)
             {
                 XmlElement entry = node as XmlElement;
-                string cells = entry?.GetAttribute("cells");
+                string cells = entry != null && entry.HasAttribute("cells")
+                    ? entry.GetAttribute("cells") : null;
                 if (entry == null
                     || !int.TryParse(entry.GetAttribute("gridWidth"), NumberStyles.Integer, Invariant, out int width)
                     || !int.TryParse(entry.GetAttribute("gridHeight"), NumberStyles.Integer, Invariant, out int height)
-                    || !EasternZhouLocalTerrainLayout.IsValidData(cells, width, height)
+                    || !EasternZhouLocalTerrainLayout.IsValidGrid(width, height)
+                    || (cells != null && !EasternZhouLocalTerrainLayout.IsValidData(cells, width, height))
                     || !double.TryParse(entry.GetAttribute("longitude"), NumberStyles.Float, Invariant, out double longitude)
                     || !double.TryParse(entry.GetAttribute("latitude"), NumberStyles.Float, Invariant, out double latitude)
                     || longitude < -180d || longitude > 180d || latitude < -90d || latitude > 90d)
@@ -143,6 +147,9 @@ namespace RimHistory.Core
                     continue;
                 }
 
+                List<EasternZhouBattleMarker> markers = ParseBattleMarkers(entry, width, height,
+                    out int skippedInEntry);
+                skippedMarkers += skippedInEntry;
                 var point = projection.Project(latitude, longitude);
                 var projected = projection.Unproject(
                     point.degreeX * settings.scaleFactor, point.degreeY * settings.scaleFactor);
@@ -157,15 +164,67 @@ namespace RimHistory.Core
                     continue;
                 }
 
-                component.SetLayout(tileId, cells, width, height);
+                component.SetLayout(tileId, cells, width, height, markers);
+                appliedMarkers += markers.Count;
                 Log.Message("[RimHistory] Loaded local terrain layout for Tile " + tileId + " ("
-                    + width + "x" + height + "): clear=" + cells.Count(cell => cell == '2')
-                    + ", mountain=" + cells.Count(cell => cell == '1')
-                    + ", deep-water=" + cells.Count(cell => cell == '3')
-                    + ", river=" + cells.Count(cell => cell == '4') + ".");
+                    + width + "x" + height + "): clear=" + (cells ?? string.Empty).Count(cell => cell == '2')
+                    + ", mountain=" + (cells ?? string.Empty).Count(cell => cell == '1')
+                    + ", deep-water=" + (cells ?? string.Empty).Count(cell => cell == '3')
+                    + ", river=" + (cells ?? string.Empty).Count(cell => cell == '4')
+                    + ", battle markers=" + markers.Count + ".");
                 applied++;
             }
+            if (skippedMarkers > 0)
+                Log.Error("[RimHistory] Skipped " + skippedMarkers
+                    + " invalid BattleMarker definition(s) in the Eastern Zhou map edit file.");
+            Log.Message("[RimHistory] Loaded " + appliedMarkers + " battle marker(s) with local tile map templates.");
             return applied;
+        }
+
+        private static List<EasternZhouBattleMarker> ParseBattleMarkers(XmlElement layout,
+            int gridWidth, int gridHeight, out int skipped)
+        {
+            skipped = 0;
+            List<EasternZhouBattleMarker> markers = new List<EasternZhouBattleMarker>();
+            HashSet<string> ids = new HashSet<string>(StringComparer.Ordinal);
+            foreach (XmlNode node in layout.SelectNodes("BattleMarker"))
+            {
+                XmlElement entry = node as XmlElement;
+                string id = entry?.GetAttribute("id");
+                var marker = new EasternZhouBattleMarker
+                {
+                    Id = id,
+                    Type = entry?.GetAttribute("type"),
+                    Shape = entry?.GetAttribute("shape")
+                };
+                bool validCells = entry != null;
+                foreach (XmlNode cellNode in entry?.SelectNodes("Cell") ?? new XmlDocument().ChildNodes)
+                {
+                    XmlElement cellElement = cellNode as XmlElement;
+                    if (cellElement == null
+                        || !int.TryParse(cellElement.GetAttribute("x"), NumberStyles.Integer, Invariant, out int x)
+                        || !int.TryParse(cellElement.GetAttribute("z"), NumberStyles.Integer, Invariant, out int z)
+                        || x < 0 || x >= gridWidth || z < 0 || z >= gridHeight)
+                    {
+                        validCells = false;
+                        break;
+                    }
+                    marker.Cells.Add(new IntVec3(x, 0, z));
+                }
+
+                if (!validCells || !marker.IsValid(gridWidth, gridHeight) || !ids.Add(marker.Id))
+                {
+                    skipped++;
+                    Log.Error("[RimHistory] Invalid or duplicate BattleMarker '"
+                        + (string.IsNullOrWhiteSpace(id) ? "<empty id>" : id)
+                        + "' in tile template at " + layout.GetAttribute("longitude") + "°, "
+                        + layout.GetAttribute("latitude") + "°. Expected a unique ID, type, Point/Zone shape, "
+                        + "and valid template Cell coordinates.");
+                    continue;
+                }
+                markers.Add(marker);
+            }
+            return markers;
         }
 
         private static int ApplyBiomeOverrides(World world, EasternZhouWorldMapSettingsDef settings,

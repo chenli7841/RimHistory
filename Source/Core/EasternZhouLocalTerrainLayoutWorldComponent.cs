@@ -1,6 +1,8 @@
 using System.Collections.Generic;
 using System.Linq;
+using RimWorld;
 using RimWorld.Planet;
+using UnityEngine;
 using Verse;
 
 namespace RimHistory.Core
@@ -15,20 +17,122 @@ namespace RimHistory.Core
         public EasternZhouLocalTerrainLayout GetLayout(int tileId) =>
             layouts?.FirstOrDefault(layout => layout != null && layout.TileId == tileId && layout.IsValid);
 
-        public void SetLayout(int tileId, string cells, int gridWidth, int gridHeight)
+        public EasternZhouBattleMarker GetMarkerById(Map map, string markerId)
         {
-            if (tileId < 0 || !EasternZhouLocalTerrainLayout.IsValidData(cells, gridWidth, gridHeight)) return;
+            if (!TryGetLayout(map, out EasternZhouLocalTerrainLayout layout)
+                || string.IsNullOrWhiteSpace(markerId)) return null;
+            return layout.Markers?.FirstOrDefault(marker => marker != null && marker.Id == markerId);
+        }
+
+        public List<EasternZhouBattleMarker> GetMarkersByType(Map map, string markerType)
+        {
+            if (!TryGetLayout(map, out EasternZhouLocalTerrainLayout layout)
+                || string.IsNullOrWhiteSpace(markerType)) return new List<EasternZhouBattleMarker>();
+            return (layout.Markers ?? new List<EasternZhouBattleMarker>())
+                .Where(marker => marker != null && marker.Type == markerType).ToList();
+        }
+
+        public bool TryGetPointCell(Map map, string markerId, out IntVec3 cell)
+        {
+            cell = IntVec3.Invalid;
+            EasternZhouBattleMarker marker = GetMarkerById(map, markerId);
+            if (!TryGetLayout(map, out EasternZhouLocalTerrainLayout layout)
+                || marker == null || marker.Shape != "Point" || marker.Cells == null
+                || marker.Cells.Count != 1 || !map.Size.IsValid) return false;
+
+            IntVec3 templateCell = marker.Cells[0];
+            int xStart = FirstMappedCell(templateCell.x, map.Size.x, layout.GridWidth);
+            int xEnd = FirstMappedCell(templateCell.x + 1, map.Size.x, layout.GridWidth);
+            int zStart = FirstMappedCell(templateCell.z, map.Size.z, layout.GridHeight);
+            int zEnd = FirstMappedCell(templateCell.z + 1, map.Size.z, layout.GridHeight);
+            int x = xEnd > xStart ? xStart + (xEnd - xStart - 1) / 2
+                : Mathf.Clamp((int)((templateCell.x + 0.5f) * map.Size.x / layout.GridWidth), 0, map.Size.x - 1);
+            int z = zEnd > zStart ? zStart + (zEnd - zStart - 1) / 2
+                : Mathf.Clamp((int)((templateCell.z + 0.5f) * map.Size.z / layout.GridHeight), 0, map.Size.z - 1);
+            cell = new IntVec3(x, 0, z);
+            return true;
+        }
+
+        public List<IntVec3> GetZoneCells(Map map, string markerId)
+        {
+            EasternZhouBattleMarker marker = GetMarkerById(map, markerId);
+            if (!TryGetLayout(map, out EasternZhouLocalTerrainLayout layout)
+                || marker == null || marker.Shape != "Zone" || marker.Cells == null)
+                return new List<IntVec3>();
+
+            HashSet<IntVec3> cells = new HashSet<IntVec3>();
+            foreach (IntVec3 templateCell in marker.Cells)
+            {
+                int xStart = FirstMappedCell(templateCell.x, map.Size.x, layout.GridWidth);
+                int xEnd = FirstMappedCell(templateCell.x + 1, map.Size.x, layout.GridWidth);
+                int zStart = FirstMappedCell(templateCell.z, map.Size.z, layout.GridHeight);
+                int zEnd = FirstMappedCell(templateCell.z + 1, map.Size.z, layout.GridHeight);
+                for (int x = xStart; x < xEnd; x++)
+                for (int z = zStart; z < zEnd; z++)
+                    cells.Add(new IntVec3(x, 0, z));
+            }
+            return cells.OrderBy(cell => cell.z).ThenBy(cell => cell.x).ToList();
+        }
+
+        public bool IsCellInMarkerZone(Map map, string markerId, IntVec3 cell)
+        {
+            EasternZhouBattleMarker marker = GetMarkerById(map, markerId);
+            if (!TryGetLayout(map, out EasternZhouLocalTerrainLayout layout)
+                || marker == null || marker.Shape != "Zone" || !cell.InBounds(map)) return false;
+            int templateX = cell.x * layout.GridWidth / map.Size.x;
+            int templateZ = cell.z * layout.GridHeight / map.Size.z;
+            return marker.Cells?.Any(item => item.x == templateX && item.z == templateZ) == true;
+        }
+
+        /// <summary>Logs an error when an event asks for a marker that is missing or has the wrong type.</summary>
+        public EasternZhouBattleMarker GetRequiredMarker(Map map, string markerId,
+            string expectedType = null, string expectedShape = null)
+        {
+            EasternZhouBattleMarker marker = GetMarkerById(map, markerId);
+            if (marker == null
+                || (!string.IsNullOrEmpty(expectedType) && marker.Type != expectedType)
+                || (!string.IsNullOrEmpty(expectedShape) && marker.Shape != expectedShape))
+            {
+                Log.Error("[RimHistory] Required battle marker '" + markerId + "'"
+                    + (string.IsNullOrEmpty(expectedType) ? string.Empty : " of type '" + expectedType + "'")
+                    + (string.IsNullOrEmpty(expectedShape) ? string.Empty : " with shape '" + expectedShape + "'")
+                    + " is missing or invalid on Tile " + (map != null && map.Tile.Valid ? (int)map.Tile : -1) + ".");
+                return null;
+            }
+            return marker;
+        }
+
+        public void SetLayout(int tileId, string cells, int gridWidth, int gridHeight,
+            List<EasternZhouBattleMarker> markers = null)
+        {
+            if (tileId < 0 || !EasternZhouLocalTerrainLayout.IsValidGrid(gridWidth, gridHeight)
+                || (cells != null && !EasternZhouLocalTerrainLayout.IsValidData(cells, gridWidth, gridHeight))) return;
             if (layouts == null) layouts = new List<EasternZhouLocalTerrainLayout>();
             layouts.RemoveAll(layout => layout == null || layout.TileId == tileId);
-            if (cells.Any(cell => cell != '0'))
+            string terrainCells = cells ?? new string('0', gridWidth * gridHeight);
+            List<EasternZhouBattleMarker> validMarkers = (markers ?? new List<EasternZhouBattleMarker>())
+                .Where(marker => marker != null && marker.IsValid(gridWidth, gridHeight)).ToList();
+            if (terrainCells.Any(cell => cell != '0') || validMarkers.Count > 0)
                 layouts.Add(new EasternZhouLocalTerrainLayout
                 {
                     TileId = tileId,
                     GridWidth = gridWidth,
                     GridHeight = gridHeight,
-                    Cells = cells
+                    Cells = terrainCells,
+                    Markers = validMarkers
                 });
         }
+
+        private bool TryGetLayout(Map map, out EasternZhouLocalTerrainLayout layout)
+        {
+            layout = null;
+            if (map == null || map.IsPocketMap || !map.Tile.Valid) return false;
+            layout = GetLayout((int)map.Tile);
+            return layout != null;
+        }
+
+        private static int FirstMappedCell(int templateCoordinate, int mapDimension, int templateDimension) =>
+            (templateCoordinate * mapDimension + templateDimension - 1) / templateDimension;
 
         public override void ExposeData()
         {
@@ -51,6 +155,7 @@ namespace RimHistory.Core
         public int GridWidth = CurrentGridWidth;
         public int GridHeight = CurrentGridHeight;
         public string Cells = new string('0', CurrentGridWidth * CurrentGridHeight);
+        public List<EasternZhouBattleMarker> Markers = new List<EasternZhouBattleMarker>();
 
         public bool HasOverrides => IsValid && Cells.Any(cell => cell != '0');
 
@@ -70,6 +175,7 @@ namespace RimHistory.Core
             Scribe_Values.Look(ref GridWidth, "gridWidth", CurrentGridWidth);
             Scribe_Values.Look(ref GridHeight, "gridHeight", CurrentGridHeight);
             Scribe_Values.Look(ref Cells, "cells");
+            Scribe_Collections.Look(ref Markers, "battleMarkers", LookMode.Deep);
             if (Scribe.mode == LoadSaveMode.PostLoadInit)
             {
                 // Older saves used 32×32 masks and did not serialize dimensions.
@@ -80,7 +186,38 @@ namespace RimHistory.Core
                     GridHeight = 32;
                 }
                 if (Cells == null) Cells = new string('0', GridWidth * GridHeight);
+                Markers = Markers ?? new List<EasternZhouBattleMarker>();
+                Markers.RemoveAll(marker => marker == null || !marker.IsValid(GridWidth, GridHeight));
             }
+        }
+
+        public static bool IsValidGrid(int width, int height) =>
+            (width == 32 && height == 32 || width == CurrentGridWidth && height == CurrentGridHeight);
+    }
+
+    /// <summary>Marker authored in a tile-map template; Cells use template-grid coordinates.</summary>
+    public sealed class EasternZhouBattleMarker : IExposable
+    {
+        public string Id;
+        public string Type;
+        public string Shape;
+        public List<IntVec3> Cells = new List<IntVec3>();
+
+        public bool IsValid(int gridWidth, int gridHeight) =>
+            !string.IsNullOrWhiteSpace(Id) && !string.IsNullOrWhiteSpace(Type)
+            && (Shape == "Point" || Shape == "Zone") && Cells != null && Cells.Count > 0
+            && (Shape != "Point" || Cells.Count == 1)
+            && Cells.All(cell => cell.x >= 0 && cell.x < gridWidth && cell.z >= 0 && cell.z < gridHeight)
+            && Cells.Distinct().Count() == Cells.Count;
+
+        public void ExposeData()
+        {
+            Scribe_Values.Look(ref Id, "id");
+            Scribe_Values.Look(ref Type, "type");
+            Scribe_Values.Look(ref Shape, "shape");
+            Scribe_Collections.Look(ref Cells, "cells", LookMode.Value);
+            if (Scribe.mode == LoadSaveMode.PostLoadInit)
+                Cells = Cells ?? new List<IntVec3>();
         }
     }
 }
