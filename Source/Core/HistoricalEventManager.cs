@@ -22,6 +22,9 @@ namespace RimHistory.Core
         public bool historicalGoalAchieved;
         public bool resultApplied;
         public bool resultNotificationSent;
+        public bool playerUnitsTransferred;
+        public bool observationRestrictionActive;
+        public bool observationGateClosed;
         public int targetTileId = -1;
 
         public HistoricalEventDef Definition => DefDatabase<HistoricalEventDef>.GetNamedSilentFail(eventId);
@@ -42,6 +45,9 @@ namespace RimHistory.Core
             Scribe_Values.Look(ref historicalGoalAchieved, "historicalGoalAchieved", false);
             Scribe_Values.Look(ref resultApplied, "resultApplied", false);
             Scribe_Values.Look(ref resultNotificationSent, "resultNotificationSent", false);
+            Scribe_Values.Look(ref playerUnitsTransferred, "playerUnitsTransferred", false);
+            Scribe_Values.Look(ref observationRestrictionActive, "observationRestrictionActive", false);
+            Scribe_Values.Look(ref observationGateClosed, "observationGateClosed", false);
             Scribe_Values.Look(ref targetTileId, "targetTileId", -1);
             if (Scribe.mode == LoadSaveMode.PostLoadInit)
                 sentReminderDays = sentReminderDays ?? new List<int>();
@@ -53,6 +59,7 @@ namespace RimHistory.Core
     {
         private List<HistoricalEventInstance> instances = new List<HistoricalEventInstance>();
         private readonly List<HistoricalEventInstance> eventScratch = new List<HistoricalEventInstance>();
+        private bool restoreObservationStatePending;
 
         /// <summary>Raised when a qualified player should enter the live event simulation.</summary>
         public event Action<HistoricalEventInstance, HistoricalEventDef> LiveSimulationRequested;
@@ -66,9 +73,17 @@ namespace RimHistory.Core
 
         public override void StartedNewGame() => EnsureEventInstances();
 
-        public override void LoadedGame() => EnsureEventInstances();
+        public override void LoadedGame()
+        {
+            EnsureEventInstances();
+            restoreObservationStatePending = true;
+        }
 
-        public override void FinalizeInit() => EnsureEventInstances();
+        public override void FinalizeInit()
+        {
+            EnsureEventInstances();
+            restoreObservationStatePending = true;
+        }
 
         public override void ExposeData()
         {
@@ -85,6 +100,15 @@ namespace RimHistory.Core
         {
             if (Find.Scenario == null || Find.World == null || Find.TickManager == null) return;
             EnsureEventInstances();
+            if (restoreObservationStatePending)
+            {
+                restoreObservationStatePending = false;
+                foreach (HistoricalEventInstance active in instances.Where(item =>
+                    item.state == HistoricalEventState.Active
+                    && item.executionMode == HistoricalExecutionMode.LiveSimulation
+                    && item.observationRestrictionActive).ToList())
+                    HistoricalObservationController.Restore(active, active.Definition);
+            }
             long now = Find.TickManager.TicksAbs;
             eventScratch.Clear();
             eventScratch.AddRange(instances);
@@ -134,6 +158,12 @@ namespace RimHistory.Core
 
         public HistoricalEventInstance GetEvent(string eventId) =>
             instances.FirstOrDefault(item => item.eventId == eventId);
+
+        public HistoricalEventInstance GetLiveEventForTile(int tileId) =>
+            instances.FirstOrDefault(item => item != null && item.targetTileId == tileId
+                && item.state == HistoricalEventState.Active
+                && item.executionMode == HistoricalExecutionMode.LiveSimulation
+                && item.observationRestrictionActive);
 
         public long TicksUntil(HistoricalEventInstance instance) =>
             Math.Max(0L, (instance?.scheduledTick ?? 0L) - (Find.TickManager?.TicksAbs ?? 0));
@@ -291,6 +321,12 @@ namespace RimHistory.Core
             {
                 instance.witnessStatus = HistoricalWitnessStatus.Pending;
                 instance.executionMode = HistoricalExecutionMode.LiveSimulation;
+                if (!HistoricalObservationController.TryBegin(instance, def))
+                {
+                    instance.witnessStatus = HistoricalWitnessStatus.Missed;
+                    BeginAbstractResolution(instance, def, now, HistoricalWitnessStatus.Missed);
+                    return;
+                }
                 Log.Message("[RimHistory] Historical event " + def.defName
                     + " started in live mode; player colonists are present on Tile " + instance.targetTileId + ".");
                 LiveSimulationRequested?.Invoke(instance, def);
@@ -314,6 +350,7 @@ namespace RimHistory.Core
         private void FinishAbstractResolution(HistoricalEventInstance instance, HistoricalEventDef def, long now)
         {
             if (instance == null || def == null || instance.state != HistoricalEventState.Resolving) return;
+            HistoricalObservationController.End(instance);
             if (!instance.resultApplied)
             {
                 instance.resultApplied = true;
@@ -337,6 +374,7 @@ namespace RimHistory.Core
             long now, bool historicalGoalAchieved)
         {
             if (instance == null || def == null || instance.state != HistoricalEventState.Active) return;
+            HistoricalObservationController.End(instance);
             instance.state = HistoricalEventState.Resolving;
             instance.witnessStatus = historicalGoalAchieved
                 ? HistoricalWitnessStatus.Witnessed

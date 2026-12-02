@@ -11,6 +11,9 @@ namespace RimHistory.Core
         public int hourOfDay;
         public string locationId;
         public string eventType;
+        public string observationBeaconMarkerId;
+        public string observationZoneMarkerId;
+        public string observationExitGateMarkerId;
         public string outcomeDescription;
         public List<int> reminderDays = new List<int> { 15, 5, 1 };
 
@@ -25,6 +28,10 @@ namespace RimHistory.Core
                 yield return "hourOfDay must be within 0..23.";
             if (string.IsNullOrWhiteSpace(locationId)) yield return "locationId is required.";
             if (string.IsNullOrWhiteSpace(eventType)) yield return "eventType is required.";
+            if (eventType == "HistoricalBattle" && string.IsNullOrWhiteSpace(observationBeaconMarkerId))
+                yield return "HistoricalBattle requires observationBeaconMarkerId.";
+            if (eventType == "HistoricalBattle" && string.IsNullOrWhiteSpace(observationZoneMarkerId))
+                yield return "HistoricalBattle requires observationZoneMarkerId.";
             if (string.IsNullOrWhiteSpace(outcomeDescription)) yield return "outcomeDescription is required.";
             foreach (int days in reminderDays ?? new List<int>())
                 if (days < 0) yield return "reminderDays cannot contain negative values.";

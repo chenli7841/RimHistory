@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+  <ThingDef ParentName="BuildingBase">
+    <defName>HistoricalObservationBeacon</defName>
+    <label>历史观察信标</label>
+    <thingClass>RimHistory.Core.HistoricalObservationBeacon</thingClass>
+    <graphicData>
+      <texPath>Things/Building/Misc/DropBeacon</texPath>
+      <graphicClass>Graphic_Single</graphicClass>
+      <drawSize>(1,1)</drawSize>
+    </graphicData>
+    <altitudeLayer>Building</altitudeLayer>
+    <drawerType>MapMeshOnly</drawerType>
+    <passability>Standable</passability>
+    <fillPercent>0</fillPercent>
+    <pathCost>0</pathCost>
+    <tickerType>Never</tickerType>
+    <rotatable>false</rotatable>
+    <selectable>false</selectable>
+    <destroyable>false</destroyable>
+    <useHitPoints>false</useHitPoints>
+  </ThingDef>
+</Defs>

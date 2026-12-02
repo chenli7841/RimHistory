@@ -11,6 +11,8 @@
     <hourOfDay>14</hourOfDay>
     <locationId>HR_Landmark_Lishan</locationId>
     <eventType>HistoricalBattle</eventType>
+    <observationBeaconMarkerId>lishan_beacon_1</observationBeaconMarkerId>
+    <observationZoneMarkerId>lishan_ob_1</observationZoneMarkerId>
     <outcomeDescription>周幽王死亡，西周王朝终结。</outcomeDescription>
     <reminderDays>
       <li>15</li>
