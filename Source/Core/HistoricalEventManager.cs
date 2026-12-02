@@ -268,6 +268,7 @@ namespace RimHistory.Core
                     HistoricalObservationController.Restore(active, active.Definition);
             }
             long now = Find.TickManager.TicksAbs;
+            HistoricalFactionDiplomacy.Tick();
             HistoricalPopulationController.Tick(this, now);
             eventScratch.Clear();
             eventScratch.AddRange(instances);
