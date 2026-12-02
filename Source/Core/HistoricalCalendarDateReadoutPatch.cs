@@ -38,7 +38,8 @@ namespace RimHistory.Core
             "Faction_Qi",
             "Faction_Lu",
             "Faction_Wei",
-            "Faction_Locals"
+            "Faction_Locals",
+            "Faction_CivilOutlanderUnion"
         };
 
         private static void Postfix(ref List<FactionDef> ___factions)

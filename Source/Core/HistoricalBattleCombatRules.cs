@@ -265,10 +265,10 @@ namespace RimHistory.Core
                 !IsDisabledPlayerAttackFacility(__instance);
         }
 
-        [HarmonyPatch(typeof(Building_Turret), "OrderAttack")]
+        [HarmonyPatch(typeof(Building_TurretGun), "OrderAttack")]
         private static class HistoricalPlayerTurretOrderPatch
         {
-            private static bool Prefix(Building_Turret __instance) =>
+            private static bool Prefix(Building_TurretGun __instance) =>
                 !IsDisabledPlayerAttackFacility(__instance);
         }
 

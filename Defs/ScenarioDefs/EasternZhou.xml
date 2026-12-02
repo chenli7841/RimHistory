@@ -16,7 +16,7 @@
     <centerLongitude>111.5</centerLongitude>
     <minLatitude>31</minLatitude>
     <maxLatitude>37</maxLatitude>
-    <minLongitude>104</minLongitude>
+    <minLongitude>102</minLongitude>
     <maxLongitude>122</maxLongitude>
     <locations>
       <li Class="RimHistory.Core.EasternZhouMapLocation">
@@ -274,6 +274,24 @@
         <latitude>34.53297</latitude>
         <renderAsMapOverlay>true</renderAsMapOverlay>
       </li>
+      <li Class="RimHistory.Core.EasternZhouMapLocation">
+        <defName>HR_City_Bazhong</defName>
+        <label>巴中</label>
+        <description>巴中市</description>
+        <longitude>106.75248</longitude>
+        <latitude>31.88869</latitude>
+        <worldObjectDef>HR_MapMarker_City</worldObjectDef>
+        <factionDef>HR_Faction_CivilOutlanderUnion</factionDef>
+      </li>
+      <li Class="RimHistory.Core.EasternZhouMapLocation">
+        <defName>HR_City_Mianyang</defName>
+        <label>绵阳</label>
+        <description>绵阳市</description>
+        <longitude>104.67669</longitude>
+        <latitude>31.47942</latitude>
+        <worldObjectDef>HR_MapMarker_City</worldObjectDef>
+        <factionDef>HR_Faction_CivilOutlanderUnion</factionDef>
+      </li>
     </locations>
   </RimHistory.Core.EasternZhouWorldMapSettingsDef>
   <FactionDef ParentName="OutlanderFactionBase">
@@ -375,4 +393,17 @@
       <li>(0.52, 0.58, 0.35)</li>
     </colorSpectrum>
   </FactionDef>
+  <FactionDef ParentName="OutlanderFactionBase">
+    <defName>Faction_CivilOutlanderUnion</defName>
+    <label>文明的外来者联盟</label>
+    <requiredCountAtGameStart>1</requiredCountAtGameStart>
+    <maxCountAtGameStart>1</maxCountAtGameStart>
+    <maxConfigurableAtWorldCreation>1</maxConfigurableAtWorldCreation>
+    <displayInFactionSelection>true</displayInFactionSelection>
+    <colorSpectrum>
+      <li>(0.35, 0.30, 0.60)</li>
+      <li>(0.45, 0.40, 0.90)</li>
+    </colorSpectrum>
+  </FactionDef>
+
 </Defs>

@@ -25,9 +25,12 @@ namespace RimHistory.Core
         public bool playerUnitsTransferred;
         public bool observationRestrictionActive;
         public bool observationGateClosed;
+        public bool combatantsGenerated;
         public int targetTileId = -1;
         public List<Faction> historicalArmyFactions = new List<Faction>();
         public List<Pawn> historicalArmyPawns = new List<Pawn>();
+        public List<HistoricalArmyRuntime> armies = new List<HistoricalArmyRuntime>();
+        public List<HistoricalCharacterRuntime> historicalCharacters = new List<HistoricalCharacterRuntime>();
 
         public HistoricalEventDef Definition => DefDatabase<HistoricalEventDef>.GetNamedSilentFail(eventId);
         public bool IsTerminal => state == HistoricalEventState.Completed;
@@ -50,9 +53,12 @@ namespace RimHistory.Core
             Scribe_Values.Look(ref playerUnitsTransferred, "playerUnitsTransferred", false);
             Scribe_Values.Look(ref observationRestrictionActive, "observationRestrictionActive", false);
             Scribe_Values.Look(ref observationGateClosed, "observationGateClosed", false);
+            Scribe_Values.Look(ref combatantsGenerated, "combatantsGenerated", false);
             Scribe_Values.Look(ref targetTileId, "targetTileId", -1);
             Scribe_Collections.Look(ref historicalArmyFactions, "historicalArmyFactions", LookMode.Reference);
             Scribe_Collections.Look(ref historicalArmyPawns, "historicalArmyPawns", LookMode.Reference);
+            Scribe_Collections.Look(ref armies, "historicalArmies", LookMode.Deep);
+            Scribe_Collections.Look(ref historicalCharacters, "historicalCharacters", LookMode.Deep);
             if (Scribe.mode == LoadSaveMode.PostLoadInit)
             {
                 sentReminderDays = sentReminderDays ?? new List<int>();
@@ -60,7 +66,45 @@ namespace RimHistory.Core
                 historicalArmyPawns = historicalArmyPawns ?? new List<Pawn>();
                 historicalArmyFactions.RemoveAll(faction => faction == null);
                 historicalArmyPawns.RemoveAll(pawn => pawn == null);
+                armies = armies ?? new List<HistoricalArmyRuntime>();
+                armies.RemoveAll(army => army == null || string.IsNullOrWhiteSpace(army.armyId));
+                historicalCharacters = historicalCharacters ?? new List<HistoricalCharacterRuntime>();
+                historicalCharacters.RemoveAll(character => character == null
+                    || string.IsNullOrWhiteSpace(character.uniqueId));
             }
+        }
+    }
+
+    public sealed class HistoricalArmyRuntime : IExposable
+    {
+        public string armyId;
+        public string exitZoneMarkerId;
+        public Faction faction;
+        public List<Pawn> members = new List<Pawn>();
+
+        public void ExposeData()
+        {
+            Scribe_Values.Look(ref armyId, "armyId");
+            Scribe_Values.Look(ref exitZoneMarkerId, "exitZoneMarkerId");
+            Scribe_References.Look(ref faction, "faction");
+            Scribe_Collections.Look(ref members, "members", LookMode.Reference);
+            if (Scribe.mode == LoadSaveMode.PostLoadInit)
+            {
+                members = members ?? new List<Pawn>();
+                members.RemoveAll(pawn => pawn == null);
+            }
+        }
+    }
+
+    public sealed class HistoricalCharacterRuntime : IExposable
+    {
+        public string uniqueId;
+        public Pawn pawn;
+
+        public void ExposeData()
+        {
+            Scribe_Values.Look(ref uniqueId, "uniqueId");
+            Scribe_References.Look(ref pawn, "pawn");
         }
     }
 
@@ -76,6 +120,9 @@ namespace RimHistory.Core
 
         /// <summary>Raised once when an event's configured historical result is applied abstractly.</summary>
         public event Action<HistoricalEventInstance, HistoricalEventDef> AbstractOutcomeResolved;
+
+        /// <summary>Raised after all configured historical armies and characters have spawned successfully.</summary>
+        public event Action<HistoricalEventInstance, HistoricalEventDef> CombatantsGenerated;
 
         public HistoricalEventManager(Game game) { }
 
@@ -138,6 +185,9 @@ namespace RimHistory.Core
                         CompleteLiveEvent(instance, def, now, true);
                     else if (!HasLivingPlayerColonistOnTile(instance.targetTileId))
                         BeginAbstractResolution(instance, def, now, HistoricalWitnessStatus.PartiallyWitnessed);
+                    else if (instance.executionMode == HistoricalExecutionMode.LiveSimulation
+                        && !instance.combatantsGenerated)
+                        EnsureCombatants(instance, def, now);
                 }
                 else if (instance.state == HistoricalEventState.Resolving)
                 {
@@ -207,6 +257,43 @@ namespace RimHistory.Core
 
         public bool CanHistoricalArmyTarget(Thing target, Faction attackingFaction) =>
             HistoricalBattleCombatRules.CanTargetPlayerBuilding(target, attackingFaction);
+
+        public IEnumerable<Pawn> GetArmyMembers(string eventId, string armyId) =>
+            GetEvent(eventId)?.armies?.FirstOrDefault(army => army.armyId == armyId)?.members
+                ?.Where(pawn => pawn != null).ToList() ?? new List<Pawn>();
+
+        public IEnumerable<HistoricalArmyRuntime> GetArmies(string eventId) =>
+            GetEvent(eventId)?.armies?.Where(army => army != null).ToList()
+                ?? new List<HistoricalArmyRuntime>();
+
+        public IEnumerable<Pawn> GetLivingArmyMembers(string eventId, string armyId) =>
+            GetArmyMembers(eventId, armyId).Where(pawn => !pawn.Dead && !pawn.Destroyed).ToList();
+
+        public IEnumerable<Pawn> GetActiveArmyCombatants(string eventId, string armyId) =>
+            GetArmyMembers(eventId, armyId).Where(pawn => !pawn.Dead && !pawn.Destroyed
+                && !pawn.Downed && pawn.Spawned
+                && pawn.Map != null && pawn.Map.Tile.Valid
+                && (int)pawn.Map.Tile == GetEvent(eventId)?.targetTileId).ToList();
+
+        public bool TryGetHistoricalCharacter(string uniqueId, out Pawn pawn)
+        {
+            HistoricalCharacterRuntime record = instances.SelectMany(instance =>
+                    instance.historicalCharacters ?? new List<HistoricalCharacterRuntime>())
+                .FirstOrDefault(character => character != null && character.uniqueId == uniqueId);
+            pawn = record?.pawn;
+            return pawn != null;
+        }
+
+        public bool HasGeneratedHistoricalCharacter(string uniqueId) => instances.Any(instance =>
+            instance?.historicalCharacters?.Any(character => character?.uniqueId == uniqueId) == true);
+
+        public List<IntVec3> GetArmyExitCells(string eventId, string armyId, Map map)
+        {
+            string markerId = GetEvent(eventId)?.armies?
+                .FirstOrDefault(army => army.armyId == armyId)?.exitZoneMarkerId;
+            return Find.World?.GetComponent<EasternZhouLocalTerrainLayoutWorldComponent>()
+                ?.GetZoneCells(map, markerId) ?? new List<IntVec3>();
+        }
 
         public long TicksUntil(HistoricalEventInstance instance) =>
             Math.Max(0L, (instance?.scheduledTick ?? 0L) - (Find.TickManager?.TicksAbs ?? 0));
@@ -370,14 +457,30 @@ namespace RimHistory.Core
                     BeginAbstractResolution(instance, def, now, HistoricalWitnessStatus.Missed);
                     return;
                 }
+                if (!EnsureCombatants(instance, def, now)) return;
                 Log.Message("[RimHistory] Historical event " + def.defName
                     + " started in live mode; player colonists are present on Tile " + instance.targetTileId + ".");
-                LiveSimulationRequested?.Invoke(instance, def);
                 return;
             }
 
             instance.witnessStatus = HistoricalWitnessStatus.Missed;
             BeginAbstractResolution(instance, def, now, HistoricalWitnessStatus.Missed);
+        }
+
+        private bool EnsureCombatants(HistoricalEventInstance instance, HistoricalEventDef def, long now)
+        {
+            if (instance.combatantsGenerated) return true;
+            if (!HistoricalArmyGenerator.TryGenerate(instance, def, out string generationError))
+            {
+                Log.Error("[RimHistory] Could not generate combatants for event '" + def.defName
+                    + "': " + generationError);
+                HistoricalObservationController.End(instance);
+                BeginAbstractResolution(instance, def, now, HistoricalWitnessStatus.Missed);
+                return false;
+            }
+            CombatantsGenerated?.Invoke(instance, def);
+            LiveSimulationRequested?.Invoke(instance, def);
+            return true;
         }
 
         private void BeginAbstractResolution(HistoricalEventInstance instance, HistoricalEventDef def,

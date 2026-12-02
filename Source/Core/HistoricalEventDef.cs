@@ -14,6 +14,8 @@ namespace RimHistory.Core
         public string observationBeaconMarkerId;
         public string observationZoneMarkerId;
         public string observationExitGateMarkerId;
+        public List<HistoricalArmyDef> armies = new List<HistoricalArmyDef>();
+        public List<HistoricalCharacterDef> historicalCharacters = new List<HistoricalCharacterDef>();
         public string outcomeDescription;
         public List<int> reminderDays = new List<int> { 15, 5, 1 };
 
@@ -32,6 +34,26 @@ namespace RimHistory.Core
                 yield return "HistoricalBattle requires observationBeaconMarkerId.";
             if (eventType == "HistoricalBattle" && string.IsNullOrWhiteSpace(observationZoneMarkerId))
                 yield return "HistoricalBattle requires observationZoneMarkerId.";
+            if (eventType == "HistoricalBattle" && (armies == null || armies.Count == 0))
+                yield return "HistoricalBattle requires at least one historical army.";
+            foreach (HistoricalArmyDef army in armies ?? new List<HistoricalArmyDef>())
+                if (army != null && army.eventId != defName)
+                    yield return "Army " + army.defName + " has eventId '" + army.eventId
+                        + "' instead of '" + defName + "'.";
+            foreach (HistoricalArmyDef army in armies ?? new List<HistoricalArmyDef>())
+                if (army != null && (armies ?? new List<HistoricalArmyDef>())
+                    .Count(candidate => candidate != null && candidate.armyId == army.armyId) > 1)
+                    yield return "armyId '" + army.armyId + "' is duplicated.";
+            foreach (HistoricalCharacterDef character in historicalCharacters ?? new List<HistoricalCharacterDef>())
+            {
+                if (character != null && character.eventId != defName)
+                    yield return "Historical character " + character.defName + " has eventId '"
+                        + character.eventId + "' instead of '" + defName + "'.";
+                if (character != null && !(armies ?? new List<HistoricalArmyDef>())
+                    .Any(army => army != null && army.armyId == character.armyId))
+                    yield return "Historical character " + character.defName + " references unknown armyId '"
+                        + character.armyId + "'.";
+            }
             if (string.IsNullOrWhiteSpace(outcomeDescription)) yield return "outcomeDescription is required.";
             foreach (int days in reminderDays ?? new List<int>())
                 if (days < 0) yield return "reminderDays cannot contain negative values.";

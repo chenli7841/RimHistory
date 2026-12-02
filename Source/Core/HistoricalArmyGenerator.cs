@@ -1,0 +1,404 @@
+using RimWorld;
+using RimWorld.Planet;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Verse;
+
+namespace RimHistory.Core
+{
+    /// <summary>Creates the configured live-event roster once and stores pawn references on the event instance.</summary>
+    internal static class HistoricalArmyGenerator
+    {
+        public static bool TryGenerate(HistoricalEventInstance instance, HistoricalEventDef eventDef,
+            out string error)
+        {
+            error = null;
+            if (instance == null || eventDef == null)
+            {
+                error = "event or event instance is missing.";
+                return false;
+            }
+            if (instance.combatantsGenerated) return true;
+            if (eventDef.armies == null || eventDef.armies.Count == 0)
+            {
+                error = "the event has no configured armies.";
+                return false;
+            }
+
+            Map map = Find.Maps?.FirstOrDefault(candidate => candidate != null && !candidate.IsPocketMap
+                && candidate.Tile.Valid && (int)candidate.Tile == instance.targetTileId);
+            if (map == null)
+            {
+                error = "the event map is not loaded.";
+                return false;
+            }
+            EasternZhouLocalTerrainLayoutWorldComponent templates = Find.World?
+                .GetComponent<EasternZhouLocalTerrainLayoutWorldComponent>();
+            if (templates == null)
+            {
+                error = "tile-template marker data is unavailable.";
+                return false;
+            }
+
+            EasternZhouBattleMarker observationZone = templates.GetRequiredMarker(map,
+                eventDef.observationZoneMarkerId, "ObservationZone", "Zone");
+            if (observationZone == null)
+            {
+                error = "the event's ObservationZone marker is missing or invalid.";
+                return false;
+            }
+
+            HashSet<IntVec3> reservedCells = new HashSet<IntVec3>();
+            Dictionary<HistoricalArmyDef, List<IntVec3>> spawnCellsByArmy =
+                new Dictionary<HistoricalArmyDef, List<IntVec3>>();
+            Dictionary<HistoricalCharacterDef, IntVec3> characterCells =
+                new Dictionary<HistoricalCharacterDef, IntVec3>();
+            foreach (HistoricalArmyDef army in eventDef.armies)
+            {
+                if (army == null || army.eventId != eventDef.defName || army.factionDef == null)
+                {
+                    error = "an army definition is missing or belongs to a different event.";
+                    return false;
+                }
+                if (eventDef.armies.Count(candidate => candidate != null && candidate.armyId == army.armyId) != 1)
+                {
+                    error = "armyId '" + army.armyId + "' is duplicated in the event configuration.";
+                    return false;
+                }
+
+                EasternZhouBattleMarker spawnMarker = templates.GetRequiredMarker(map,
+                    army.spawnZoneMarkerId, "ArmySpawnZone", "Zone");
+                EasternZhouBattleMarker exitMarker = templates.GetRequiredMarker(map,
+                    army.exitZoneMarkerId, "ArmyExitZone", "Zone");
+                if (spawnMarker == null || exitMarker == null)
+                {
+                    error = "army '" + army.armyId + "' is missing its spawn or exit marker.";
+                    return false;
+                }
+
+                int requestedCount = army.ConfiguredPawnCount;
+                List<IntVec3> cells = templates.GetZoneCells(map, spawnMarker.Id)
+                    .Where(cell => IsSafeSpawnCell(map, cell, templates, eventDef.observationZoneMarkerId)
+                        && !reservedCells.Contains(cell))
+                    .ToList();
+                if (cells.Count < requestedCount)
+                {
+                    error = "army '" + army.armyId + "' needs " + requestedCount
+                        + " usable spawn cells, but marker '" + spawnMarker.Id + "' has " + cells.Count + ".";
+                    return false;
+                }
+                Shuffle(cells);
+                cells = cells.Take(requestedCount).ToList();
+                foreach (IntVec3 cell in cells) reservedCells.Add(cell);
+                spawnCellsByArmy.Add(army, cells);
+            }
+
+            foreach (HistoricalCharacterDef character in eventDef.historicalCharacters
+                ?? new List<HistoricalCharacterDef>())
+            {
+                if (character == null || character.eventId != eventDef.defName
+                    || string.IsNullOrWhiteSpace(character.uniqueId) || string.IsNullOrWhiteSpace(character.fullName)
+                    || character.factionDef == null || character.pawnKindDef == null
+                    || !eventDef.armies.Any(army => army != null && army.armyId == character.armyId))
+                {
+                    error = "a historical character definition is incomplete or references an unknown army.";
+                    return false;
+                }
+                if ((eventDef.historicalCharacters ?? new List<HistoricalCharacterDef>())
+                    .Count(candidate => candidate != null && candidate.uniqueId == character.uniqueId) != 1
+                    || HistoricalEventManager.Current?.HasGeneratedHistoricalCharacter(character.uniqueId) == true)
+                {
+                    error = "historical character ID '" + character.uniqueId + "' is duplicated or was already generated.";
+                    return false;
+                }
+                EasternZhouBattleMarker marker = templates.GetRequiredMarker(map,
+                    character.spawnMarkerId, "HistoricalCharacterSpawn", "Point");
+                if (marker == null || !templates.TryGetPointCell(map, marker.Id, out IntVec3 center))
+                {
+                    error = "historical character '" + character.uniqueId + "' has no valid spawn marker.";
+                    return false;
+                }
+                IntVec3 cell = FindSafeCellNear(map, center, templates,
+                    eventDef.observationZoneMarkerId, reservedCells);
+                if (!cell.IsValid)
+                {
+                    error = "no safe spawn cell is available near historical character marker '" + marker.Id + "'.";
+                    return false;
+                }
+                reservedCells.Add(cell);
+                characterCells.Add(character, cell);
+            }
+
+            Dictionary<string, Faction> factionByArmy = new Dictionary<string, Faction>();
+            Dictionary<string, HistoricalArmyRuntime> runtimeByArmy = new Dictionary<string, HistoricalArmyRuntime>();
+            Dictionary<string, Pawn> commanderByArmy = new Dictionary<string, Pawn>();
+            List<Pawn> spawnedPawns = new List<Pawn>();
+            instance.historicalCharacters = instance.historicalCharacters ?? new List<HistoricalCharacterRuntime>();
+            try
+            {
+                foreach (HistoricalArmyDef army in eventDef.armies)
+                {
+                    Faction faction = ResolveFaction(army, map);
+                    if (faction == null)
+                        throw new InvalidOperationException("could not resolve faction '" + army.factionDef.defName + "'.");
+                    factionByArmy.Add(army.armyId, faction);
+                    runtimeByArmy.Add(army.armyId, new HistoricalArmyRuntime
+                    {
+                        armyId = army.armyId,
+                        faction = faction,
+                        exitZoneMarkerId = army.exitZoneMarkerId
+                    });
+                }
+
+                foreach (HistoricalArmyDef army in eventDef.armies)
+                {
+                    Faction faction = factionByArmy[army.armyId];
+                    HistoricalArmyRuntime runtime = runtimeByArmy[army.armyId];
+                    List<IntVec3> cells = spawnCellsByArmy[army];
+                    int cellIndex = 0;
+                    foreach (HistoricalArmyPawnGroup group in army.pawnGroups ?? new List<HistoricalArmyPawnGroup>())
+                    {
+                        if (group == null || group.count < 0 || group.pawnKindDef == null)
+                            throw new InvalidOperationException("army '" + army.armyId + "' has an invalid pawn group.");
+                        for (int i = 0; i < group.count; i++)
+                        {
+                            Pawn pawn = GeneratePawn(group.pawnKindDef, faction, map, null, null, null,
+                                group.equipment);
+                            Spawn(pawn, cells[cellIndex++], map);
+                            runtime.members.Add(pawn);
+                            spawnedPawns.Add(pawn);
+                            if (group.roleId == "Commander") commanderByArmy[army.armyId] = pawn;
+                        }
+                    }
+                }
+
+                foreach (KeyValuePair<string, Pawn> commander in commanderByArmy)
+                    if (runtimeByArmy[commander.Key].faction != null)
+                        runtimeByArmy[commander.Key].faction.leader = commander.Value;
+
+                foreach (HistoricalCharacterDef character in eventDef.historicalCharacters
+                    ?? new List<HistoricalCharacterDef>())
+                {
+                    if (!ValidateCharacter(character, eventDef, runtimeByArmy, out error))
+                        throw new InvalidOperationException(error);
+                    if (instance.historicalCharacters?.Any(record => record?.uniqueId == character.uniqueId) == true
+                        || HistoricalEventManager.Current?.HasGeneratedHistoricalCharacter(character.uniqueId) == true)
+                        throw new InvalidOperationException("historical character '" + character.uniqueId
+                            + "' has already been generated.");
+
+                    HistoricalArmyDef army = eventDef.armies.First(candidate => candidate.armyId == character.armyId);
+                    Faction faction = army.factionDef == character.factionDef
+                        ? factionByArmy[army.armyId]
+                        : ResolveCharacterFaction(character, map);
+                    if (faction == null)
+                        throw new InvalidOperationException("could not resolve character faction for '"
+                            + character.uniqueId + "'.");
+                    Pawn pawn = GeneratePawn(character.pawnKindDef, faction, map,
+                        character.biologicalAge, character.gender, character.fullName, character.equipment);
+                    ApplyBiography(pawn, character);
+                    Spawn(pawn, characterCells[character], map);
+                    spawnedPawns.Add(pawn);
+                    runtimeByArmy[character.armyId].members.Add(pawn);
+                    instance.historicalCharacters.Add(new HistoricalCharacterRuntime
+                    {
+                        uniqueId = character.uniqueId,
+                        pawn = pawn
+                    });
+                    if (character.factionDef == faction.def)
+                        faction.leader = pawn;
+                }
+
+                instance.armies = eventDef.armies.Select(army => runtimeByArmy[army.armyId]).ToList();
+                foreach (HistoricalArmyRuntime army in instance.armies)
+                {
+                    if (army.faction != null) RegisterFaction(instance, army.faction);
+                    foreach (Pawn pawn in army.members) RegisterPawn(instance, pawn);
+                }
+                instance.combatantsGenerated = true;
+                Log.Message("[RimHistory] Generated " + spawnedPawns.Count + " historical combatant(s) for event '"
+                    + eventDef.defName + "' on Tile " + instance.targetTileId + ".");
+                return true;
+            }
+            catch (Exception exception)
+            {
+                foreach (Pawn pawn in spawnedPawns.Where(pawn => pawn != null && !pawn.Destroyed).ToList())
+                    pawn.Destroy(DestroyMode.Vanish);
+                instance.historicalCharacters?.RemoveAll(character => character?.pawn == null
+                    || character.pawn.Destroyed);
+                instance.armies = new List<HistoricalArmyRuntime>();
+                instance.historicalArmyPawns?.RemoveAll(pawn => pawn == null || pawn.Destroyed);
+                error = exception.GetBaseException().Message;
+                return false;
+            }
+        }
+
+        private static bool ValidateCharacter(HistoricalCharacterDef character, HistoricalEventDef eventDef,
+            Dictionary<string, HistoricalArmyRuntime> runtimeByArmy, out string error)
+        {
+            error = null;
+            if (character == null || character.eventId != eventDef.defName
+                || string.IsNullOrWhiteSpace(character.uniqueId) || character.pawnKindDef == null
+                || character.factionDef == null || string.IsNullOrWhiteSpace(character.fullName))
+            {
+                error = "a historical character definition is incomplete or belongs to a different event.";
+                return false;
+            }
+            if (!runtimeByArmy.ContainsKey(character.armyId))
+            {
+                error = "historical character '" + character.uniqueId + "' references unknown army '"
+                    + character.armyId + "'.";
+                return false;
+            }
+            if ((eventDef.historicalCharacters ?? new List<HistoricalCharacterDef>())
+                .Count(candidate => candidate != null && candidate.uniqueId == character.uniqueId) != 1)
+            {
+                error = "historical character ID '" + character.uniqueId + "' is duplicated in the event.";
+                return false;
+            }
+            return true;
+        }
+
+        private static Faction ResolveFaction(HistoricalArmyDef army, Map map)
+        {
+            FactionManager manager = Find.World?.factionManager;
+            if (manager == null) return null;
+            if (army.useExistingWorldFaction)
+                return manager.AllFactionsListForReading.FirstOrDefault(faction => faction?.def == army.factionDef);
+
+            Faction factionForEvent = FactionGenerator.NewGeneratedFactionWithRelations(
+                map.Tile.Layer, army.factionDef, new List<FactionRelation>(), true);
+            if (factionForEvent != null)
+            {
+                factionForEvent.Name = army.label;
+                manager.Add(factionForEvent);
+            }
+            return factionForEvent;
+        }
+
+        private static Faction ResolveCharacterFaction(HistoricalCharacterDef character, Map map)
+        {
+            FactionManager manager = Find.World?.factionManager;
+            Faction faction = manager?.AllFactionsListForReading
+                .FirstOrDefault(candidate => candidate?.def == character.factionDef);
+            if (faction != null) return faction;
+            Faction generated = FactionGenerator.NewGeneratedFactionWithRelations(
+                map.Tile.Layer, character.factionDef, new List<FactionRelation>(), true);
+            if (generated != null) manager?.Add(generated);
+            return generated;
+        }
+
+        private static Pawn GeneratePawn(PawnKindDef pawnKind, Faction faction, Map map,
+            float? age, Gender? gender, string name, List<HistoricalGearEntry> equipment)
+        {
+            PawnGenerationRequest request = new PawnGenerationRequest(pawnKind, faction,
+                PawnGenerationContext.NonPlayer, map.Tile,
+                forceGenerateNewPawn: true,
+                canGeneratePawnRelations: false,
+                forceNoIdeo: true,
+                forceNoGear: true,
+                dontGiveWeapon: true,
+                fixedBiologicalAge: age,
+                fixedChronologicalAge: age,
+                fixedGender: gender);
+            Pawn pawn = PawnGenerator.GeneratePawn(request);
+            if (pawn == null) throw new InvalidOperationException("PawnGenerator returned no pawn for " + pawnKind.defName + ".");
+            if (!string.IsNullOrWhiteSpace(name)) pawn.Name = new NameSingle(name, false);
+            ApplyEquipment(pawn, equipment);
+            return pawn;
+        }
+
+        private static void ApplyBiography(Pawn pawn, HistoricalCharacterDef character)
+        {
+            foreach (HistoricalSkillEntry skill in character.skills ?? new List<HistoricalSkillEntry>())
+            {
+                if (skill?.skillDef == null || pawn.skills?.GetSkill(skill.skillDef) == null) continue;
+                SkillRecord record = pawn.skills.GetSkill(skill.skillDef);
+                record.Level = Math.Max(0, Math.Min(20, skill.level));
+                record.passion = skill.passion;
+            }
+            foreach (HistoricalTraitEntry trait in character.traits ?? new List<HistoricalTraitEntry>())
+                if (trait?.traitDef != null && pawn.story?.traits != null)
+                    pawn.story.traits.GainTrait(new Trait(trait.traitDef, trait.degree, true), false);
+        }
+
+        private static void ApplyEquipment(Pawn pawn, List<HistoricalGearEntry> equipment)
+        {
+            foreach (HistoricalGearEntry entry in equipment ?? new List<HistoricalGearEntry>())
+            {
+                if (entry?.thingDef == null) continue;
+                ThingDef stuff = entry.stuffDef;
+                if (stuff == null && entry.thingDef.MadeFromStuff)
+                    stuff = GenStuff.DefaultStuffFor(entry.thingDef);
+                Thing thing = ThingMaker.MakeThing(entry.thingDef, stuff);
+                if (entry.slot == "Weapon")
+                {
+                    if (!(thing is ThingWithComps weapon) || pawn.equipment == null)
+                        throw new InvalidOperationException("Could not equip weapon " + entry.thingDef.defName + ".");
+                    pawn.equipment.AddEquipment(weapon);
+                }
+                else if (entry.slot == "Apparel")
+                {
+                    if (!(thing is Apparel apparel) || pawn.apparel == null)
+                        throw new InvalidOperationException("Could not equip apparel " + entry.thingDef.defName + ".");
+                    pawn.apparel.Wear(apparel, false, false);
+                }
+                else
+                    throw new InvalidOperationException("Unsupported equipment slot '" + entry.slot + "'.");
+            }
+        }
+
+        private static bool IsSafeSpawnCell(Map map, IntVec3 cell,
+            EasternZhouLocalTerrainLayoutWorldComponent templates, string observationZoneId)
+        {
+            if (!cell.InBounds(map) || !cell.Standable(map)
+                || cell.GetEdifice(map) != null
+                || templates.IsCellInMarkerZone(map, observationZoneId, cell)) return false;
+            return !map.thingGrid.ThingsListAt(cell).Any(thing => thing is Pawn
+                || thing.def.passability == Traversability.Impassable);
+        }
+
+        private static IntVec3 FindSafeCellNear(Map map, IntVec3 center,
+            EasternZhouLocalTerrainLayoutWorldComponent templates, string observationZoneId,
+            HashSet<IntVec3> reservedCells) => map.AllCells
+                .Where(cell => cell.DistanceToSquared(center) <= 144
+                    && !reservedCells.Contains(cell)
+                    && IsSafeSpawnCell(map, cell, templates, observationZoneId))
+                .OrderBy(cell => cell.DistanceToSquared(center))
+                .DefaultIfEmpty(IntVec3.Invalid).First();
+
+        private static void Shuffle<T>(IList<T> items)
+        {
+            for (int i = items.Count - 1; i > 0; i--)
+            {
+                int swap = Rand.Range(0, i + 1);
+                T current = items[i];
+                items[i] = items[swap];
+                items[swap] = current;
+            }
+        }
+
+        private static void Spawn(Pawn pawn, IntVec3 cell, Map map)
+        {
+            if (pawn == null || !cell.InBounds(map) || !cell.Standable(map))
+                throw new InvalidOperationException("A historical pawn could not be placed on a valid standable cell.");
+            GenSpawn.Spawn(pawn, cell, map, WipeMode.Vanish);
+            if (!pawn.Spawned || pawn.Map != map)
+                throw new InvalidOperationException("A historical pawn did not spawn on the event map.");
+        }
+
+        private static void RegisterFaction(HistoricalEventInstance instance, Faction faction)
+        {
+            instance.historicalArmyFactions = instance.historicalArmyFactions ?? new List<Faction>();
+            if (!instance.historicalArmyFactions.Contains(faction))
+                instance.historicalArmyFactions.Add(faction);
+        }
+
+        private static void RegisterPawn(HistoricalEventInstance instance, Pawn pawn)
+        {
+            instance.historicalArmyPawns = instance.historicalArmyPawns ?? new List<Pawn>();
+            if (!instance.historicalArmyPawns.Contains(pawn))
+                instance.historicalArmyPawns.Add(pawn);
+        }
+    }
+}

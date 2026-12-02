@@ -13,6 +13,13 @@
     <eventType>HistoricalBattle</eventType>
     <observationBeaconMarkerId>lishan_beacon_1</observationBeaconMarkerId>
     <observationZoneMarkerId>lishan_ob_1</observationZoneMarkerId>
+    <armies>
+      <li>HR_Lishan_ZhouArmy</li>
+      <li>HR_Lishan_QuanrongArmy</li>
+    </armies>
+    <historicalCharacters>
+      <li>HR_Lishan_YouWang</li>
+    </historicalCharacters>
     <outcomeDescription>周幽王死亡，西周王朝终结。</outcomeDescription>
     <reminderDays>
       <li>15</li>

@@ -1,0 +1,119 @@
+using RimWorld;
+using System.Collections.Generic;
+using System.Linq;
+using Verse;
+
+namespace RimHistory.Core
+{
+    /// <summary>Static roster and map-marker configuration for one historical force.</summary>
+    public sealed class HistoricalArmyDef : Def
+    {
+        public string armyId;
+        public string eventId;
+        public FactionDef factionDef;
+        public bool useExistingWorldFaction;
+        public string spawnZoneMarkerId;
+        public string exitZoneMarkerId;
+        public List<HistoricalArmyPawnGroup> pawnGroups = new List<HistoricalArmyPawnGroup>();
+
+        public int ConfiguredPawnCount => (pawnGroups ?? new List<HistoricalArmyPawnGroup>())
+            .Where(group => group != null).Sum(group => group.count);
+
+        public override IEnumerable<string> ConfigErrors()
+        {
+            foreach (string error in base.ConfigErrors()) yield return error;
+            if (string.IsNullOrWhiteSpace(armyId)) yield return "armyId is required.";
+            if (string.IsNullOrWhiteSpace(eventId)) yield return "eventId is required.";
+            if (factionDef == null) yield return "factionDef is required.";
+            if (string.IsNullOrWhiteSpace(spawnZoneMarkerId)) yield return "spawnZoneMarkerId is required.";
+            if (string.IsNullOrWhiteSpace(exitZoneMarkerId)) yield return "exitZoneMarkerId is required.";
+            if (pawnGroups == null || pawnGroups.Count == 0) yield return "At least one pawn group is required.";
+            foreach (HistoricalArmyPawnGroup group in pawnGroups ?? new List<HistoricalArmyPawnGroup>())
+            {
+                if (group == null) { yield return "pawnGroups cannot contain null entries."; continue; }
+                if (group.pawnKindDef == null) yield return "Every pawn group requires pawnKindDef.";
+                if (group.count < 0) yield return "Pawn group count cannot be negative.";
+                foreach (HistoricalGearEntry gear in group.equipment ?? new List<HistoricalGearEntry>())
+                    foreach (string error in gear?.ConfigErrors() ?? new[] { "Equipment entry cannot be null." })
+                        yield return error;
+            }
+        }
+    }
+
+    public sealed class HistoricalArmyPawnGroup
+    {
+        public string roleId;
+        public PawnKindDef pawnKindDef;
+        public int count;
+        public List<HistoricalGearEntry> equipment = new List<HistoricalGearEntry>();
+    }
+
+    /// <summary>Loadout entry applied after PawnGenerator creates an unequipped pawn.</summary>
+    public sealed class HistoricalGearEntry
+    {
+        public ThingDef thingDef;
+        public ThingDef stuffDef;
+        public string slot;
+
+        public IEnumerable<string> ConfigErrors()
+        {
+            if (thingDef == null) yield return "thingDef is required for equipment.";
+            if (slot != "Weapon" && slot != "Apparel") yield return "slot must be Weapon or Apparel.";
+            if (thingDef != null && slot == "Weapon" && !thingDef.IsWeapon)
+                yield return "Weapon slot requires a weapon ThingDef.";
+            if (thingDef != null && slot == "Apparel" && !thingDef.IsApparel)
+                yield return "Apparel slot requires an apparel ThingDef.";
+            if (stuffDef != null && thingDef != null && !thingDef.MadeFromStuff)
+                yield return "stuffDef can only be set for equipment made from stuff.";
+        }
+    }
+
+    /// <summary>Fixed identity and optional biography/loadout for a unique historical person.</summary>
+    public sealed class HistoricalCharacterDef : Def
+    {
+        public string eventId;
+        public string uniqueId;
+        public string armyId;
+        public string fullName;
+        public Gender gender = Gender.None;
+        public float biologicalAge = 35f;
+        public FactionDef factionDef;
+        public PawnKindDef pawnKindDef;
+        public string spawnMarkerId;
+        public List<HistoricalSkillEntry> skills = new List<HistoricalSkillEntry>();
+        public List<HistoricalTraitEntry> traits = new List<HistoricalTraitEntry>();
+        public List<HistoricalGearEntry> equipment = new List<HistoricalGearEntry>();
+
+        public override IEnumerable<string> ConfigErrors()
+        {
+            foreach (string error in base.ConfigErrors()) yield return error;
+            if (string.IsNullOrWhiteSpace(eventId)) yield return "eventId is required.";
+            if (string.IsNullOrWhiteSpace(uniqueId)) yield return "uniqueId is required.";
+            else if (DefDatabase<HistoricalCharacterDef>.AllDefsListForReading
+                .Count(character => character.uniqueId == uniqueId) > 1)
+                yield return "uniqueId must be globally unique.";
+            if (string.IsNullOrWhiteSpace(armyId)) yield return "armyId is required.";
+            if (string.IsNullOrWhiteSpace(fullName)) yield return "fullName is required.";
+            if (biologicalAge < 0f) yield return "biologicalAge cannot be negative.";
+            if (factionDef == null) yield return "factionDef is required.";
+            if (pawnKindDef == null) yield return "pawnKindDef is required.";
+            if (string.IsNullOrWhiteSpace(spawnMarkerId)) yield return "spawnMarkerId is required.";
+            foreach (HistoricalGearEntry gear in equipment ?? new List<HistoricalGearEntry>())
+                foreach (string error in gear?.ConfigErrors() ?? new[] { "Equipment entry cannot be null." })
+                    yield return error;
+        }
+    }
+
+    public sealed class HistoricalSkillEntry
+    {
+        public SkillDef skillDef;
+        public int level;
+        public Passion passion;
+    }
+
+    public sealed class HistoricalTraitEntry
+    {
+        public TraitDef traitDef;
+        public int degree;
+    }
+}

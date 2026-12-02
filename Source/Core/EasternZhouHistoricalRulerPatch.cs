@@ -18,7 +18,7 @@ namespace RimHistory.Core
         private static readonly HashSet<string> EasternZhouFactionDefs = new HashSet<string>
         {
             "Faction_Royal", "Faction_Zheng", "Faction_Qin", "Faction_Chu",
-            "Faction_Jin", "Faction_Qi", "Faction_Lu", "Faction_Wei", "Faction_Locals"
+            "Faction_Jin", "Faction_Qi", "Faction_Lu", "Faction_Wei", "Faction_Locals", "Faction_CivilOutlanderUnion"
         };
 
         private static readonly Dictionary<string, List<RulerRecord>> RulersByFaction =
