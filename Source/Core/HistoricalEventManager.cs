@@ -26,6 +26,8 @@ namespace RimHistory.Core
         public bool observationRestrictionActive;
         public bool observationGateClosed;
         public int targetTileId = -1;
+        public List<Faction> historicalArmyFactions = new List<Faction>();
+        public List<Pawn> historicalArmyPawns = new List<Pawn>();
 
         public HistoricalEventDef Definition => DefDatabase<HistoricalEventDef>.GetNamedSilentFail(eventId);
         public bool IsTerminal => state == HistoricalEventState.Completed;
@@ -49,8 +51,16 @@ namespace RimHistory.Core
             Scribe_Values.Look(ref observationRestrictionActive, "observationRestrictionActive", false);
             Scribe_Values.Look(ref observationGateClosed, "observationGateClosed", false);
             Scribe_Values.Look(ref targetTileId, "targetTileId", -1);
+            Scribe_Collections.Look(ref historicalArmyFactions, "historicalArmyFactions", LookMode.Reference);
+            Scribe_Collections.Look(ref historicalArmyPawns, "historicalArmyPawns", LookMode.Reference);
             if (Scribe.mode == LoadSaveMode.PostLoadInit)
+            {
                 sentReminderDays = sentReminderDays ?? new List<int>();
+                historicalArmyFactions = historicalArmyFactions ?? new List<Faction>();
+                historicalArmyPawns = historicalArmyPawns ?? new List<Pawn>();
+                historicalArmyFactions.RemoveAll(faction => faction == null);
+                historicalArmyPawns.RemoveAll(pawn => pawn == null);
+            }
         }
     }
 
@@ -164,6 +174,39 @@ namespace RimHistory.Core
                 && item.state == HistoricalEventState.Active
                 && item.executionMode == HistoricalExecutionMode.LiveSimulation
                 && item.observationRestrictionActive);
+
+        /// <summary>Registers a dedicated historical army faction for scoped combat rules and target selection.</summary>
+        public bool RegisterHistoricalArmyFaction(string eventId, Faction faction)
+        {
+            HistoricalEventInstance instance = GetEvent(eventId);
+            if (instance == null || faction == null || instance.state != HistoricalEventState.Active
+                || instance.executionMode != HistoricalExecutionMode.LiveSimulation) return false;
+            instance.historicalArmyFactions = instance.historicalArmyFactions ?? new List<Faction>();
+            if (!instance.historicalArmyFactions.Contains(faction)) instance.historicalArmyFactions.Add(faction);
+            return true;
+        }
+
+        /// <summary>Registers an individual historical combatant when it does not use a dedicated faction.</summary>
+        public bool RegisterHistoricalArmyPawn(string eventId, Pawn pawn)
+        {
+            HistoricalEventInstance instance = GetEvent(eventId);
+            if (instance == null || pawn == null || instance.state != HistoricalEventState.Active
+                || instance.executionMode != HistoricalExecutionMode.LiveSimulation) return false;
+            instance.historicalArmyPawns = instance.historicalArmyPawns ?? new List<Pawn>();
+            if (!instance.historicalArmyPawns.Contains(pawn)) instance.historicalArmyPawns.Add(pawn);
+            return true;
+        }
+
+        public bool IsHistoricalMilitaryPawn(Pawn pawn)
+        {
+            if (pawn == null || pawn.Map == null || pawn.Map.IsPocketMap || !pawn.Map.Tile.Valid) return false;
+            HistoricalEventInstance instance = GetLiveEventForTile((int)pawn.Map.Tile);
+            return instance != null && (instance.historicalArmyPawns?.Contains(pawn) == true
+                || (pawn.Faction != null && instance.historicalArmyFactions?.Contains(pawn.Faction) == true));
+        }
+
+        public bool CanHistoricalArmyTarget(Thing target, Faction attackingFaction) =>
+            HistoricalBattleCombatRules.CanTargetPlayerBuilding(target, attackingFaction);
 
         public long TicksUntil(HistoricalEventInstance instance) =>
             Math.Max(0L, (instance?.scheduledTick ?? 0L) - (Find.TickManager?.TicksAbs ?? 0));
