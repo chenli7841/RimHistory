@@ -235,6 +235,7 @@ namespace RimHistory.Core
         {
             if (instance == null || instance.survivorsOrderedToExit) return;
             instance.survivorsOrderedToExit = true;
+            HistoricalEventManager.Current?.MarkHistoricalBattleforceForDeparture(instance);
             foreach (Map map in Find.Maps?.Where(candidate => candidate != null && candidate.Tile.Valid
                 && (int)candidate.Tile == instance.targetTileId) ?? Enumerable.Empty<Map>())
             {
@@ -251,7 +252,8 @@ namespace RimHistory.Core
                         continue;
                     }
                     foreach (Pawn pawn in (army.members ?? new List<Pawn>()).Where(member =>
-                        member != null && !member.Dead && !member.Destroyed && member.Spawned && member.Map == map))
+                        member != null && !member.Dead && !member.Destroyed && !member.Downed
+                        && member.Spawned && member.Map == map))
                     {
                         IntVec3 exit = exits.Where(cell => map.reachability.CanReach(pawn.Position, cell,
                                 PathEndMode.OnCell, TraverseParms.For(pawn, Danger.Deadly)))

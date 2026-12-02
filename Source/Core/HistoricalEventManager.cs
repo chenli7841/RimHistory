@@ -180,10 +180,33 @@ namespace RimHistory.Core
         }
     }
 
+    public sealed class HistoricalPopulationRecord : IExposable
+    {
+        public Pawn pawn;
+        public Faction originalFaction;
+        public long prisonerSinceTick = -1;
+        public long lastDepartureOrderTick = -1;
+        public string exitZoneMarkerId;
+        public bool departurePending;
+        public bool leavingBattleMap;
+
+        public void ExposeData()
+        {
+            Scribe_References.Look(ref pawn, "pawn");
+            Scribe_References.Look(ref originalFaction, "originalFaction");
+            Scribe_Values.Look(ref prisonerSinceTick, "prisonerSinceTick", -1L);
+            Scribe_Values.Look(ref lastDepartureOrderTick, "lastDepartureOrderTick", -1L);
+            Scribe_Values.Look(ref exitZoneMarkerId, "exitZoneMarkerId");
+            Scribe_Values.Look(ref departurePending, "departurePending", false);
+            Scribe_Values.Look(ref leavingBattleMap, "leavingBattleMap", false);
+        }
+    }
+
     /// <summary>World-independent scheduler and persisted state for configured historical events.</summary>
     public sealed class HistoricalEventManager : GameComponent
     {
         private List<HistoricalEventInstance> instances = new List<HistoricalEventInstance>();
+        private List<HistoricalPopulationRecord> historicalPopulation = new List<HistoricalPopulationRecord>();
         private readonly List<HistoricalEventInstance> eventScratch = new List<HistoricalEventInstance>();
         private bool restoreObservationStatePending;
 
@@ -199,6 +222,8 @@ namespace RimHistory.Core
         public HistoricalEventManager(Game game) { }
 
         public static HistoricalEventManager Current => Verse.Current.Game?.GetComponent<HistoricalEventManager>();
+        internal List<HistoricalPopulationRecord> HistoricalPopulationRecords =>
+            historicalPopulation ?? (historicalPopulation = new List<HistoricalPopulationRecord>());
 
         public override void StartedNewGame() => EnsureEventInstances();
 
@@ -218,10 +243,13 @@ namespace RimHistory.Core
         {
             base.ExposeData();
             Scribe_Collections.Look(ref instances, "historicalEventInstances", LookMode.Deep);
+            Scribe_Collections.Look(ref historicalPopulation, "historicalPopulation", LookMode.Deep);
             if (Scribe.mode == LoadSaveMode.PostLoadInit)
             {
                 instances = instances ?? new List<HistoricalEventInstance>();
                 instances.RemoveAll(item => item == null || string.IsNullOrWhiteSpace(item.eventId));
+                historicalPopulation = historicalPopulation ?? new List<HistoricalPopulationRecord>();
+                historicalPopulation.RemoveAll(record => record == null || record.pawn == null);
             }
         }
 
@@ -240,6 +268,7 @@ namespace RimHistory.Core
                     HistoricalObservationController.Restore(active, active.Definition);
             }
             long now = Find.TickManager.TicksAbs;
+            HistoricalPopulationController.Tick(this, now);
             eventScratch.Clear();
             eventScratch.AddRange(instances);
             foreach (HistoricalEventInstance instance in eventScratch)
@@ -383,6 +412,58 @@ namespace RimHistory.Core
 
         public bool HasGeneratedHistoricalCharacter(string uniqueId) => instances.Any(instance =>
             instance?.historicalCharacters?.Any(character => character?.uniqueId == uniqueId) == true);
+
+        public void RegisterHistoricalPopulationPawn(Pawn pawn)
+        {
+            if (pawn == null) return;
+            historicalPopulation = historicalPopulation ?? new List<HistoricalPopulationRecord>();
+            if (historicalPopulation.Any(record => record?.pawn == pawn)) return;
+            historicalPopulation.Add(new HistoricalPopulationRecord
+            {
+                pawn = pawn,
+                originalFaction = pawn.Faction
+            });
+        }
+
+        public bool IsHistoricalPopulationPawn(Pawn pawn)
+        {
+            if (pawn == null) return false;
+            if (historicalPopulation?.Any(record => record?.pawn == pawn) == true) return true;
+            if (HistoricalPopulationController.IsHistoricalFactionDef(pawn.Faction?.def)
+                || instances.Any(instance => instance?.historicalCharacters?.Any(character =>
+                    character?.pawn == pawn) == true))
+            {
+                RegisterHistoricalPopulationPawn(pawn);
+                return true;
+            }
+            return false;
+        }
+
+        public HistoricalPopulationRecord PopulationRecordFor(Pawn pawn)
+        {
+            if (!IsHistoricalPopulationPawn(pawn)) return null;
+            return historicalPopulation?.FirstOrDefault(record => record?.pawn == pawn);
+        }
+
+        public void MarkHistoricalBattleforceForDeparture(HistoricalEventInstance instance)
+        {
+            if (instance == null) return;
+            foreach (HistoricalArmyRuntime army in instance.armies ?? new List<HistoricalArmyRuntime>())
+            {
+                if (army == null) continue;
+                foreach (Pawn pawn in army.members ?? new List<Pawn>())
+                {
+                    if (pawn == null) continue;
+                    RegisterHistoricalPopulationPawn(pawn);
+                    HistoricalPopulationRecord record = historicalPopulation
+                        .FirstOrDefault(item => item?.pawn == pawn);
+                    if (record == null) continue;
+                    record.departurePending = true;
+                    record.exitZoneMarkerId = army.exitZoneMarkerId;
+                    record.leavingBattleMap = true;
+                }
+            }
+        }
 
         public List<IntVec3> GetArmyExitCells(string eventId, string armyId, Map map)
         {
@@ -586,6 +667,7 @@ namespace RimHistory.Core
             if (instance == null || instance.state == HistoricalEventState.Completed) return;
             CaptureBattleReport(instance, def);
             HistoricalBattleController.Stop(instance, cancelJobs: true);
+            MarkHistoricalBattleforceForDeparture(instance);
             instance.state = HistoricalEventState.Resolving;
             instance.executionMode = HistoricalExecutionMode.AbstractResolution;
             instance.witnessStatus = witnessStatus;

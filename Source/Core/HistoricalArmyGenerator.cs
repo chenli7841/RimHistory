@@ -487,6 +487,7 @@ namespace RimHistory.Core
             instance.historicalArmyPawns = instance.historicalArmyPawns ?? new List<Pawn>();
             if (!instance.historicalArmyPawns.Contains(pawn))
                 instance.historicalArmyPawns.Add(pawn);
+            HistoricalEventManager.Current?.RegisterHistoricalPopulationPawn(pawn);
         }
     }
 }

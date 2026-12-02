@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+  <RimHistory.Core.HistoricalPopulationSettingsDef>
+    <defName>HR_HistoricalPopulationSettings</defName>
+    <label>历史人口规则</label>
+    <maximumPrisonerDays>30</maximumPrisonerDays>
+  </RimHistory.Core.HistoricalPopulationSettingsDef>
+</Defs>
