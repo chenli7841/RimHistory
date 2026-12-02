@@ -26,6 +26,7 @@ namespace RimHistory.Core
         public bool observationRestrictionActive;
         public bool observationGateClosed;
         public bool combatantsGenerated;
+        public long lastBattleControllerTick = -1;
         public int targetTileId = -1;
         public List<Faction> historicalArmyFactions = new List<Faction>();
         public List<Pawn> historicalArmyPawns = new List<Pawn>();
@@ -54,6 +55,7 @@ namespace RimHistory.Core
             Scribe_Values.Look(ref observationRestrictionActive, "observationRestrictionActive", false);
             Scribe_Values.Look(ref observationGateClosed, "observationGateClosed", false);
             Scribe_Values.Look(ref combatantsGenerated, "combatantsGenerated", false);
+            Scribe_Values.Look(ref lastBattleControllerTick, "lastBattleControllerTick", -1L);
             Scribe_Values.Look(ref targetTileId, "targetTileId", -1);
             Scribe_Collections.Look(ref historicalArmyFactions, "historicalArmyFactions", LookMode.Reference);
             Scribe_Collections.Look(ref historicalArmyPawns, "historicalArmyPawns", LookMode.Reference);
@@ -80,6 +82,10 @@ namespace RimHistory.Core
         public string armyId;
         public string exitZoneMarkerId;
         public Faction faction;
+        public int reinforcementsSpawned;
+        public long lastReinforcementTick = -1;
+        public long lastReinforcementAttemptTick = -1;
+        public bool reinforcementMarkerWarningLogged;
         public List<Pawn> members = new List<Pawn>();
 
         public void ExposeData()
@@ -87,6 +93,10 @@ namespace RimHistory.Core
             Scribe_Values.Look(ref armyId, "armyId");
             Scribe_Values.Look(ref exitZoneMarkerId, "exitZoneMarkerId");
             Scribe_References.Look(ref faction, "faction");
+            Scribe_Values.Look(ref reinforcementsSpawned, "reinforcementsSpawned", 0);
+            Scribe_Values.Look(ref lastReinforcementTick, "lastReinforcementTick", -1L);
+            Scribe_Values.Look(ref lastReinforcementAttemptTick, "lastReinforcementAttemptTick", -1L);
+            Scribe_Values.Look(ref reinforcementMarkerWarningLogged, "reinforcementMarkerWarningLogged", false);
             Scribe_Collections.Look(ref members, "members", LookMode.Reference);
             if (Scribe.mode == LoadSaveMode.PostLoadInit)
             {
@@ -181,6 +191,13 @@ namespace RimHistory.Core
                 }
                 else if (instance.state == HistoricalEventState.Active)
                 {
+                    if (instance.executionMode == HistoricalExecutionMode.LiveSimulation
+                        && instance.combatantsGenerated
+                        && HistoricalBattleController.HistoricalGoalAchieved(instance, def))
+                    {
+                        MarkHistoricalGoalAchieved(instance.eventId);
+                        continue;
+                    }
                     if (instance.historicalGoalAchieved)
                         CompleteLiveEvent(instance, def, now, true);
                     else if (!HasLivingPlayerColonistOnTile(instance.targetTileId))
@@ -188,6 +205,10 @@ namespace RimHistory.Core
                     else if (instance.executionMode == HistoricalExecutionMode.LiveSimulation
                         && !instance.combatantsGenerated)
                         EnsureCombatants(instance, def, now);
+                    if (instance.state == HistoricalEventState.Active
+                        && instance.executionMode == HistoricalExecutionMode.LiveSimulation
+                        && instance.combatantsGenerated)
+                        HistoricalBattleController.Tick(instance, def, now);
                 }
                 else if (instance.state == HistoricalEventState.Resolving)
                 {
@@ -487,6 +508,7 @@ namespace RimHistory.Core
             long now, HistoricalWitnessStatus witnessStatus)
         {
             if (instance == null || instance.state == HistoricalEventState.Completed) return;
+            HistoricalBattleController.Stop(instance);
             instance.state = HistoricalEventState.Resolving;
             instance.executionMode = HistoricalExecutionMode.AbstractResolution;
             instance.witnessStatus = witnessStatus;
@@ -520,6 +542,7 @@ namespace RimHistory.Core
             long now, bool historicalGoalAchieved)
         {
             if (instance == null || def == null || instance.state != HistoricalEventState.Active) return;
+            HistoricalBattleController.Stop(instance);
             HistoricalObservationController.End(instance);
             instance.state = HistoricalEventState.Resolving;
             instance.witnessStatus = historicalGoalAchieved

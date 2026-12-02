@@ -156,6 +156,40 @@
         </equipment>
       </li>
     </pawnGroups>
+    <reinforcementsEnabled>true</reinforcementsEnabled>
+    <reinforcementSpawnZoneMarkerId>lishan_army_rein_quanrong</reinforcementSpawnZoneMarkerId>
+    <reinforcementTriggerBelow>35</reinforcementTriggerBelow>
+    <reinforcementMinBatchSize>15</reinforcementMinBatchSize>
+    <reinforcementMaxBatchSize>25</reinforcementMaxBatchSize>
+    <reinforcementCooldownTicks>5000</reinforcementCooldownTicks>
+    <reinforcementLimit>-1</reinforcementLimit>
+    <maximumActiveCombatants>60</maximumActiveCombatants>
+    <reinforcementPawnGroups>
+      <li>
+        <pawnKindDef>HR_EZ_CommonInfantry</pawnKindDef>
+        <weight>35</weight>
+        <equipment>
+          <li><thingDef>MeleeWeapon_Spear</thingDef><stuffDef>HR_HistoricalBronze</stuffDef><slot>Weapon</slot></li>
+          <li><thingDef>Apparel_WarVeil</thingDef><slot>Apparel</slot></li>
+        </equipment>
+      </li>
+      <li>
+        <pawnKindDef>HR_EZ_Archer</pawnKindDef>
+        <weight>15</weight>
+        <equipment>
+          <li><thingDef>Bow_Short</thingDef><slot>Weapon</slot></li>
+          <li><thingDef>Apparel_TribalHeaddress</thingDef><slot>Apparel</slot></li>
+        </equipment>
+      </li>
+      <li>
+        <pawnKindDef>HR_EZ_EliteInfantry</pawnKindDef>
+        <weight>9</weight>
+        <equipment>
+          <li><thingDef>MeleeWeapon_Gladius</thingDef><stuffDef>HR_HistoricalBronze</stuffDef><slot>Weapon</slot></li>
+          <li><thingDef>Apparel_PlateArmor</thingDef><stuffDef>HR_HistoricalBronze</stuffDef><slot>Apparel</slot></li>
+        </equipment>
+      </li>
+    </reinforcementPawnGroups>
   </RimHistory.Core.HistoricalArmyDef>
 
   <RimHistory.Core.HistoricalCharacterDef>

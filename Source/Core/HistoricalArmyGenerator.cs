@@ -288,7 +288,7 @@ namespace RimHistory.Core
             return generated;
         }
 
-        private static Pawn GeneratePawn(PawnKindDef pawnKind, Faction faction, Map map,
+        internal static Pawn GeneratePawn(PawnKindDef pawnKind, Faction faction, Map map,
             float? age, Gender? gender, string name, List<HistoricalGearEntry> equipment)
         {
             PawnGenerationRequest request = new PawnGenerationRequest(pawnKind, faction,
@@ -322,7 +322,95 @@ namespace RimHistory.Core
                     pawn.story.traits.GainTrait(new Trait(trait.traitDef, trait.degree, true), false);
         }
 
-        private static void ApplyEquipment(Pawn pawn, List<HistoricalGearEntry> equipment)
+        internal static bool TryGenerateReinforcements(HistoricalEventInstance instance,
+            HistoricalEventDef eventDef, HistoricalArmyDef armyDef, HistoricalArmyRuntime runtime,
+            Map map, int count, out string error)
+        {
+            error = null;
+            if (instance == null || eventDef == null || armyDef == null || runtime == null || map == null
+                || count < 1 || armyDef.reinforcementPawnGroups == null
+                || armyDef.reinforcementPawnGroups.Count == 0)
+            {
+                error = "reinforcement configuration or request is invalid.";
+                return false;
+            }
+
+            EasternZhouLocalTerrainLayoutWorldComponent templates = Find.World?
+                .GetComponent<EasternZhouLocalTerrainLayoutWorldComponent>();
+            EasternZhouBattleMarker marker = templates?.GetRequiredMarker(map,
+                armyDef.reinforcementSpawnZoneMarkerId, "ReinforcementSpawnZone", "Zone");
+            if (templates == null || marker == null)
+            {
+                error = "the reinforcement spawn marker is missing or invalid.";
+                return false;
+            }
+
+            List<IntVec3> cells = templates.GetZoneCells(map, marker.Id)
+                .Where(cell => IsSafeSpawnCell(map, cell, templates, eventDef.observationZoneMarkerId))
+                .ToList();
+            Shuffle(cells);
+            if (cells.Count < count)
+            {
+                error = "reinforcement marker '" + marker.Id + "' has only " + cells.Count
+                    + " usable cells for " + count + " pawns.";
+                return false;
+            }
+
+            List<HistoricalReinforcementGroup> groups = armyDef.reinforcementPawnGroups;
+            int totalWeight = groups.Where(group => group?.pawnKindDef != null && group.weight > 0)
+                .Sum(group => group.weight);
+            if (totalWeight <= 0)
+            {
+                error = "reinforcement groups have no valid positive weight.";
+                return false;
+            }
+            int[] allocations = new int[groups.Count];
+            List<KeyValuePair<int, double>> remainders = new List<KeyValuePair<int, double>>();
+            int allocated = 0;
+            for (int i = 0; i < groups.Count; i++)
+            {
+                HistoricalReinforcementGroup group = groups[i];
+                if (group?.pawnKindDef == null || group.weight <= 0) continue;
+                double exact = (double)count * group.weight / totalWeight;
+                allocations[i] = (int)Math.Floor(exact);
+                allocated += allocations[i];
+                remainders.Add(new KeyValuePair<int, double>(i, exact - allocations[i]));
+            }
+            foreach (KeyValuePair<int, double> remainder in remainders.OrderByDescending(item => item.Value)
+                .Take(count - allocated)) allocations[remainder.Key]++;
+
+            List<Pawn> batch = new List<Pawn>();
+            try
+            {
+                int cellIndex = 0;
+                for (int groupIndex = 0; groupIndex < groups.Count; groupIndex++)
+                {
+                    HistoricalReinforcementGroup group = groups[groupIndex];
+                    for (int i = 0; i < allocations[groupIndex]; i++)
+                    {
+                        Pawn pawn = GeneratePawn(group.pawnKindDef, runtime.faction, map,
+                            null, null, null, group.equipment);
+                        batch.Add(pawn);
+                        Spawn(pawn, cells[cellIndex++], map);
+                    }
+                }
+                foreach (Pawn pawn in batch)
+                {
+                    runtime.members.Add(pawn);
+                    RegisterPawn(instance, pawn);
+                }
+                return true;
+            }
+            catch (Exception exception)
+            {
+                foreach (Pawn pawn in batch.Where(pawn => pawn != null && !pawn.Destroyed).ToList())
+                    pawn.Destroy(DestroyMode.Vanish);
+                error = exception.GetBaseException().Message;
+                return false;
+            }
+        }
+
+        internal static void ApplyEquipment(Pawn pawn, List<HistoricalGearEntry> equipment)
         {
             foreach (HistoricalGearEntry entry in equipment ?? new List<HistoricalGearEntry>())
             {
@@ -348,7 +436,7 @@ namespace RimHistory.Core
             }
         }
 
-        private static bool IsSafeSpawnCell(Map map, IntVec3 cell,
+        internal static bool IsSafeSpawnCell(Map map, IntVec3 cell,
             EasternZhouLocalTerrainLayoutWorldComponent templates, string observationZoneId)
         {
             if (!cell.InBounds(map) || !cell.Standable(map)
@@ -367,7 +455,7 @@ namespace RimHistory.Core
                 .OrderBy(cell => cell.DistanceToSquared(center))
                 .DefaultIfEmpty(IntVec3.Invalid).First();
 
-        private static void Shuffle<T>(IList<T> items)
+        internal static void Shuffle<T>(IList<T> items)
         {
             for (int i = items.Count - 1; i > 0; i--)
             {
@@ -378,7 +466,7 @@ namespace RimHistory.Core
             }
         }
 
-        private static void Spawn(Pawn pawn, IntVec3 cell, Map map)
+        internal static void Spawn(Pawn pawn, IntVec3 cell, Map map)
         {
             if (pawn == null || !cell.InBounds(map) || !cell.Standable(map))
                 throw new InvalidOperationException("A historical pawn could not be placed on a valid standable cell.");
@@ -387,14 +475,14 @@ namespace RimHistory.Core
                 throw new InvalidOperationException("A historical pawn did not spawn on the event map.");
         }
 
-        private static void RegisterFaction(HistoricalEventInstance instance, Faction faction)
+        internal static void RegisterFaction(HistoricalEventInstance instance, Faction faction)
         {
             instance.historicalArmyFactions = instance.historicalArmyFactions ?? new List<Faction>();
             if (!instance.historicalArmyFactions.Contains(faction))
                 instance.historicalArmyFactions.Add(faction);
         }
 
-        private static void RegisterPawn(HistoricalEventInstance instance, Pawn pawn)
+        internal static void RegisterPawn(HistoricalEventInstance instance, Pawn pawn)
         {
             instance.historicalArmyPawns = instance.historicalArmyPawns ?? new List<Pawn>();
             if (!instance.historicalArmyPawns.Contains(pawn))

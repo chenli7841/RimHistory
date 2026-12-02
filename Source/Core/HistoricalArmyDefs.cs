@@ -15,6 +15,16 @@ namespace RimHistory.Core
         public string spawnZoneMarkerId;
         public string exitZoneMarkerId;
         public List<HistoricalArmyPawnGroup> pawnGroups = new List<HistoricalArmyPawnGroup>();
+        public bool reinforcementsEnabled;
+        public string reinforcementSpawnZoneMarkerId;
+        public int reinforcementTriggerBelow;
+        public int reinforcementMinBatchSize;
+        public int reinforcementMaxBatchSize;
+        public int reinforcementCooldownTicks;
+        public int reinforcementLimit = -1;
+        public int maximumActiveCombatants;
+        public List<HistoricalReinforcementGroup> reinforcementPawnGroups =
+            new List<HistoricalReinforcementGroup>();
 
         public int ConfiguredPawnCount => (pawnGroups ?? new List<HistoricalArmyPawnGroup>())
             .Where(group => group != null).Sum(group => group.count);
@@ -28,6 +38,30 @@ namespace RimHistory.Core
             if (string.IsNullOrWhiteSpace(spawnZoneMarkerId)) yield return "spawnZoneMarkerId is required.";
             if (string.IsNullOrWhiteSpace(exitZoneMarkerId)) yield return "exitZoneMarkerId is required.";
             if (pawnGroups == null || pawnGroups.Count == 0) yield return "At least one pawn group is required.";
+            if (reinforcementsEnabled)
+            {
+                if (string.IsNullOrWhiteSpace(reinforcementSpawnZoneMarkerId))
+                    yield return "reinforcementSpawnZoneMarkerId is required when reinforcements are enabled.";
+                if (reinforcementTriggerBelow < 1) yield return "reinforcementTriggerBelow must be positive.";
+                if (reinforcementMinBatchSize < 1 || reinforcementMaxBatchSize < reinforcementMinBatchSize)
+                    yield return "Reinforcement batch sizes are invalid.";
+                if (reinforcementCooldownTicks < 1) yield return "reinforcementCooldownTicks must be positive.";
+                if (reinforcementLimit < -1) yield return "reinforcementLimit must be -1 (unlimited) or nonnegative.";
+                if (maximumActiveCombatants < 1) yield return "maximumActiveCombatants must be positive.";
+                if (reinforcementPawnGroups == null || reinforcementPawnGroups.Count == 0)
+                    yield return "At least one reinforcement pawn group is required.";
+                foreach (HistoricalReinforcementGroup group in reinforcementPawnGroups
+                    ?? new List<HistoricalReinforcementGroup>())
+                {
+                    if (group == null) { yield return "reinforcementPawnGroups cannot contain null entries."; continue; }
+                    if (group.pawnKindDef == null) yield return "Every reinforcement group requires pawnKindDef.";
+                    if (group.weight < 1) yield return "Reinforcement group weight must be positive.";
+                    foreach (HistoricalGearEntry gear in group.equipment ?? new List<HistoricalGearEntry>())
+                        foreach (string error in gear?.ConfigErrors()
+                            ?? new[] { "Reinforcement equipment entry cannot be null." })
+                            yield return error;
+                }
+            }
             foreach (HistoricalArmyPawnGroup group in pawnGroups ?? new List<HistoricalArmyPawnGroup>())
             {
                 if (group == null) { yield return "pawnGroups cannot contain null entries."; continue; }
@@ -38,6 +72,13 @@ namespace RimHistory.Core
                         yield return error;
             }
         }
+    }
+
+    public sealed class HistoricalReinforcementGroup
+    {
+        public PawnKindDef pawnKindDef;
+        public int weight;
+        public List<HistoricalGearEntry> equipment = new List<HistoricalGearEntry>();
     }
 
     public sealed class HistoricalArmyPawnGroup

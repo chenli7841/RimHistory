@@ -16,6 +16,7 @@ namespace RimHistory.Core
         public string observationExitGateMarkerId;
         public List<HistoricalArmyDef> armies = new List<HistoricalArmyDef>();
         public List<HistoricalCharacterDef> historicalCharacters = new List<HistoricalCharacterDef>();
+        public List<HistoricalVictoryCondition> victoryConditions = new List<HistoricalVictoryCondition>();
         public string outcomeDescription;
         public List<int> reminderDays = new List<int> { 15, 5, 1 };
 
@@ -54,10 +55,29 @@ namespace RimHistory.Core
                     yield return "Historical character " + character.defName + " references unknown armyId '"
                         + character.armyId + "'.";
             }
+            if (eventType == "HistoricalBattle" && (victoryConditions == null || victoryConditions.Count == 0))
+                yield return "HistoricalBattle requires at least one victory condition.";
+            foreach (HistoricalVictoryCondition condition in victoryConditions ?? new List<HistoricalVictoryCondition>())
+            {
+                if (condition == null) { yield return "victoryConditions cannot contain null entries."; continue; }
+                if (condition.type != "HistoricalCharacterDeath")
+                    yield return "Unsupported historical victory condition type '" + condition.type + "'.";
+                if (condition.type == "HistoricalCharacterDeath"
+                    && !DefDatabase<HistoricalCharacterDef>.AllDefsListForReading.Any(character =>
+                        character.uniqueId == condition.historicalCharacterId && character.eventId == defName))
+                    yield return "HistoricalCharacterDeath target '" + condition.historicalCharacterId
+                        + "' is not configured for this event.";
+            }
             if (string.IsNullOrWhiteSpace(outcomeDescription)) yield return "outcomeDescription is required.";
             foreach (int days in reminderDays ?? new List<int>())
                 if (days < 0) yield return "reminderDays cannot contain negative values.";
         }
+    }
+
+    public sealed class HistoricalVictoryCondition
+    {
+        public string type;
+        public string historicalCharacterId;
     }
 
     public enum HistoricalEventState

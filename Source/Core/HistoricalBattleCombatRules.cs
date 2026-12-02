@@ -78,6 +78,23 @@ namespace RimHistory.Core
             return IsRegisteredArmy(instance, attacker.Faction);
         }
 
+        private static bool OpposingHistoricalArmyPair(Thing a, Thing b)
+        {
+            if (a == null || b == null || a.Map == null || a.Map != b.Map) return false;
+            HistoricalEventInstance instance = GetActiveBattle(a.Map);
+            return instance != null && IsHistoricalAttacker(a, a.Map) && IsHistoricalAttacker(b, b.Map)
+                && IsRegisteredArmy(instance, a.Faction) && IsRegisteredArmy(instance, b.Faction)
+                && a.Faction != b.Faction;
+        }
+
+        private static bool OpposingHistoricalFaction(Thing target, Faction faction)
+        {
+            if (!(target is Pawn pawn) || faction == null || pawn.Map == null) return false;
+            HistoricalEventInstance instance = GetActiveBattle(pawn.Map);
+            return instance != null && pawn.Faction != faction
+                && IsRegisteredArmy(instance, pawn.Faction) && IsRegisteredArmy(instance, faction);
+        }
+
         private static bool IsMovementObstacle(Building building) =>
             building.def.passability == Traversability.Impassable
             || (building is Building_Door door && !door.Open);
@@ -120,7 +137,8 @@ namespace RimHistory.Core
 
         private static bool HostileTargetPair(Thing a, Thing b) =>
             CanHistoricalAttackerTargetBuilding(a, b)
-            || CanHistoricalAttackerTargetBuilding(b, a);
+            || CanHistoricalAttackerTargetBuilding(b, a)
+            || OpposingHistoricalArmyPair(a, b);
 
         private static bool IsDisabledPlayerAttackFacility(Thing thing) =>
             thing != null && thing.Faction == Faction.OfPlayer && thing is Building building
@@ -159,6 +177,7 @@ namespace RimHistory.Core
             private static void Postfix(Thing t, Faction fac, ref bool __result)
             {
                 if (!__result && CanTargetPlayerBuilding(t, fac)) __result = true;
+                if (!__result && OpposingHistoricalFaction(t, fac)) __result = true;
             }
         }
 
@@ -169,6 +188,8 @@ namespace RimHistory.Core
             private static void Postfix(IAttackTarget target, Faction faction, ref bool __result)
             {
                 if (!__result && target != null && CanTargetPlayerBuilding(target.Thing, faction))
+                    __result = true;
+                if (!__result && target != null && OpposingHistoricalFaction(target.Thing, faction))
                     __result = true;
             }
         }
@@ -216,6 +237,7 @@ namespace RimHistory.Core
             {
                 if (!__result && target is HistoricalBuildingAttackTarget adapter
                     && adapter.Thing != null && IsActiveBattleMap(adapter.Thing.Map)) __result = true;
+                if (!__result && target?.Thing is Pawn pawn && IsHistoricalArmyPawn(pawn)) __result = true;
             }
         }
 
@@ -226,6 +248,7 @@ namespace RimHistory.Core
             {
                 if (!__result && target is HistoricalBuildingAttackTarget adapter
                     && adapter.Thing != null && IsActiveBattleMap(adapter.Thing.Map)) __result = true;
+                if (!__result && target?.Thing is Pawn pawn && IsHistoricalArmyPawn(pawn)) __result = true;
             }
         }
 

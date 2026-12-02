@@ -20,6 +20,12 @@
     <historicalCharacters>
       <li>HR_Lishan_YouWang</li>
     </historicalCharacters>
+    <victoryConditions>
+      <li>
+        <type>HistoricalCharacterDeath</type>
+        <historicalCharacterId>historical.you.wang</historicalCharacterId>
+      </li>
+    </victoryConditions>
     <outcomeDescription>周幽王死亡，西周王朝终结。</outcomeDescription>
     <reminderDays>
       <li>15</li>
