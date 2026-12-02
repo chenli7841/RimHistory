@@ -143,7 +143,7 @@ namespace RimHistory.Core
 
             float width = rect.width - 18f;
             float y = 0f;
-            Rect viewRect = new Rect(0f, 0f, width, Mathf.Max(rect.height, 800f));
+            Rect viewRect = new Rect(0f, 0f, width, Mathf.Max(rect.height, 1400f));
             Widgets.BeginScrollView(rect, ref state.DetailScroll, viewRect);
             Text.Font = GameFont.Medium;
             Widgets.Label(new Rect(0f, y, width, 34f), def.label);
@@ -189,6 +189,13 @@ namespace RimHistory.Core
                 Widgets.Label(new Rect(0f, y, width, outcomeHeight),
                     "既定历史结果\n" + outcome);
                 y += outcomeHeight + 6f;
+                string battleReport = manager?.GetBattleRecordText(instance);
+                if (!battleReport.NullOrEmpty())
+                {
+                    float battleHeight = Mathf.Max(36f, Text.CalcHeight(battleReport, width));
+                    Widgets.Label(new Rect(0f, y, width, battleHeight), battleReport);
+                    y += battleHeight + 6f;
+                }
                 Widgets.Label(new Rect(0f, y, width, 36f),
                     "见证记录：" + WitnessLabel(instance.witnessStatus));
             }

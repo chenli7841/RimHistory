@@ -1,7 +1,9 @@
+using HarmonyLib;
 using RimWorld;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
 using Verse;
 using Verse.AI;
 using Verse.AI.Group;
@@ -173,6 +175,97 @@ namespace RimHistory.Core
         private static bool IsActiveOnMap(Pawn pawn, Map map) => pawn != null && !pawn.Dead
             && !pawn.Destroyed && !pawn.Downed && pawn.Spawned && pawn.Map == map;
 
+        public static void RecordCombatInteraction(Thing victim, DamageInfo damageInfo)
+        {
+            if (victim?.Map == null || victim.Map.IsPocketMap || !victim.Map.Tile.Valid) return;
+            HistoricalEventInstance instance = HistoricalEventManager.Current?
+                .GetLiveEventForTile((int)victim.Map.Tile);
+            if (instance == null || !instance.combatantsGenerated) return;
+            Thing attacker = damageInfo.Instigator;
+            if (attacker == null) return;
+            bool attackerIsHistorical = IsHistoricalCombatant(instance, attacker);
+            bool victimIsHistorical = IsHistoricalCombatant(instance, victim);
+            if (attackerIsHistorical && !victimIsHistorical && victim.Faction != null
+                && victim.Faction != Faction.OfPlayer)
+                AddThirdPartyFaction(instance.battleReport, victim.Faction);
+            if (victimIsHistorical && !attackerIsHistorical && attacker.Faction != null
+                && attacker.Faction != Faction.OfPlayer)
+                AddThirdPartyFaction(instance.battleReport, attacker.Faction);
+        }
+
+        private static bool IsHistoricalCombatant(HistoricalEventInstance instance, Thing thing) =>
+            thing is Pawn pawn && instance.historicalArmyPawns?.Contains(pawn) == true
+            || thing.Faction != null && instance.historicalArmyFactions?.Contains(thing.Faction) == true;
+
+        private static void AddThirdPartyFaction(HistoricalBattleReport report, Faction faction)
+        {
+            if (report == null || faction == null) return;
+            report.hasLiveBattleData = true;
+            report.thirdPartyFactions = report.thirdPartyFactions ?? new List<string>();
+            string label = faction.Name.NullOrEmpty() ? faction.def?.LabelCap.ToString() : faction.Name;
+            if (!label.NullOrEmpty() && !report.thirdPartyFactions.Contains(label))
+                report.thirdPartyFactions.Add(label);
+        }
+
+        private static void RecordHistoricalCharacterDeath(Pawn pawn, object[] args)
+        {
+            if (pawn == null || pawn.Map == null || !pawn.Map.Tile.Valid) return;
+            HistoricalEventInstance instance = HistoricalEventManager.Current?
+                .GetLiveEventForTile((int)pawn.Map.Tile);
+            HistoricalCharacterRuntime character = instance?.historicalCharacters?
+                .FirstOrDefault(record => record?.pawn == pawn);
+            if (character == null) return;
+
+            DamageInfo? damage = args?.OfType<DamageInfo>().Select(info => (DamageInfo?)info).FirstOrDefault();
+            if (damage.HasValue)
+            {
+                Thing instigator = damage.Value.Instigator;
+                string cause = damage.Value.Def?.LabelCap.ToString();
+                if (instigator != null)
+                    cause = instigator.LabelShort + (cause.NullOrEmpty() ? string.Empty : "（" + cause + "）");
+                instance.battleReport = instance.battleReport ?? new HistoricalBattleReport();
+                instance.battleReport.historicalTargetDeathCause = cause;
+                if (instigator != null && !IsHistoricalCombatant(instance, instigator)
+                    && instigator.Faction != null && instigator.Faction != Faction.OfPlayer)
+                    AddThirdPartyFaction(instance.battleReport, instigator.Faction);
+            }
+        }
+
+        public static void OrderSurvivorsToExit(HistoricalEventInstance instance)
+        {
+            if (instance == null || instance.survivorsOrderedToExit) return;
+            instance.survivorsOrderedToExit = true;
+            foreach (Map map in Find.Maps?.Where(candidate => candidate != null && candidate.Tile.Valid
+                && (int)candidate.Tile == instance.targetTileId) ?? Enumerable.Empty<Map>())
+            {
+                HistoricalEventManager manager = HistoricalEventManager.Current;
+                foreach (HistoricalArmyRuntime army in instance.armies ?? new List<HistoricalArmyRuntime>())
+                {
+                    List<IntVec3> exits = manager?.GetArmyExitCells(instance.eventId, army.armyId, map)
+                        ?.Where(cell => cell.InBounds(map) && cell.Standable(map)).ToList()
+                        ?? new List<IntVec3>();
+                    if (exits.Count == 0)
+                    {
+                        Log.Warning("[RimHistory] No usable ExitZone cell for surviving army '"
+                            + army.armyId + "' on Tile " + instance.targetTileId + ".");
+                        continue;
+                    }
+                    foreach (Pawn pawn in (army.members ?? new List<Pawn>()).Where(member =>
+                        member != null && !member.Dead && !member.Destroyed && member.Spawned && member.Map == map))
+                    {
+                        IntVec3 exit = exits.Where(cell => map.reachability.CanReach(pawn.Position, cell,
+                                PathEndMode.OnCell, TraverseParms.For(pawn, Danger.Deadly)))
+                            .OrderBy(cell => cell.DistanceToSquared(pawn.Position))
+                            .DefaultIfEmpty(IntVec3.Invalid).First();
+                        if (!exit.IsValid) continue;
+                        pawn.jobs?.StopAll(false, true);
+                        pawn.pather?.StopDead();
+                        pawn.jobs?.TryTakeOrderedJob(JobMaker.MakeJob(JobDefOf.Goto, exit), JobTag.Misc);
+                    }
+                }
+            }
+        }
+
         private static void CheckBattleStall(HistoricalEventInstance instance,
             HistoricalEventDef eventDef, Map map)
         {
@@ -209,7 +302,7 @@ namespace RimHistory.Core
             }
         }
 
-        public static void Stop(HistoricalEventInstance instance)
+        public static void Stop(HistoricalEventInstance instance, bool cancelJobs = false)
         {
             if (instance == null) return;
             HashSet<Pawn> eventPawns = new HashSet<Pawn>(instance.historicalArmyPawns
@@ -230,6 +323,24 @@ namespace RimHistory.Core
                         map.lordManager.RemoveLord(lord);
                 }
             }
+            if (!cancelJobs) return;
+            foreach (Pawn pawn in eventPawns.Where(member => member != null && !member.Dead && !member.Destroyed))
+            {
+                pawn.jobs?.StopAll(false, true);
+                pawn.pather?.StopDead();
+            }
+        }
+
+        [HarmonyPatch]
+        private static class HistoricalCharacterDeathRecordPatch
+        {
+            private static IEnumerable<MethodBase> TargetMethods() => typeof(Pawn)
+                .GetMethods(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance)
+                .Where(method => method.Name == "Kill" && method.GetParameters()
+                    .Any(parameter => parameter.ParameterType == typeof(DamageInfo?)));
+
+            private static void Prefix(Pawn __instance, object[] __args) =>
+                RecordHistoricalCharacterDeath(__instance, __args);
         }
     }
 }

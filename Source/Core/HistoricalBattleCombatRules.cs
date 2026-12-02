@@ -315,6 +315,13 @@ namespace RimHistory.Core
             }
         }
 
+        [HarmonyPatch(typeof(Thing), nameof(Thing.TakeDamage))]
+        private static class HistoricalBattleDamageRecordPatch
+        {
+            private static void Postfix(Thing __instance, DamageInfo dinfo) =>
+                HistoricalBattleController.RecordCombatInteraction(__instance, dinfo);
+        }
+
         private static bool Deny(ref bool result)
         {
             result = false;

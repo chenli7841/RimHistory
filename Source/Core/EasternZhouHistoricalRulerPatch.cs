@@ -4,6 +4,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Xml;
 using Verse;
 
@@ -45,6 +46,8 @@ namespace RimHistory.Core
                 ApplyForCurrentYear(false);
         }
 
+        internal static void RefreshCurrentHistoricalRulers() => ApplyForCurrentYear(true);
+
         private static void ApplyForCurrentYear(bool force)
         {
             if (Find.Scenario == null || Find.Scenario.name != TargetScenario
@@ -64,6 +67,13 @@ namespace RimHistory.Core
                 if (faction.leader == null) continue;
                 RulersByFaction.TryGetValue(faction.def.defName, out List<RulerRecord> rulers);
                 RulerRecord currentRuler = rulers?.Find(ruler => ruler.IsActiveIn(currentYearBce));
+                HistoricalCharacterDef deceasedRuler = currentRuler == null ? null
+                    : DefDatabase<HistoricalCharacterDef>.AllDefsListForReading.FirstOrDefault(character =>
+                        character.factionDef == faction.def && character.fullName == currentRuler.Name
+                        && HistoricalEventManager.Current?.IsHistoricalCharacterDead(character.uniqueId) == true);
+                if (deceasedRuler != null)
+                    currentRuler = rulers.Where(ruler => ruler.AccessionYearBce < currentRuler.AccessionYearBce)
+                        .OrderByDescending(ruler => ruler.AccessionYearBce).FirstOrDefault();
                 string historicalName = currentRuler?.Name ?? string.Empty;
                 if (faction.leader.Name?.ToStringFull != historicalName)
                     faction.leader.Name = new NameSingle(historicalName, false);

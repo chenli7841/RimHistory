@@ -22,6 +22,7 @@ namespace RimHistory.Core
         public bool historicalGoalAchieved;
         public bool resultApplied;
         public bool resultNotificationSent;
+        public bool survivorsOrderedToExit;
         public bool playerUnitsTransferred;
         public bool observationRestrictionActive;
         public bool observationGateClosed;
@@ -32,6 +33,8 @@ namespace RimHistory.Core
         public List<Pawn> historicalArmyPawns = new List<Pawn>();
         public List<HistoricalArmyRuntime> armies = new List<HistoricalArmyRuntime>();
         public List<HistoricalCharacterRuntime> historicalCharacters = new List<HistoricalCharacterRuntime>();
+        public List<HistoricalCharacterOutcome> historicalCharacterOutcomes = new List<HistoricalCharacterOutcome>();
+        public HistoricalBattleReport battleReport = new HistoricalBattleReport();
 
         public HistoricalEventDef Definition => DefDatabase<HistoricalEventDef>.GetNamedSilentFail(eventId);
         public bool IsTerminal => state == HistoricalEventState.Completed;
@@ -51,6 +54,7 @@ namespace RimHistory.Core
             Scribe_Values.Look(ref historicalGoalAchieved, "historicalGoalAchieved", false);
             Scribe_Values.Look(ref resultApplied, "resultApplied", false);
             Scribe_Values.Look(ref resultNotificationSent, "resultNotificationSent", false);
+            Scribe_Values.Look(ref survivorsOrderedToExit, "survivorsOrderedToExit", false);
             Scribe_Values.Look(ref playerUnitsTransferred, "playerUnitsTransferred", false);
             Scribe_Values.Look(ref observationRestrictionActive, "observationRestrictionActive", false);
             Scribe_Values.Look(ref observationGateClosed, "observationGateClosed", false);
@@ -61,6 +65,8 @@ namespace RimHistory.Core
             Scribe_Collections.Look(ref historicalArmyPawns, "historicalArmyPawns", LookMode.Reference);
             Scribe_Collections.Look(ref armies, "historicalArmies", LookMode.Deep);
             Scribe_Collections.Look(ref historicalCharacters, "historicalCharacters", LookMode.Deep);
+            Scribe_Collections.Look(ref historicalCharacterOutcomes, "historicalCharacterOutcomes", LookMode.Deep);
+            Scribe_Deep.Look(ref battleReport, "battleReport");
             if (Scribe.mode == LoadSaveMode.PostLoadInit)
             {
                 sentReminderDays = sentReminderDays ?? new List<int>();
@@ -73,6 +79,10 @@ namespace RimHistory.Core
                 historicalCharacters = historicalCharacters ?? new List<HistoricalCharacterRuntime>();
                 historicalCharacters.RemoveAll(character => character == null
                     || string.IsNullOrWhiteSpace(character.uniqueId));
+                historicalCharacterOutcomes = historicalCharacterOutcomes ?? new List<HistoricalCharacterOutcome>();
+                historicalCharacterOutcomes.RemoveAll(outcome => outcome == null
+                    || string.IsNullOrWhiteSpace(outcome.uniqueId));
+                battleReport = battleReport ?? new HistoricalBattleReport();
             }
         }
     }
@@ -115,6 +125,58 @@ namespace RimHistory.Core
         {
             Scribe_Values.Look(ref uniqueId, "uniqueId");
             Scribe_References.Look(ref pawn, "pawn");
+        }
+    }
+
+    public sealed class HistoricalCharacterOutcome : IExposable
+    {
+        public string uniqueId;
+        public bool dead;
+        public long resolvedTick = -1;
+        public string deathCause;
+
+        public void ExposeData()
+        {
+            Scribe_Values.Look(ref uniqueId, "uniqueId");
+            Scribe_Values.Look(ref dead, "dead", false);
+            Scribe_Values.Look(ref resolvedTick, "resolvedTick", -1L);
+            Scribe_Values.Look(ref deathCause, "deathCause");
+        }
+    }
+
+    public sealed class HistoricalBattleReport : IExposable
+    {
+        public bool hasLiveBattleData;
+        public string historicalTargetDeathCause;
+        public List<HistoricalArmyBattleReport> armies = new List<HistoricalArmyBattleReport>();
+        public List<string> thirdPartyFactions = new List<string>();
+
+        public void ExposeData()
+        {
+            Scribe_Values.Look(ref hasLiveBattleData, "hasLiveBattleData", false);
+            Scribe_Values.Look(ref historicalTargetDeathCause, "historicalTargetDeathCause");
+            Scribe_Collections.Look(ref armies, "armies", LookMode.Deep);
+            Scribe_Collections.Look(ref thirdPartyFactions, "thirdPartyFactions", LookMode.Value);
+            if (Scribe.mode == LoadSaveMode.PostLoadInit)
+            {
+                armies = armies ?? new List<HistoricalArmyBattleReport>();
+                armies.RemoveAll(report => report == null || string.IsNullOrWhiteSpace(report.armyId));
+                thirdPartyFactions = thirdPartyFactions ?? new List<string>();
+            }
+        }
+    }
+
+    public sealed class HistoricalArmyBattleReport : IExposable
+    {
+        public string armyId;
+        public int casualties;
+        public int reinforcements;
+
+        public void ExposeData()
+        {
+            Scribe_Values.Look(ref armyId, "armyId");
+            Scribe_Values.Look(ref casualties, "casualties", 0);
+            Scribe_Values.Look(ref reinforcements, "reinforcements", 0);
         }
     }
 
@@ -170,6 +232,7 @@ namespace RimHistory.Core
             if (restoreObservationStatePending)
             {
                 restoreObservationStatePending = false;
+                EasternZhouHistoricalRulerPatch.RefreshCurrentHistoricalRulers();
                 foreach (HistoricalEventInstance active in instances.Where(item =>
                     item.state == HistoricalEventState.Active
                     && item.executionMode == HistoricalExecutionMode.LiveSimulation
@@ -303,6 +366,19 @@ namespace RimHistory.Core
                 .FirstOrDefault(character => character != null && character.uniqueId == uniqueId);
             pawn = record?.pawn;
             return pawn != null;
+        }
+
+        public bool IsHistoricalCharacterDead(string uniqueId) => instances.Any(instance =>
+            instance?.historicalCharacterOutcomes?.Any(outcome => outcome?.uniqueId == uniqueId
+                && outcome.dead) == true);
+
+        public bool TryGetHistoricalCharacterOutcome(string uniqueId,
+            out HistoricalCharacterOutcome outcome)
+        {
+            outcome = instances.SelectMany(instance => instance?.historicalCharacterOutcomes
+                    ?? new List<HistoricalCharacterOutcome>())
+                .FirstOrDefault(item => item != null && item.uniqueId == uniqueId);
+            return outcome != null;
         }
 
         public bool HasGeneratedHistoricalCharacter(string uniqueId) => instances.Any(instance =>
@@ -508,7 +584,8 @@ namespace RimHistory.Core
             long now, HistoricalWitnessStatus witnessStatus)
         {
             if (instance == null || instance.state == HistoricalEventState.Completed) return;
-            HistoricalBattleController.Stop(instance);
+            CaptureBattleReport(instance, def);
+            HistoricalBattleController.Stop(instance, cancelJobs: true);
             instance.state = HistoricalEventState.Resolving;
             instance.executionMode = HistoricalExecutionMode.AbstractResolution;
             instance.witnessStatus = witnessStatus;
@@ -521,16 +598,18 @@ namespace RimHistory.Core
             HistoricalObservationController.End(instance);
             if (!instance.resultApplied)
             {
+                if (!ApplyHistoricalResults(instance, def, now, true)) return;
                 instance.resultApplied = true;
-                AbstractOutcomeResolved?.Invoke(instance, def);
+                try { AbstractOutcomeResolved?.Invoke(instance, def); }
+                catch (Exception exception)
+                {
+                    Log.Error("[RimHistory] An abstract outcome listener failed for '" + def.defName
+                        + "': " + exception.GetBaseException().Message);
+                }
             }
             if (!instance.resultNotificationSent)
             {
-                SendLetter("历史事件结算：" + def.label,
-                    def.label + "已结束。\n地点：" + GetLocationLabel(instance)
-                        + "\n历史结果：" + def.outcomeDescription
-                        + "\n见证记录：" + WitnessLabel(instance.witnessStatus),
-                    "NeutralEvent");
+                SendLetter("历史事件结算：" + def.label, BuildSettlementReport(instance, def), "NeutralEvent");
                 instance.resultNotificationSent = true;
             }
             instance.state = HistoricalEventState.Completed;
@@ -542,7 +621,11 @@ namespace RimHistory.Core
             long now, bool historicalGoalAchieved)
         {
             if (instance == null || def == null || instance.state != HistoricalEventState.Active) return;
-            HistoricalBattleController.Stop(instance);
+            CaptureBattleReport(instance, def);
+            if (!instance.resultApplied && !ApplyHistoricalResults(instance, def, now, false)) return;
+            instance.resultApplied = true;
+            HistoricalBattleController.Stop(instance, cancelJobs: false);
+            HistoricalBattleController.OrderSurvivorsToExit(instance);
             HistoricalObservationController.End(instance);
             instance.state = HistoricalEventState.Resolving;
             instance.witnessStatus = historicalGoalAchieved
@@ -550,20 +633,121 @@ namespace RimHistory.Core
                 : HistoricalWitnessStatus.PartiallyWitnessed;
             instance.executionMode = HistoricalExecutionMode.LiveSimulation;
             instance.historicalGoalAchieved = historicalGoalAchieved;
-            instance.resultApplied = true;
             instance.state = HistoricalEventState.Completed;
             instance.actualEndTick = now;
             if (!instance.resultNotificationSent)
             {
-                SendLetter("历史事件结算：" + def.label,
-                    def.label + "已结束。\n地点：" + GetLocationLabel(instance)
-                        + "\n历史结果：" + def.outcomeDescription
-                        + "\n见证记录：" + WitnessLabel(instance.witnessStatus),
-                    "NeutralEvent");
+                SendLetter("历史事件结算：" + def.label, BuildSettlementReport(instance, def), "NeutralEvent");
                 instance.resultNotificationSent = true;
             }
             Log.Message("[RimHistory] Historical event " + def.defName + " completed in live mode; goal="
                 + historicalGoalAchieved + ".");
+        }
+
+        private bool ApplyHistoricalResults(HistoricalEventInstance instance, HistoricalEventDef def,
+            long now, bool abstractResolution)
+        {
+            instance.historicalCharacterOutcomes = instance.historicalCharacterOutcomes
+                ?? new List<HistoricalCharacterOutcome>();
+            foreach (HistoricalVictoryCondition condition in def.victoryConditions
+                ?? new List<HistoricalVictoryCondition>())
+            {
+                if (condition == null || condition.type != "HistoricalCharacterDeath")
+                {
+                    Log.Error("[RimHistory] Cannot apply unsupported result in event '" + def.defName + "'.");
+                    return false;
+                }
+                HistoricalCharacterOutcome outcome = instance.historicalCharacterOutcomes
+                    .FirstOrDefault(item => item?.uniqueId == condition.historicalCharacterId);
+                if (outcome?.dead == true) continue;
+                if (!DefDatabase<HistoricalCharacterDef>.AllDefsListForReading.Any(character =>
+                    character.uniqueId == condition.historicalCharacterId && character.eventId == def.defName))
+                {
+                    Log.Error("[RimHistory] Historical result target '" + condition.historicalCharacterId
+                        + "' is not configured for event '" + def.defName + "'.");
+                    return false;
+                }
+
+                Pawn pawn = null;
+                TryGetHistoricalCharacter(condition.historicalCharacterId, out pawn);
+                if (!abstractResolution && pawn != null && !pawn.Dead)
+                {
+                    Log.Error("[RimHistory] Refusing to record live result for '" + condition.historicalCharacterId
+                        + "': the historical target is not dead.");
+                    return false;
+                }
+                if (abstractResolution && pawn != null && !pawn.Dead && !pawn.Destroyed)
+                {
+                    // The battle controller has stopped; remove the surviving live-event pawn while
+                    // recording the fixed historical outcome, without inventing a combat death.
+                    pawn.Destroy(DestroyMode.Vanish);
+                }
+                if (outcome == null)
+                {
+                    outcome = new HistoricalCharacterOutcome { uniqueId = condition.historicalCharacterId };
+                    instance.historicalCharacterOutcomes.Add(outcome);
+                }
+                outcome.dead = true;
+                outcome.resolvedTick = now;
+                if (string.IsNullOrWhiteSpace(outcome.deathCause))
+                    outcome.deathCause = instance.battleReport?.historicalTargetDeathCause;
+            }
+            EasternZhouHistoricalRulerPatch.RefreshCurrentHistoricalRulers();
+            return true;
+        }
+
+        private static void CaptureBattleReport(HistoricalEventInstance instance, HistoricalEventDef def)
+        {
+            if (instance == null || def == null || !instance.combatantsGenerated) return;
+            HistoricalBattleReport report = instance.battleReport ?? (instance.battleReport = new HistoricalBattleReport());
+            report.hasLiveBattleData = true;
+            report.armies = new List<HistoricalArmyBattleReport>();
+            foreach (HistoricalArmyRuntime army in instance.armies ?? new List<HistoricalArmyRuntime>())
+            {
+                if (army == null) continue;
+                HashSet<Pawn> historicalCharacters = new HashSet<Pawn>((instance.historicalCharacters
+                    ?? new List<HistoricalCharacterRuntime>()).Where(character => character?.pawn != null)
+                    .Select(character => character.pawn));
+                report.armies.Add(new HistoricalArmyBattleReport
+                {
+                    armyId = army.armyId,
+                    casualties = (army.members ?? new List<Pawn>()).Count(pawn => pawn != null
+                        && !historicalCharacters.Contains(pawn) && pawn.Dead),
+                    reinforcements = army.reinforcementsSpawned
+                });
+            }
+        }
+
+        private string BuildSettlementReport(HistoricalEventInstance instance, HistoricalEventDef def)
+        {
+            string report = def.label + "已结束。\n历史时间："
+                + HistoricalCalendar.FormatDateTime(instance.scheduledTick)
+                + "\n地点：" + GetLocationLabel(instance)
+                + "\n既定历史结果：" + def.outcomeDescription
+                + "\n见证状态：" + WitnessLabel(instance.witnessStatus);
+            HistoricalBattleReport battle = instance.battleReport;
+            if (battle?.hasLiveBattleData != true) return report;
+            report += "\n\n" + GetBattleRecordText(instance);
+            return report;
+        }
+
+        public string GetBattleRecordText(HistoricalEventInstance instance)
+        {
+            HistoricalBattleReport battle = instance?.battleReport;
+            if (battle?.hasLiveBattleData != true) return string.Empty;
+            HistoricalEventDef def = instance.Definition;
+            string report = "现场战斗记录";
+            foreach (HistoricalArmyBattleReport army in battle.armies ?? new List<HistoricalArmyBattleReport>())
+            {
+                HistoricalArmyDef armyDef = def?.armies?.FirstOrDefault(item => item?.armyId == army.armyId);
+                report += "\n" + (armyDef?.label ?? army.armyId) + "：阵亡 " + army.casualties
+                    + " 人，增援 " + army.reinforcements + " 人";
+            }
+            if (battle.thirdPartyFactions?.Count > 0)
+                report += "\n记录到参战的第三方势力：" + string.Join("、", battle.thirdPartyFactions);
+            if (!string.IsNullOrWhiteSpace(battle.historicalTargetDeathCause))
+                report += "\n历史目标死亡原因：" + battle.historicalTargetDeathCause;
+            return report;
         }
 
         private static string WitnessLabel(HistoricalWitnessStatus status)
