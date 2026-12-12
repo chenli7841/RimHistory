@@ -8,11 +8,13 @@ namespace RimHistory
     {
         private readonly RimHistorySettings settings;
         public static string ModRootDirectory { get; private set; }
+        public static RimHistorySettings CurrentSettings { get; private set; }
 
         public RimHistoryMod(ModContentPack content) : base(content)
         {
             ModRootDirectory = content.RootDir;
             settings = GetSettings<RimHistorySettings>();
+            CurrentSettings = settings;
             new Harmony("LiChen.RimHistory").PatchAll(typeof(RimHistoryMod).Assembly);
             Log.Message("[RimHistory] Mod initialized.");
         }

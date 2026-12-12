@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+  <RimHistory.Core.DynamicPopulation.CivilianResidentRoleDef>
+    <defName>HRW_ResidentRole_Farmer</defName>
+    <label>农民</label>
+    <activityProfile>Farmer</activityProfile>
+  </RimHistory.Core.DynamicPopulation.CivilianResidentRoleDef>
+  <RimHistory.Core.DynamicPopulation.CivilianResidentRoleDef>
+    <defName>HRW_ResidentRole_Craftsman</defName>
+    <label>工匠</label>
+    <activityProfile>Craftsman</activityProfile>
+  </RimHistory.Core.DynamicPopulation.CivilianResidentRoleDef>
+  <RimHistory.Core.DynamicPopulation.CivilianResidentRoleDef>
+    <defName>HRW_ResidentRole_Civilian</defName>
+    <label>普通居民</label>
+    <activityProfile>Civilian</activityProfile>
+  </RimHistory.Core.DynamicPopulation.CivilianResidentRoleDef>
+  <RimHistory.Core.DynamicPopulation.CivilianResidentRoleDef>
+    <defName>HRW_ResidentRole_Elder</defName>
+    <label>老人</label>
+    <activityProfile>Elder</activityProfile>
+  </RimHistory.Core.DynamicPopulation.CivilianResidentRoleDef>
+  <RimHistory.Core.DynamicPopulation.CivilianResidentRoleDef>
+    <defName>HRW_ResidentRole_Child</defName>
+    <label>儿童</label>
+    <activityProfile>Child</activityProfile>
+  </RimHistory.Core.DynamicPopulation.CivilianResidentRoleDef>
+  <RimHistory.Core.DynamicPopulation.CivilianResidentRoleDef>
+    <defName>HRW_ResidentRole_Household</defName>
+    <label>家务劳动者</label>
+    <activityProfile>Household</activityProfile>
+  </RimHistory.Core.DynamicPopulation.CivilianResidentRoleDef>
+</Defs>

@@ -1,0 +1,215 @@
+using System;
+using System.Collections.Generic;
+using RimWorld;
+using Verse;
+
+namespace RimHistory.Core.DynamicPopulation
+{
+    /// <summary>Immutable runtime geometry and O(1) cell lookup for a protected settlement.</summary>
+    public sealed class ProtectedSettlementArea
+    {
+        private readonly ProtectedSettlementCellMask mask;
+
+        public string SettlementId { get; }
+        public CellRect Bounds { get; }
+        public int CellCount => mask.ProtectedCellCount;
+        public int MapWidth => mask.Width;
+        public int MapHeight => mask.Height;
+        public bool IsFailClosed => mask.IsFailClosed;
+
+        internal ProtectedSettlementArea(string settlementId, CellRect bounds, ProtectedSettlementCellMask mask)
+        {
+            SettlementId = settlementId;
+            Bounds = bounds;
+            this.mask = mask;
+        }
+
+        public bool Contains(IntVec3 cell) => mask.IsProtected(cell);
+
+        public bool Intersects(CellRect rect)
+        {
+            CellRect clipped = Clip(rect);
+            if (clipped.IsEmpty) return false;
+            for (int z = clipped.minZ; z <= clipped.maxZ; z++)
+            for (int x = clipped.minX; x <= clipped.maxX; x++)
+                if (mask.IsProtected(x, z)) return true;
+            return false;
+        }
+
+        public bool ContainsAll(CellRect rect)
+        {
+            if (rect.IsEmpty || rect.minX < 0 || rect.minZ < 0
+                || rect.maxX >= MapWidth || rect.maxZ >= MapHeight) return false;
+            for (int z = rect.minZ; z <= rect.maxZ; z++)
+            for (int x = rect.minX; x <= rect.maxX; x++)
+                if (!mask.IsProtected(x, z)) return false;
+            return true;
+        }
+
+        private CellRect Clip(CellRect rect)
+        {
+            int minX = Math.Max(0, rect.minX);
+            int minZ = Math.Max(0, rect.minZ);
+            int maxX = Math.Min(MapWidth - 1, rect.maxX);
+            int maxZ = Math.Min(MapHeight - 1, rect.maxZ);
+            return minX > maxX || minZ > maxZ
+                ? CellRect.Empty
+                : CellRect.FromLimits(minX, minZ, maxX, maxZ);
+        }
+    }
+
+    /// <summary>Compact persisted-geometry expansion; lookup is a bounds check plus array read.</summary>
+    internal sealed class ProtectedSettlementCellMask
+    {
+        private readonly bool[] protectedCells;
+        public int Width { get; }
+        public int Height { get; }
+        public int ProtectedCellCount { get; }
+        public bool IsFailClosed { get; }
+
+        private ProtectedSettlementCellMask(int width, int height, bool[] cells, int count, bool failClosed)
+        {
+            Width = width;
+            Height = height;
+            protectedCells = cells;
+            ProtectedCellCount = count;
+            IsFailClosed = failClosed;
+        }
+
+        public bool IsProtected(IntVec3 cell) => IsProtected(cell.x, cell.z);
+
+        public bool IsProtected(int x, int z) =>
+            x >= 0 && z >= 0 && x < Width && z < Height && protectedCells[z * Width + x];
+
+        public static ProtectedSettlementArea Build(Map map, CivilianSettlementState state)
+        {
+            int width = map?.Size.x ?? 0;
+            int height = map?.Size.z ?? 0;
+            if (width <= 0 || height <= 0 || (long)width * height > int.MaxValue)
+                return null;
+
+            SettlementRegionRecord region = state?.Region;
+            if (region == null || !region.IsValidForMap(width, height))
+            {
+                SettlementLog.Error("Settlement region is missing or invalid; protected mask fails closed. "
+                    + "SettlementId=" + (state?.SettlementId ?? "<unknown>") + "; Tile="
+                    + (state?.TileId ?? -1) + "; Map=" + width + "x" + height + ".");
+                bool[] allProtected = new bool[width * height];
+                for (int i = 0; i < allProtected.Length; i++) allProtected[i] = true;
+                CellRect allBounds = CellRect.FromLimits(0, 0, width - 1, height - 1);
+                return new ProtectedSettlementArea(state?.SettlementId, allBounds,
+                    new ProtectedSettlementCellMask(width, height, allProtected, allProtected.Length, true));
+            }
+
+            bool[] cells = new bool[width * height];
+            int count = 0;
+            CellRect bounds = CellRect.FromLimits(region.MinX, region.MinZ,
+                region.MinX + region.Width - 1, region.MinZ + region.Height - 1);
+            if (region.Shape == SettlementRegionShape.Rectangle)
+            {
+                for (int z = region.MinZ; z < region.MinZ + region.Height; z++)
+                for (int x = region.MinX; x < region.MinX + region.Width; x++)
+                {
+                    cells[z * width + x] = true;
+                    count++;
+                }
+            }
+            else
+            {
+                foreach (int index in region.CustomCellIndices)
+                {
+                    cells[index] = true;
+                    count++;
+                }
+            }
+            return new ProtectedSettlementArea(state.SettlementId, bounds,
+                new ProtectedSettlementCellMask(width, height, cells, count, false));
+        }
+    }
+
+    public sealed class MapComponent_ProtectedSettlement : MapComponent
+    {
+        public CivilianSettlementState SettlementState { get; private set; }
+        public ProtectedSettlementArea ProtectedArea { get; private set; }
+        public bool HasProtectedSettlement => ProtectedArea != null;
+        public int ProtectedCellCount => ProtectedArea?.CellCount ?? 0;
+        public int GameplayCellCount => Math.Max(0, map.cellIndices.NumGridCells - ProtectedCellCount);
+        public float ProtectedAreaRatio => map.cellIndices.NumGridCells == 0 ? 0f
+            : ProtectedCellCount / (float)map.cellIndices.NumGridCells;
+
+        public MapComponent_ProtectedSettlement(Map map) : base(map) { }
+
+        public override void FinalizeInit()
+        {
+            base.FinalizeInit();
+            RebuildFromWorldRecord();
+        }
+
+        public override void ExposeData()
+        {
+            base.ExposeData();
+            // Region geometry is owned and saved by the WorldComponent. Rebuild this map-local cache
+            // from that authoritative record after load instead of duplicating serialized state.
+            if (Scribe.mode == LoadSaveMode.PostLoadInit)
+                RebuildFromWorldRecord();
+        }
+
+        public bool RegisterRegion(CivilianSettlementState state)
+        {
+            if (state == null || !map.Tile.Valid || (int)map.Tile != state.TileId
+                || !state.HasSettlement) return false;
+            SettlementState = state;
+            ProtectedArea = ProtectedSettlementCellMask.Build(map, state);
+            SettlementLog.Debug("Protected area mask rebuilt. SettlementId=" + state.SettlementId
+                + "; Tile=" + state.TileId + "; ProtectedCells=" + ProtectedCellCount + ".");
+            return ProtectedArea != null;
+        }
+
+        private void RebuildFromWorldRecord()
+        {
+            if (map == null || map.IsPocketMap || !map.Tile.Valid || Find.World == null) return;
+            WorldComponent_DynamicPopulation registry = Find.World.GetComponent<WorldComponent_DynamicPopulation>();
+            CivilianSettlementState state = registry?.GetByTile((int)map.Tile);
+            if (state == null || !state.HasSettlement) return;
+
+            SettlementState = state;
+            // Only Reserved or Generated states promise a fixed footprint. If that promise exists
+            // but its geometry was damaged/missing, fail closed instead of dropping protection.
+            if (state.Region != null || state.LifecycleState == SettlementLifecycleState.Reserved
+                || state.LifecycleState == SettlementLifecycleState.Generated)
+                RegisterRegion(state);
+        }
+    }
+
+    public static class SettlementRegionService
+    {
+        public static bool HasProtectedSettlement(Map map) => GetComponent(map)?.HasProtectedSettlement == true;
+        public static bool IsProtectedCell(Map map, IntVec3 cell) => GetComponent(map)?.ProtectedArea?.Contains(cell) == true;
+        public static bool IsGameplayCell(Map map, IntVec3 cell) => map != null
+            && cell.x >= 0 && cell.z >= 0 && cell.x < map.Size.x && cell.z < map.Size.z
+            && !IsProtectedCell(map, cell);
+
+        public static bool IntersectsProtectedArea(Map map, CellRect rect) =>
+            GetComponent(map)?.ProtectedArea?.Intersects(rect) == true;
+
+        public static bool IsEntirelyGameplayArea(Map map, CellRect rect)
+        {
+            if (map == null || rect.IsEmpty || rect.minX < 0 || rect.minZ < 0
+                || rect.maxX >= map.Size.x || rect.maxZ >= map.Size.z) return false;
+            return !IntersectsProtectedArea(map, rect);
+        }
+
+        public static bool TryGetProtectedArea(Map map, out ProtectedSettlementArea area)
+        {
+            area = GetComponent(map)?.ProtectedArea;
+            return area != null;
+        }
+
+        public static int ProtectedCellCount(Map map) => GetComponent(map)?.ProtectedCellCount ?? 0;
+        public static int GameplayCellCount(Map map) => GetComponent(map)?.GameplayCellCount ?? 0;
+        public static float ProtectedAreaRatio(Map map) => GetComponent(map)?.ProtectedAreaRatio ?? 0f;
+
+        private static MapComponent_ProtectedSettlement GetComponent(Map map) =>
+            map?.GetComponent<MapComponent_ProtectedSettlement>();
+    }
+}

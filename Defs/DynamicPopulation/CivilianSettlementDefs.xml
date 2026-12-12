@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+  <RimHistory.Core.DynamicPopulation.CivilianSettlementDef>
+    <defName>HRW_Settlement_Small</defName>
+    <label>小型聚落</label>
+    <targetAreaRatio>0.08</targetAreaRatio>
+    <generationWeight>25</generationWeight>
+    <residentCountRange>4~8</residentCountRange>
+    <minAspectRatio>0.5</minAspectRatio>
+    <maxAspectRatio>2.0</maxAspectRatio>
+    <layoutProfile>SmallSettlement</layoutProfile>
+    <allowCornerPlacement>true</allowCornerPlacement>
+    <allowEdgePlacement>true</allowEdgePlacement>
+    <allowInteriorPlacement>true</allowInteriorPlacement>
+  </RimHistory.Core.DynamicPopulation.CivilianSettlementDef>
+  <RimHistory.Core.DynamicPopulation.CivilianSettlementDef>
+    <defName>HRW_Settlement_Normal</defName>
+    <label>普通村庄</label>
+    <targetAreaRatio>0.1667</targetAreaRatio>
+    <generationWeight>50</generationWeight>
+    <residentCountRange>8~20</residentCountRange>
+    <minAspectRatio>0.5</minAspectRatio>
+    <maxAspectRatio>2.0</maxAspectRatio>
+    <layoutProfile>NormalVillage</layoutProfile>
+    <allowCornerPlacement>true</allowCornerPlacement>
+    <allowEdgePlacement>true</allowEdgePlacement>
+    <allowInteriorPlacement>true</allowInteriorPlacement>
+  </RimHistory.Core.DynamicPopulation.CivilianSettlementDef>
+  <RimHistory.Core.DynamicPopulation.CivilianSettlementDef>
+    <defName>HRW_Settlement_Large</defName>
+    <label>大型村落</label>
+    <targetAreaRatio>0.25</targetAreaRatio>
+    <generationWeight>25</generationWeight>
+    <residentCountRange>20~35</residentCountRange>
+    <minAspectRatio>0.5</minAspectRatio>
+    <maxAspectRatio>2.0</maxAspectRatio>
+    <layoutProfile>LargeVillage</layoutProfile>
+    <allowCornerPlacement>true</allowCornerPlacement>
+    <allowEdgePlacement>true</allowEdgePlacement>
+    <allowInteriorPlacement>true</allowInteriorPlacement>
+  </RimHistory.Core.DynamicPopulation.CivilianSettlementDef>
+</Defs>
