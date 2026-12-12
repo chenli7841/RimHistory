@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using System;
 using RimWorld;
 using RimWorld.Planet;
 using UnityEngine;
@@ -11,11 +12,30 @@ namespace RimHistory.Core
     public sealed class EasternZhouLocalTerrainLayoutWorldComponent : WorldComponent
     {
         private List<EasternZhouLocalTerrainLayout> layouts = new List<EasternZhouLocalTerrainLayout>();
+        private List<EasternZhouRiverTileName> riverTileNames = new List<EasternZhouRiverTileName>();
 
         public EasternZhouLocalTerrainLayoutWorldComponent(World world) : base(world) { }
 
         public EasternZhouLocalTerrainLayout GetLayout(int tileId) =>
             layouts?.FirstOrDefault(layout => layout != null && layout.TileId == tileId && layout.IsValid);
+
+        public List<string> GetRiverDisplayNames(int tileId) => (riverTileNames ?? new List<EasternZhouRiverTileName>())
+            .Where(item => item != null && item.TileId == tileId && !string.IsNullOrWhiteSpace(item.DisplayName))
+            .Select(item => item.DisplayName).Distinct(StringComparer.Ordinal).ToList();
+
+        public void ClearRiverDisplayNames() => riverTileNames = new List<EasternZhouRiverTileName>();
+
+        public void AddRiverDisplayName(IEnumerable<int> tileIds, string displayName)
+        {
+            if (string.IsNullOrWhiteSpace(displayName) || tileIds == null) return;
+            if (riverTileNames == null) riverTileNames = new List<EasternZhouRiverTileName>();
+            foreach (int tileId in tileIds.Distinct())
+            {
+                if (tileId < 0 || riverTileNames.Any(item => item != null && item.TileId == tileId
+                    && string.Equals(item.DisplayName, displayName, StringComparison.Ordinal))) continue;
+                riverTileNames.Add(new EasternZhouRiverTileName { TileId = tileId, DisplayName = displayName });
+            }
+        }
 
         public EasternZhouBattleMarker GetMarkerById(Map map, string markerId)
         {
@@ -138,11 +158,27 @@ namespace RimHistory.Core
         {
             base.ExposeData();
             Scribe_Collections.Look(ref layouts, "easternZhouLocalTerrainLayouts", LookMode.Deep);
+            Scribe_Collections.Look(ref riverTileNames, "easternZhouRiverTileNames", LookMode.Deep);
             if (Scribe.mode == LoadSaveMode.PostLoadInit)
             {
                 layouts = layouts ?? new List<EasternZhouLocalTerrainLayout>();
                 layouts.RemoveAll(layout => layout == null || layout.TileId < 0 || !layout.IsValid);
+                riverTileNames = riverTileNames ?? new List<EasternZhouRiverTileName>();
+                riverTileNames.RemoveAll(item => item == null || item.TileId < 0
+                    || string.IsNullOrWhiteSpace(item.DisplayName));
             }
+        }
+    }
+
+    public sealed class EasternZhouRiverTileName : IExposable
+    {
+        public int TileId = -1;
+        public string DisplayName;
+
+        public void ExposeData()
+        {
+            Scribe_Values.Look(ref TileId, "tileId", -1);
+            Scribe_Values.Look(ref DisplayName, "displayName");
         }
     }
 

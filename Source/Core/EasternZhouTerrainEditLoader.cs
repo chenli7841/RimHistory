@@ -38,10 +38,12 @@ namespace RimHistory.Core
 
                 XmlNodeList entries = root.SelectNodes("TerrainOverride");
                 XmlNodeList biomeEntries = root.SelectNodes("BiomeOverride");
+                XmlNodeList tileMutatorEntries = root.SelectNodes("TileMutatorOverride");
                 XmlNodeList riverEntries = root.SelectNodes("RiverPath");
                 XmlNodeList localTerrainEntries = root.SelectNodes("LocalTerrainLayout");
                 if ((entries == null || entries.Count == 0)
                     && (biomeEntries == null || biomeEntries.Count == 0)
+                    && (tileMutatorEntries == null || tileMutatorEntries.Count == 0)
                     && (riverEntries == null || riverEntries.Count == 0)
                     && (localTerrainEntries == null || localTerrainEntries.Count == 0))
                 {
@@ -87,6 +89,8 @@ namespace RimHistory.Core
 
                 int appliedBiomes = ApplyBiomeOverrides(world, settings, projection, tileIndex,
                     biomeEntries, out int skippedBiomes);
+                int appliedTileMutators = ApplyTileMutatorOverrides(world, settings, projection, tileIndex,
+                    tileMutatorEntries, out int skippedTileMutators);
                 int appliedLocalLayouts = ApplyLocalTerrainLayouts(world, settings, projection, tileIndex,
                     localTerrainEntries, out int skippedLocalLayouts);
                 int appliedRivers = ApplyRiverPaths(world, settings, projection, tileIndex,
@@ -95,11 +99,13 @@ namespace RimHistory.Core
                 world.renderer?.SetAllLayersDirty();
 
                 Log.Message("[RimHistory] Applied " + applied + " terrain override(s), "
-                    + appliedBiomes + " biome override(s), " + appliedLocalLayouts
+                    + appliedBiomes + " biome override(s), " + appliedTileMutators
+                    + " tile mutator override(s), " + appliedLocalLayouts
                     + " local tile mountain layout(s), and "
                     + appliedRivers + " river path(s) from the Eastern Zhou map edit file"
-                    + (skipped + skippedBiomes + skippedLocalLayouts + skippedRivers == 0 ? "." : "; skipped "
-                        + skipped + " terrain, " + skippedBiomes + " biome, " + skippedLocalLayouts
+                    + (skipped + skippedBiomes + skippedTileMutators + skippedLocalLayouts + skippedRivers == 0 ? "." : "; skipped "
+                        + skipped + " terrain, " + skippedBiomes + " biome, " + skippedTileMutators
+                        + " tile mutator, " + skippedLocalLayouts
                         + " local layout, and " + skippedRivers + " river entry(s)."));
             }
             catch (Exception exception)
@@ -279,17 +285,76 @@ namespace RimHistory.Core
             return applied;
         }
 
+        private static int ApplyTileMutatorOverrides(World world, EasternZhouWorldMapSettingsDef settings,
+            AzimuthalEquidistantProjection projection, TileSpatialIndex tileIndex,
+            XmlNodeList entries, out int skipped)
+        {
+            skipped = 0;
+            int applied = 0;
+            HashSet<string> unavailableMutators = new HashSet<string>(StringComparer.Ordinal);
+            foreach (XmlNode node in entries ?? new XmlDocument().ChildNodes)
+            {
+                XmlElement entry = node as XmlElement;
+                if (entry == null
+                    || !double.TryParse(entry.GetAttribute("longitude"), NumberStyles.Float, Invariant, out double longitude)
+                    || !double.TryParse(entry.GetAttribute("latitude"), NumberStyles.Float, Invariant, out double latitude)
+                    || longitude < -180d || longitude > 180d || latitude < -90d || latitude > 90d)
+                {
+                    skipped++;
+                    continue;
+                }
+
+                string mutatorName = entry.GetAttribute("mutator").Trim();
+                TileMutatorDef mutator = string.IsNullOrWhiteSpace(mutatorName)
+                    ? null : DefDatabase<TileMutatorDef>.GetNamedSilentFail(mutatorName);
+                if (mutator == null)
+                {
+                    skipped++;
+                    if (!string.IsNullOrWhiteSpace(mutatorName) && unavailableMutators.Add(mutatorName))
+                        Log.Warning("[RimHistory] Skipped tile mutator override: TileMutatorDef '"
+                            + mutatorName + "' is unavailable (the required DLC or mod may not be active).");
+                    continue;
+                }
+
+                var point = projection.Project(latitude, longitude);
+                var projected = projection.Unproject(
+                    point.degreeX * settings.scaleFactor, point.degreeY * settings.scaleFactor);
+                int tileId = tileIndex.FindNearest(projected.historicalLongitude,
+                    projected.historicalLatitude, out double distance);
+                if (tileId < 0 || distance > MaximumTileDistanceDegrees)
+                {
+                    skipped++;
+                    continue;
+                }
+
+                Tile tile = world.grid.Surface.Tiles[tileId];
+                if (tile == null)
+                {
+                    skipped++;
+                    continue;
+                }
+                if (tile.mutatorsNullable?.Contains(mutator) == true) continue;
+                tile.AddMutator(mutator);
+                applied++;
+            }
+            return applied;
+        }
+
         private static int ApplyRiverPaths(World world, EasternZhouWorldMapSettingsDef settings,
             AzimuthalEquidistantProjection projection, TileSpatialIndex tileIndex,
             XmlNodeList entries, out int skipped)
         {
             skipped = 0;
             int applied = 0;
+            EasternZhouLocalTerrainLayoutWorldComponent worldComponent =
+                world.GetComponent<EasternZhouLocalTerrainLayoutWorldComponent>();
+            worldComponent?.ClearRiverDisplayNames();
             foreach (XmlNode node in entries ?? new XmlDocument().ChildNodes)
             {
                 XmlElement entry = node as XmlElement;
                 if (entry == null) continue;
                 string id = entry.GetAttribute("id");
+                string displayName = entry.GetAttribute("displayName").Trim();
                 string riverDefName = entry.GetAttribute("riverDefName");
                 RiverDef river = DefDatabase<RiverDef>.GetNamedSilentFail(riverDefName);
                 XmlNodeList pointNodes = entry.SelectNodes("Point");
@@ -343,6 +408,7 @@ namespace RimHistory.Core
                     for (int index = 1; index < route.Count; index++)
                         world.grid.OverlayRiver(new PlanetTile(route[index - 1], world.grid.Surface),
                             new PlanetTile(route[index], world.grid.Surface), river);
+                    worldComponent?.AddRiverDisplayName(route, displayName);
                     applied++;
                     Log.Message("[RimHistory] Applied river path '" + id + "' with " + route.Count
                         + " world tile(s) using RiverDef '" + river.defName + "'.");
@@ -420,7 +486,7 @@ namespace RimHistory.Core
                 (float)(-Math.Cos(lon) * cosLat));
         }
 
-        private sealed class TileSpatialIndex
+        internal sealed class TileSpatialIndex
         {
             private readonly Node root;
 

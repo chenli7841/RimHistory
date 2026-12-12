@@ -216,7 +216,7 @@ namespace RimHistory.Core
         private static class HistoricalPawnRecruitmentWorkerPatch
         {
             private static IEnumerable<MethodBase> TargetMethods() => typeof(InteractionWorker_RecruitAttempt)
-                .GetMethods(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance)
+                .GetMethods(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static)
                 .Where(method => method.Name == "DoRecruit");
 
             private static bool Prefix(object[] __args) =>

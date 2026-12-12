@@ -12,7 +12,8 @@
     <_EnableDefaultWindowsPlatform>false</_EnableDefaultWindowsPlatform>
     <OutputPath>$(MSBuildProjectDirectory)\..\Assemblies\</OutputPath>
     <RimWorldDir Condition="'$(RimWorldDir)' == '' and '$(RIMWORLD_DIR)' != ''">$(RIMWORLD_DIR)</RimWorldDir>
-    <RimWorldManagedDir Condition="'$(RimWorldManagedDir)' == '' and '$(RimWorldDir)' != ''">$(RimWorldDir)\RimWorldWin64_Data\Managed</RimWorldManagedDir>
+    <RimWorldManagedDir Condition="'$(RimWorldManagedDir)' == '' and '$(RimWorldDir)' != '' and Exists('$(RimWorldDir)\RimWorldWin64_Data\Managed\Assembly-CSharp.dll')">$(RimWorldDir)\RimWorldWin64_Data\Managed</RimWorldManagedDir>
+    <RimWorldManagedDir Condition="'$(RimWorldManagedDir)' == '' and '$(RimWorldDir)' != ''">$(RimWorldDir)</RimWorldManagedDir>
   </PropertyGroup>
 
   <ItemGroup>
@@ -23,21 +24,29 @@
       <HintPath>$(RimWorldManagedDir)\Assembly-CSharp.dll</HintPath>
       <Private>false</Private>
     </Reference>
-    <Reference Include="UnityEngine.CoreModule">
+    <Reference Include="Waylith" Condition="Exists('$(RimWorldDir)\Waylith.dll')">
+      <HintPath>$(RimWorldDir)\Waylith.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.CoreModule" Condition="Exists('$(RimWorldManagedDir)\UnityEngine.CoreModule.dll')">
       <HintPath>$(RimWorldManagedDir)\UnityEngine.CoreModule.dll</HintPath>
       <Private>false</Private>
     </Reference>
-    <Reference Include="UnityEngine.IMGUIModule">
-      <HintPath>..\..\..\RimWorldWin64_Data\Managed\UnityEngine.IMGUIModule.dll</HintPath>
+    <Reference Include="UnityStubs" Condition="Exists('$(RimWorldDir)\UnityStubs.dll')">
+      <HintPath>$(RimWorldDir)\UnityStubs.dll</HintPath>
+      <Private>false</Private>
     </Reference>
-    <Reference Include="UnityEngine.TextRenderingModule">
-      <HintPath>..\..\..\RimWorldWin64_Data\Managed\UnityEngine.TextRenderingModule.dll</HintPath>
+    <Reference Include="UnityEngine.IMGUIModule" Condition="Exists('$(RimWorldManagedDir)\UnityEngine.IMGUIModule.dll')">
+      <HintPath>$(RimWorldManagedDir)\UnityEngine.IMGUIModule.dll</HintPath>
+    </Reference>
+    <Reference Include="UnityEngine.TextRenderingModule" Condition="Exists('$(RimWorldManagedDir)\UnityEngine.TextRenderingModule.dll')">
+      <HintPath>$(RimWorldManagedDir)\UnityEngine.TextRenderingModule.dll</HintPath>
     </Reference>
   </ItemGroup>
 
   <Target Name="ValidateRimWorldReferences" BeforeTargets="ResolveReferences">
     <Error Condition="'$(RimWorldManagedDir)' == ''" Text="Set RimWorldDir (or the RIMWORLD_DIR environment variable) to the RimWorld installation directory." />
     <Error Condition="!Exists('$(RimWorldManagedDir)\Assembly-CSharp.dll')" Text="Assembly-CSharp.dll was not found under '$(RimWorldManagedDir)'. Set RimWorldDir to the RimWorld 1.6 installation directory." />
-    <Error Condition="!Exists('$(RimWorldManagedDir)\UnityEngine.CoreModule.dll')" Text="UnityEngine.CoreModule.dll was not found under '$(RimWorldManagedDir)'. Set RimWorldDir to the RimWorld 1.6 installation directory." />
+    <Error Condition="!Exists('$(RimWorldManagedDir)\UnityEngine.CoreModule.dll') and !Exists('$(RimWorldDir)\UnityStubs.dll')" Text="UnityEngine.CoreModule.dll or UnityStubs.dll was not found under the RimWorld installation directory." />
   </Target>
 </Project>

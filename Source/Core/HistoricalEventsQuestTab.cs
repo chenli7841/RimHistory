@@ -164,16 +164,19 @@ namespace RimHistory.Core
             DetailLine(rect, width, ref y, "见证状态", WitnessLabel(instance.witnessStatus));
             DetailLine(rect, width, ref y, "执行模式", ExecutionLabel(instance.executionMode));
 
-            string eligibility = CurrentEligibilityText(instance, manager);
-            float eligibilityHeight = Mathf.Max(30f, Text.CalcHeight(eligibility, width));
-            Widgets.Label(new Rect(0f, y, width, eligibilityHeight),
-                "当前见证资格\n" + eligibility);
-            y += eligibilityHeight + 8f;
+            if (def.eventType == "HistoricalBattle")
+            {
+                string eligibility = CurrentEligibilityText(instance, manager);
+                float eligibilityHeight = Mathf.Max(30f, Text.CalcHeight(eligibility, width));
+                Widgets.Label(new Rect(0f, y, width, eligibilityHeight),
+                    "当前见证资格\n" + eligibility);
+                y += eligibilityHeight + 8f;
 
-            string witnessRequirement = "见证要求：事件开始时，目标 Tile 的局部地图内至少有一名活着的玩家殖民者。商队抵达但未进入地图、飞行中的逆重飞船不计入；已降落飞船及其他容器内的殖民者计入。不要求殖民者预先位于观察区。";
-            float requirementHeight = Mathf.Max(42f, Text.CalcHeight(witnessRequirement, width));
-            Widgets.Label(new Rect(0f, y, width, requirementHeight), witnessRequirement);
-            y += requirementHeight + 8f;
+                string witnessRequirement = "见证要求：事件开始时，目标 Tile 的局部地图内至少有一名活着的玩家殖民者。商队抵达但未进入地图、飞行中的逆重飞船不计入；已降落飞船及其他容器内的殖民者计入。不要求殖民者预先位于观察区。";
+                float requirementHeight = Mathf.Max(42f, Text.CalcHeight(witnessRequirement, width));
+                Widgets.Label(new Rect(0f, y, width, requirementHeight), witnessRequirement);
+                y += requirementHeight + 8f;
+            }
 
             if (manager != null && manager.TryGetTargetTile(instance, out PlanetTile tile))
             {
@@ -255,6 +258,7 @@ namespace RimHistory.Core
                 case HistoricalWitnessStatus.Witnessed: return "完整见证";
                 case HistoricalWitnessStatus.PartiallyWitnessed: return "部分见证";
                 case HistoricalWitnessStatus.Missed: return "错过";
+                case HistoricalWitnessStatus.NotApplicable: return "不适用";
                 default: return status.ToString();
             }
         }

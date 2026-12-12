@@ -44,6 +44,11 @@ namespace RimHistory.Core
             {
                 Log.Warning("[RimHistory] Could not calculate the selected tile's historical coordinate: " + exception.Message);
             }
+
+            var riverNames = Find.World.GetComponent<EasternZhouLocalTerrainLayoutWorldComponent>()
+                ?.GetRiverDisplayNames(tileId);
+            if (riverNames != null && riverNames.Count > 0)
+                __result = (__result ?? string.Empty) + "\n河流：" + string.Join("、", riverNames);
         }
     }
 

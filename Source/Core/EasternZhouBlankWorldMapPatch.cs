@@ -80,6 +80,7 @@ namespace RimHistory.Core
 
                 EasternZhouWorldMapSettingsDef settings = EasternZhouWorldMapSettings.GetCurrentSettings();
                 EasternZhouTerrainEditLoader.Apply(__result, settings);
+                EasternZhouWorldFeatureLayoutLoader.Apply(__result, settings);
                 EasternZhouMapLocationPlacer.Place(__result, settings);
 
                 __result.pathGrid?.RecalculateAllLayersPathCosts();

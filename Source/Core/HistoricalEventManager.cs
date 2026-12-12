@@ -624,6 +624,20 @@ namespace RimHistory.Core
             if (instance.state != HistoricalEventState.Scheduled) return;
             instance.state = HistoricalEventState.Active;
             instance.actualStartTick = now;
+
+            if (def.eventType == "HistoricalMilestone")
+            {
+                // Non-combat milestones follow their own configured date and never depend on
+                // whether a preceding battle was witnessed or completed by the player.
+                instance.witnessEligibilityEvaluated = true;
+                instance.playerQualifiedAtStart = false;
+                instance.witnessStatus = HistoricalWitnessStatus.NotApplicable;
+                instance.executionMode = HistoricalExecutionMode.AbstractResolution;
+                instance.state = HistoricalEventState.Resolving;
+                FinishAbstractResolution(instance, def, now);
+                return;
+            }
+
             instance.witnessEligibilityEvaluated = true;
             instance.playerQualifiedAtStart = HasLivingPlayerColonistOnTile(instance.targetTileId);
             if (instance.playerQualifiedAtStart)
@@ -841,6 +855,7 @@ namespace RimHistory.Core
                 case HistoricalWitnessStatus.Witnessed: return "完整见证";
                 case HistoricalWitnessStatus.PartiallyWitnessed: return "部分见证";
                 case HistoricalWitnessStatus.Missed: return "错过";
+                case HistoricalWitnessStatus.NotApplicable: return "不适用";
                 default: return status.ToString();
             }
         }

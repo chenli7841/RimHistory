@@ -267,6 +267,14 @@
         <renderAsMapOverlay>true</renderAsMapOverlay>
       </li>
       <li Class="RimHistory.Core.EasternZhouMapLocation">
+        <defName>HR_Pass_Jianmenguan</defName>
+        <label>剑门关</label>
+        <description>古蜀道</description>
+        <longitude>105.51944</longitude>
+        <latitude>32.22552</latitude>
+        <renderAsMapOverlay>true</renderAsMapOverlay>
+      </li>
+      <li Class="RimHistory.Core.EasternZhouMapLocation">
         <defName>HR_Pass_Luoyihepan</defName>
         <label>洛邑河畔</label>
         <description>洛邑河畔</description>
@@ -281,7 +289,7 @@
         <longitude>106.75248</longitude>
         <latitude>31.88869</latitude>
         <worldObjectDef>HR_MapMarker_City</worldObjectDef>
-        <factionDef>HR_Faction_CivilOutlanderUnion</factionDef>
+        <factionDef>Faction_CivilOutlanderUnion</factionDef>
       </li>
       <li Class="RimHistory.Core.EasternZhouMapLocation">
         <defName>HR_City_Mianyang</defName>
@@ -289,8 +297,155 @@
         <description>绵阳市</description>
         <longitude>104.67669</longitude>
         <latitude>31.47942</latitude>
+        <renderAsMapOverlay>true</renderAsMapOverlay>
+      </li>
+      <li Class="RimHistory.Core.EasternZhouMapLocation">
+        <defName>HR_City_Chengdu</defName>
+        <label>成都</label>
+        <description>古蜀国</description>
+        <longitude>104.06948</longitude>
+        <latitude>30.63064</latitude>
         <worldObjectDef>HR_MapMarker_City</worldObjectDef>
-        <factionDef>HR_Faction_CivilOutlanderUnion</factionDef>
+        <factionDef>Faction_CivilOutlanderUnion</factionDef>
+      </li>
+      <li Class="RimHistory.Core.EasternZhouMapLocation">
+        <defName>HR_City_Chongqing</defName>
+        <label>江州（重庆）</label>
+        <description>古巴国</description>
+        <longitude>106.61808</longitude>
+        <latitude>29.56714</latitude>
+        <worldObjectDef>HR_MapMarker_City</worldObjectDef>
+        <factionDef>Faction_CivilOutlanderUnion</factionDef>
+      </li>
+      <li Class="RimHistory.Core.EasternZhouMapLocation">
+        <defName>HR_City_Wuhan</defName>
+        <label>武汉</label>
+        <description>武汉市</description>
+        <longitude>114.19480</longitude>
+        <latitude>30.52043</latitude>
+        <worldObjectDef>HR_MapMarker_City</worldObjectDef>
+        <factionDef>Faction_CivilOutlanderUnion</factionDef>
+      </li>
+      <li Class="RimHistory.Core.EasternZhouMapLocation">
+        <defName>HR_City_Longmenkou</defName>
+        <label>龙门口</label>
+        <description>黄河流出晋陕大峡谷</description>
+        <longitude>110.53608</longitude>
+        <latitude>35.67256</latitude>
+        <renderAsMapOverlay>true</renderAsMapOverlay>
+      </li>
+      <li Class="RimHistory.Core.EasternZhouMapLocation">
+        <defName>HR_City_Wuzhong</defName>
+        <label>吴忠</label>
+        <description>吴忠市</description>
+        <longitude>106.21603</longitude>
+        <latitude>37.98021</latitude>
+        <renderAsMapOverlay>true</renderAsMapOverlay>
+      </li>
+      <li Class="RimHistory.Core.EasternZhouMapLocation">
+        <defName>HR_City_Baotou</defName>
+        <label>包头</label>
+        <description>包头市</description>
+        <longitude>109.86629</longitude>
+        <latitude>40.62741</latitude>
+        <renderAsMapOverlay>true</renderAsMapOverlay>
+      </li>
+      <li Class="RimHistory.Core.EasternZhouMapLocation">
+        <defName>HR_City_Bayannur</defName>
+        <label>巴彦淖尔</label>
+        <description>巴彦淖尔市</description>
+        <longitude>107.39290</longitude>
+        <latitude>40.73805</latitude>
+        <renderAsMapOverlay>true</renderAsMapOverlay>
+      </li>
+      <li Class="RimHistory.Core.EasternZhouMapLocation">
+        <defName>HR_City_Yinchuan</defName>
+        <label>银川</label>
+        <description>银川市</description>
+        <longitude>106.26030</longitude>
+        <latitude>38.45833</latitude>
+        <renderAsMapOverlay>true</renderAsMapOverlay>
+      </li>
+      <li Class="RimHistory.Core.EasternZhouMapLocation">
+        <defName>HR_City_Wuhai</defName>
+        <label>乌海</label>
+        <description>乌海市</description>
+        <longitude>106.87282</longitude>
+        <latitude>39.68588</latitude>
+        <renderAsMapOverlay>true</renderAsMapOverlay>
+      </li>
+      <li Class="RimHistory.Core.EasternZhouMapLocation">
+        <defName>HR_City_Shuozhou</defName>
+        <label>朔州</label>
+        <description>朔州市</description>
+        <longitude>112.44372</longitude>
+        <latitude>39.29220</latitude>
+        <renderAsMapOverlay>true</renderAsMapOverlay>
+      </li>
+      <li Class="RimHistory.Core.EasternZhouMapLocation">
+        <defName>HR_City_Yulin</defName>
+        <label>榆林</label>
+        <description>榆林市</description>
+        <longitude>109.71851</longitude>
+        <latitude>38.23014</latitude>
+        <renderAsMapOverlay>true</renderAsMapOverlay>
+      </li>
+      <li Class="RimHistory.Core.EasternZhouMapLocation">
+        <defName>HR_City_Eerduosi</defName>
+        <label>鄂尔多斯</label>
+        <description>鄂尔多斯市</description>
+        <longitude>109.75948</longitude>
+        <latitude>39.58018</latitude>
+        <renderAsMapOverlay>true</renderAsMapOverlay>
+      </li>
+      <li Class="RimHistory.Core.EasternZhouMapLocation">
+        <defName>HR_City_Yichang</defName>
+        <label>宜昌</label>
+        <description>宜昌市</description>
+        <longitude>111.31544</longitude>
+        <latitude>30.70812</latitude>
+        <renderAsMapOverlay>true</renderAsMapOverlay>
+      </li>
+
+      <li Class="RimHistory.Core.EasternZhouMapLocation">
+        <defName>HR_City_Yaan</defName>
+        <label>雅安</label>
+        <description>雅安市</description>
+        <longitude>103.04078</longitude>
+        <latitude>30.02685</latitude>
+        <renderAsMapOverlay>true</renderAsMapOverlay>
+      </li>
+      <li Class="RimHistory.Core.EasternZhouMapLocation">
+        <defName>HR_City_Leshan</defName>
+        <label>乐山</label>
+        <description>乐山市</description>
+        <longitude>103.77086</longitude>
+        <latitude>29.53846</latitude>
+        <renderAsMapOverlay>true</renderAsMapOverlay>
+      </li>
+      <li Class="RimHistory.Core.EasternZhouMapLocation">
+        <defName>HR_City_Yibin</defName>
+        <label>宜宾</label>
+        <description>宜宾市</description>
+        <longitude>104.64551</longitude>
+        <latitude>28.77697</latitude>
+        <renderAsMapOverlay>true</renderAsMapOverlay>
+      </li>
+      <li Class="RimHistory.Core.EasternZhouMapLocation">
+        <defName>HR_City_Luzhou</defName>
+        <label>泸州</label>
+        <description>泸州市</description>
+        <longitude>105.45180</longitude>
+        <latitude>28.89283</latitude>
+        <renderAsMapOverlay>true</renderAsMapOverlay>
+      </li>
+      <li Class="RimHistory.Core.EasternZhouMapLocation">
+        <defName>HR_City_Meishan</defName>
+        <label>眉山</label>
+        <description>眉山市</description>
+        <longitude>103.89283</longitude>
+        <latitude>30.05557</latitude>
+        <renderAsMapOverlay>true</renderAsMapOverlay>
       </li>
     </locations>
   </RimHistory.Core.EasternZhouWorldMapSettingsDef>
@@ -400,9 +555,9 @@
     <maxCountAtGameStart>1</maxCountAtGameStart>
     <maxConfigurableAtWorldCreation>1</maxConfigurableAtWorldCreation>
     <displayInFactionSelection>true</displayInFactionSelection>
-    <colorSpectrum>
-      <li>(0.35, 0.30, 0.60)</li>
-      <li>(0.45, 0.40, 0.90)</li>
+    <colorSpectrum Inherit="False">
+      <li>(0.78, 0.26, 0.55)</li>
+      <li>(0.90, 0.40, 0.68)</li>
     </colorSpectrum>
   </FactionDef>
 

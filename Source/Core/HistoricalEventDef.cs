@@ -31,6 +31,8 @@ namespace RimHistory.Core
                 yield return "hourOfDay must be within 0..23.";
             if (string.IsNullOrWhiteSpace(locationId)) yield return "locationId is required.";
             if (string.IsNullOrWhiteSpace(eventType)) yield return "eventType is required.";
+            if (eventType != "HistoricalBattle" && eventType != "HistoricalMilestone")
+                yield return "Unsupported historical event type '" + eventType + "'.";
             if (eventType == "HistoricalBattle" && string.IsNullOrWhiteSpace(observationBeaconMarkerId))
                 yield return "HistoricalBattle requires observationBeaconMarkerId.";
             if (eventType == "HistoricalBattle" && string.IsNullOrWhiteSpace(observationZoneMarkerId))
@@ -93,7 +95,8 @@ namespace RimHistory.Core
         Pending,
         Witnessed,
         PartiallyWitnessed,
-        Missed
+        Missed,
+        NotApplicable
     }
 
     public enum HistoricalExecutionMode

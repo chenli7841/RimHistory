@@ -33,4 +33,23 @@
       <li>1</li>
     </reminderDays>
   </RimHistory.Core.HistoricalEventDef>
+
+  <RimHistory.Core.HistoricalEventDef>
+    <defName>HE_ZhouPingWangMovesEast</defName>
+    <label>周平王东迁</label>
+    <description>周平王迁都洛邑，东周时期由此开始。</description>
+    <scenarioName>先秦</scenarioName>
+    <historicalYear>770</historicalYear>
+    <!-- Editable independent date for the Eastern Zhou migration milestone. -->
+    <dayOfYear>1</dayOfYear>
+    <hourOfDay>14</hourOfDay>
+    <locationId>HR_Landmark_Luoyi</locationId>
+    <eventType>HistoricalMilestone</eventType>
+    <outcomeDescription>周平王东迁洛邑，东周开始。</outcomeDescription>
+    <reminderDays>
+      <li>15</li>
+      <li>5</li>
+      <li>1</li>
+    </reminderDays>
+  </RimHistory.Core.HistoricalEventDef>
 </Defs>
