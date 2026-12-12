@@ -68,9 +68,12 @@ namespace RimHistory.Core.DynamicPopulation
         internal static string Describe(Pawn pawn)
         {
             Job job = pawn.CurJob;
-            return job?.GetCachedDriver(pawn) is JobDriver_CivilianActivity
+            string disease = CivilianResidentIdentity.TryGetResidentRecord(pawn, out CivilianResidentRecord record)
+                && record.CivilianDiseaseDefName != null
+                    ? "\n健康状态：" + (DefDatabase<HediffDef>.GetNamedSilentFail(record.CivilianDiseaseDefName)?.label ?? "身体不适") : "";
+            return disease + (job?.GetCachedDriver(pawn) is JobDriver_CivilianActivity
                 && job.count >= 0 && job.count < ActivityLabels.Length
-                ? "\n当前活动：" + ActivityLabels[job.count] : "";
+                ? "\n当前活动：" + ActivityLabels[job.count] : "");
         }
 
         internal static CivilianDanger DangerAt(Map map, IntVec3 cell)
@@ -122,6 +125,15 @@ namespace RimHistory.Core.DynamicPopulation
                     + (int)((uint)record.AppearanceSeed % 300);
         }
 
+        internal static void ApplyNeedSafety(Pawn pawn, Need need)
+        {
+            if (!CivilianResidentIdentity.IsCivilianResident(pawn)) return;
+            var settings = RimHistoryMod.CurrentSettings;
+            if (settings?.EnableCivilianNeedSafety != true || need == null) return;
+            float floor = need is Need_Food ? 0.15f : need is Need_Rest ? 0.10f : 0f;
+            if (floor > 0f && need.CurLevelPercentage < floor) need.CurLevelPercentage = floor;
+        }
+
         internal static Job Choose(Pawn pawn, CivilianResidentRecord resident)
         {
             Map map = pawn.Map;
@@ -134,6 +146,7 @@ namespace RimHistory.Core.DynamicPopulation
                 return Shelter(pawn);
 
             if (HealthAIUtility.ShouldSeekMedicalRest(pawn)) return AtBed(pawn, CivilianActivity.SickRest, 1200);
+            if (resident.CivilianDiseaseDefName != null) return AtBed(pawn, CivilianActivity.SickRest, 1200);
             if (pawn.needs?.rest?.CurLevelPercentage < 0.18f) return AtBed(pawn, CivilianActivity.Sleeping, 1500);
             if (pawn.needs?.food?.CurLevelPercentage < 0.42f) return Eat(pawn);
 
@@ -349,5 +362,67 @@ namespace RimHistory.Core.DynamicPopulation
             CivilianLife.MarkEmergency(___pawn);
             __instance.EndCurrentJob(JobCondition.InterruptForced);
         }
+    }
+
+    [HarmonyPatch(typeof(Pawn), "TickInterval")]
+    internal static class CivilianHealthTickPatch
+    {
+        private static void Postfix(Pawn __instance, int __0)
+        {
+            if (!CivilianResidentIdentity.TryGetResidentRecord(__instance, out CivilianResidentRecord record)
+                || __instance.Dead) return;
+            int now = Find.TickManager.TicksGame;
+            if (record.CivilianDiseaseDefName != null && now >= record.DiseaseRecoveryTick)
+            {
+                Hediff disease = __instance.health.hediffSet.hediffs.FirstOrDefault(h =>
+                    h.def.defName == record.CivilianDiseaseDefName);
+                if (disease != null) __instance.health.RemoveHediff(disease);
+                record.CivilianDiseaseDefName = null;
+                record.DiseaseRecoveryTick = 0;
+            }
+            if (RimHistoryMod.CurrentSettings?.EnableCivilianOrdinaryDiseases != true
+                || record.CivilianDiseaseDefName != null || now < record.NextDiseaseCheckTick) return;
+
+            int seed = unchecked(record.AppearanceSeed ^ now ^ __instance.thingIDNumber);
+            var random = new System.Random(seed);
+            int baseDays = random.Next(20, 61);
+            float ageMultiplier = record.BiologicalAge < 13 ? 1.25f : record.BiologicalAge >= 55 ? 1.5f
+                : record.BiologicalAge < 35 ? 0.8f : 1f;
+            float frequency = RimHistoryMod.CurrentSettings.CivilianDiseaseFrequencyMultiplier;
+            record.NextDiseaseCheckTick = now + (int)(baseDays * GenDate.TicksPerDay / Math.Max(0.1f, frequency * ageMultiplier));
+            double chance = Math.Min(1d, baseDays * (2d / 60d) * frequency * ageMultiplier);
+            if (random.NextDouble() >= chance) return;
+
+            string[] diseaseDefs = { "HRW_CivilianCold", "HRW_CivilianFever",
+                "HRW_CivilianDigestiveIllness", "HRW_CivilianWeakness" };
+            string defName = diseaseDefs[random.Next(diseaseDefs.Length)];
+            HediffDef def = DefDatabase<HediffDef>.GetNamedSilentFail(defName);
+            if (def == null) return;
+            __instance.health.AddHediff(HediffMaker.MakeHediff(def, __instance));
+            record.CivilianDiseaseDefName = defName;
+            record.DiseaseRecoveryTick = now + random.Next(1, 6) * GenDate.TicksPerDay;
+        }
+    }
+
+    [HarmonyPatch(typeof(Need_Food), "NeedInterval")]
+    internal static class CivilianFoodNeedSafetyPatch
+    {
+        private static void Postfix(Need_Food __instance, Pawn ___pawn) =>
+            CivilianLife.ApplyNeedSafety(___pawn, __instance);
+    }
+
+    [HarmonyPatch(typeof(Need_Rest), "NeedInterval")]
+    internal static class CivilianRestNeedSafetyPatch
+    {
+        private static void Postfix(Need_Rest __instance, Pawn ___pawn) =>
+            CivilianLife.ApplyNeedSafety(___pawn, __instance);
+    }
+
+    [HarmonyPatch(typeof(Pawn_AgeTracker), "AgeTickInterval")]
+    internal static class CivilianBiologicalAgingPatch
+    {
+        private static bool Prefix(Pawn_AgeTracker __instance, Pawn ___pawn) =>
+            RimHistoryMod.CurrentSettings?.EnableCivilianBiologicalAging != false
+            || !CivilianResidentIdentity.IsCivilianResident(___pawn);
     }
 }

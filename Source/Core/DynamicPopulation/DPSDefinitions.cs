@@ -212,6 +212,9 @@ namespace RimHistory.Core.DynamicPopulation
         public string BedFacilityId;
         public int SpawnCellIndex = -1;
         public int DangerRecoveryUntil;
+        public int NextDiseaseCheckTick;
+        public int DiseaseRecoveryTick;
+        public string CivilianDiseaseDefName;
 
         public void ExposeData()
         {
@@ -225,6 +228,9 @@ namespace RimHistory.Core.DynamicPopulation
             Scribe_Values.Look(ref BedFacilityId, "bedFacilityId");
             Scribe_Values.Look(ref SpawnCellIndex, "spawnCellIndex", -1);
             Scribe_Values.Look(ref DangerRecoveryUntil, "dangerRecoveryUntil");
+            Scribe_Values.Look(ref NextDiseaseCheckTick, "nextDiseaseCheckTick");
+            Scribe_Values.Look(ref DiseaseRecoveryTick, "diseaseRecoveryTick");
+            Scribe_Values.Look(ref CivilianDiseaseDefName, "civilianDiseaseDefName");
             Scribe_Values.Look(ref BiologicalAge, "biologicalAge", 0f);
         }
     }
