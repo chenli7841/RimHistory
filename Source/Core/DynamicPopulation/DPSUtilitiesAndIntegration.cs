@@ -106,22 +106,32 @@ namespace RimHistory.Core.DynamicPopulation
                 HistoricalRegionId = HistoricalRegionResolver?.Invoke(tileId),
                 LandmarkDefName = world.landmarks != null
                     ? world.landmarks[new PlanetTile(tileId, world.grid.Surface)]?.def?.defName : null,
-                RiverDefNames = GetRiverDefNames(world, tileId, out bool hasRiver),
+                RiverDefNames = GetRiverDefNames(world, tileId, out bool hasRiver, out bool isLake),
                 HasRiver = hasRiver,
-                IsWaterCovered = tile.WaterCovered
+                IsLake = isLake,
+                IsWaterCovered = tile.WaterCovered,
+                IsCoastal = tile.IsCoastal
             };
             return true;
         }
 
-        private static List<string> GetRiverDefNames(World world, int tileId, out bool hasRiver)
+        private static List<string> GetRiverDefNames(World world, int tileId, out bool hasRiver, out bool isLake)
         {
             hasRiver = false;
+            isLake = false;
             List<string> names = new List<string>();
             PlanetTile tile = new PlanetTile(tileId, world.grid.Surface);
             List<PlanetTile> neighbors = new List<PlanetTile>();
             world.grid.GetTileNeighbors(tile, neighbors);
             foreach (PlanetTile neighbor in neighbors)
             {
+                int neighborId = (int)neighbor;
+                if (neighborId >= 0 && neighborId < world.grid.TilesCount)
+                {
+                    Tile neighborTile = world.grid.Surface.Tiles[neighborId];
+                    if (neighborTile?.WaterCovered == true && neighborTile.PrimaryBiome?.defName == "Lake")
+                        isLake = true;
+                }
                 RiverDef river = world.grid.GetRiverDef(tile, neighbor, true);
                 if (river == null) continue;
                 hasRiver = true;
@@ -151,6 +161,7 @@ namespace RimHistory.Core.DynamicPopulation
         public bool? HasRiver { get; internal set; }
         public bool? IsLake { get; internal set; }
         public bool IsWaterCovered { get; internal set; }
+        public bool IsCoastal { get; internal set; }
         public string LandmarkDefName { get; internal set; }
         public IReadOnlyList<string> RiverDefNames { get; internal set; }
     }

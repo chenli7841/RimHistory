@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+  <RimHistory.Core.DynamicPopulation.SettlementDistributionParametersDef>
+    <defName>HRW_SettlementDistributionParameters</defName>
+    <label>民间聚落分布参数</label>
+    <baseHabitability>40</baseHabitability>
+    <minimumHabitabilityMultiplier>0.5</minimumHabitabilityMultiplier>
+    <maximumHabitabilityMultiplier>1.25</maximumHabitabilityMultiplier>
+    <maximumWaterModifier>30</maximumWaterModifier>
+  </RimHistory.Core.DynamicPopulation.SettlementDistributionParametersDef>
+</Defs>

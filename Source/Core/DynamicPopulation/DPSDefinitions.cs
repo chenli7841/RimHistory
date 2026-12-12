@@ -84,11 +84,18 @@ namespace RimHistory.Core.DynamicPopulation
         public string SettlementDefName;
         public int GenerationSeed;
         public int GenerationVersion = 1;
+        public int DistributionVersion = 1;
         public SettlementLifecycleState LifecycleState = SettlementLifecycleState.Undetermined;
         public SettlementGenerationDecision GenerationDecision = SettlementGenerationDecision.Undetermined;
         // -1 means the historical founding year has not been assigned.
         public int FoundedYear = -1;
         public int ResidentCount;
+        public string HabitatDefName;
+        public float HabitabilityScore;
+        public float SettlementThreshold;
+        public float TargetAreaRatio;
+        public bool ExistedBeforeGameStart;
+        public float ElapsedYearsAtFounding;
         public SettlementRegionRecord Region;
         public List<CivilianResidentRecord> Residents = new List<CivilianResidentRecord>();
 
@@ -102,10 +109,17 @@ namespace RimHistory.Core.DynamicPopulation
             Scribe_Values.Look(ref SettlementDefName, "settlementDefName");
             Scribe_Values.Look(ref GenerationSeed, "generationSeed", 0);
             Scribe_Values.Look(ref GenerationVersion, "generationVersion", 1);
+            Scribe_Values.Look(ref DistributionVersion, "distributionVersion", 1);
             Scribe_Values.Look(ref LifecycleState, "lifecycleState", SettlementLifecycleState.Undetermined);
             Scribe_Values.Look(ref GenerationDecision, "generationDecision", SettlementGenerationDecision.Undetermined);
             Scribe_Values.Look(ref FoundedYear, "foundedYear", -1);
             Scribe_Values.Look(ref ResidentCount, "residentCount", 0);
+            Scribe_Values.Look(ref HabitatDefName, "habitatDefName");
+            Scribe_Values.Look(ref HabitabilityScore, "habitabilityScore", 0f);
+            Scribe_Values.Look(ref SettlementThreshold, "settlementThreshold", 0f);
+            Scribe_Values.Look(ref TargetAreaRatio, "targetAreaRatio", 0f);
+            Scribe_Values.Look(ref ExistedBeforeGameStart, "existedBeforeGameStart", false);
+            Scribe_Values.Look(ref ElapsedYearsAtFounding, "elapsedYearsAtFounding", 0f);
             Scribe_Deep.Look(ref Region, "region");
             Scribe_Collections.Look(ref Residents, "residents", LookMode.Deep);
             if (Scribe.mode == LoadSaveMode.PostLoadInit)
