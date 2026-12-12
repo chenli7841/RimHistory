@@ -16,6 +16,10 @@ namespace RimHistory
         public bool EnableSettlementDistributionOverlay = false;
         // Open settlement generation is opt-in.
         public bool EnableSettlementMapGeneration = false;
+        public bool EnableCivilianResidents = true;
+        public bool EnableCivilianChildren = true;
+        public bool EnableCivilianElders = true;
+        public float CivilianPopulationMultiplier = 1f;
         public bool EnableSettlementGenerationPreview = false;
         public int MaxPlacementCandidates = 64;
         public bool AllowSettlementSizeDowngrade = true;
@@ -35,6 +39,10 @@ namespace RimHistory
             Scribe_Values.Look(ref EnableRegionalSettlementModifiers, "EnableRegionalSettlementModifiers", true);
             Scribe_Values.Look(ref EnableSettlementDistributionOverlay, "EnableSettlementDistributionOverlay", false);
             Scribe_Values.Look(ref EnableSettlementMapGeneration, "EnableSettlementMapGeneration", false);
+            Scribe_Values.Look(ref EnableCivilianResidents, "enableCivilianResidents", true);
+            Scribe_Values.Look(ref EnableCivilianChildren, "enableCivilianChildren", true);
+            Scribe_Values.Look(ref EnableCivilianElders, "enableCivilianElders", true);
+            Scribe_Values.Look(ref CivilianPopulationMultiplier, "civilianPopulationMultiplier", 1f);
             Scribe_Values.Look(ref EnableSettlementGenerationPreview, "EnableSettlementGenerationPreview", false);
             Scribe_Values.Look(ref MaxPlacementCandidates, "MaxPlacementCandidates", 64);
             Scribe_Values.Look(ref AllowSettlementSizeDowngrade, "AllowSettlementSizeDowngrade", true);
@@ -74,6 +82,11 @@ namespace RimHistory
             listing.GapLine();
             listing.Label("聚落地图生成（DPS-003）");
             listing.CheckboxLabeled("启用开放式聚落自动生成", ref EnableSettlementMapGeneration);
+            listing.CheckboxLabeled("生成民间居民", ref EnableCivilianResidents);
+            listing.CheckboxLabeled("生成未成年居民（需要生物科技）", ref EnableCivilianChildren);
+            listing.CheckboxLabeled("生成老年居民", ref EnableCivilianElders);
+            listing.Label("民间人口倍率：" + CivilianPopulationMultiplier.ToString("0.0"));
+            CivilianPopulationMultiplier = listing.Slider(CivilianPopulationMultiplier, 0.5f, 2f);
             listing.CheckboxLabeled("启用聚落生成预览", ref EnableSettlementGenerationPreview);
             listing.Label("预览会实际生成开放式静态聚落。");
             listing.CheckboxLabeled("允许聚落规模降级", ref AllowSettlementSizeDowngrade);

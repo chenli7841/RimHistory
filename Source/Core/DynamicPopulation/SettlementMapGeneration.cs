@@ -884,9 +884,12 @@ namespace RimHistory.Core.DynamicPopulation
             if (!SettlementDistributionService.TryCreateGenerationRequest(map, out SettlementGenerationRequest request)) return;
             if (map.GetComponent<MapComponent_ProtectedSettlement>()?.HasProtectedSettlement == true) return;
             if (SettlementMapGenerator.TryGenerateSettlement(map, request, out SettlementGenerationResult result))
+            {
+                CivilianResidentGenerator.Generate(map);
                 SettlementLog.Debug("Settlement map generated. Tile=" + request.TileId + "; id=" + request.SettlementId
                     + "; bounds=" + result.Bounds + "; area=" + result.ActualArea + "; placement=" + result.PlacementType
                     + "; retention=" + result.MainComponentRetention.ToString("0.00") + "; facilities=" + result.FacilityCount + ".");
+            }
             else
                 SettlementLog.Debug("Settlement map generation skipped on Tile " + request.TileId + ": " + result.Reason);
         }

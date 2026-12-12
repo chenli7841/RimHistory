@@ -102,6 +102,7 @@ namespace RimHistory.Core.DynamicPopulation
         public int ActualArea;
         public string PlacementType;
         public SettlementRegionRecord Region;
+        public int ResidentGenerationVersion;
         public List<CivilianResidentRecord> Residents = new List<CivilianResidentRecord>();
         public List<SettlementFacilityRecord> Facilities = new List<SettlementFacilityRecord>();
 
@@ -133,6 +134,7 @@ namespace RimHistory.Core.DynamicPopulation
             Scribe_Values.Look(ref ActualArea, "actualArea", 0);
             Scribe_Values.Look(ref PlacementType, "placementType");
             Scribe_Deep.Look(ref Region, "region");
+            Scribe_Values.Look(ref ResidentGenerationVersion, "residentGenerationVersion");
             Scribe_Collections.Look(ref Residents, "residents", LookMode.Deep);
             Scribe_Collections.Look(ref Facilities, "facilities", LookMode.Deep);
             if (Scribe.mode == LoadSaveMode.PostLoadInit)
@@ -206,6 +208,9 @@ namespace RimHistory.Core.DynamicPopulation
         public string RoleDefName;
         public int AppearanceSeed;
         public float BiologicalAge;
+        public Gender Gender;
+        public string BedFacilityId;
+        public int SpawnCellIndex = -1;
 
         public void ExposeData()
         {
@@ -215,6 +220,9 @@ namespace RimHistory.Core.DynamicPopulation
             Scribe_Values.Look(ref PawnKindDefName, "pawnKindDefName");
             Scribe_Values.Look(ref RoleDefName, "roleDefName");
             Scribe_Values.Look(ref AppearanceSeed, "appearanceSeed", 0);
+            Scribe_Values.Look(ref Gender, "gender");
+            Scribe_Values.Look(ref BedFacilityId, "bedFacilityId");
+            Scribe_Values.Look(ref SpawnCellIndex, "spawnCellIndex", -1);
             Scribe_Values.Look(ref BiologicalAge, "biologicalAge", 0f);
         }
     }
