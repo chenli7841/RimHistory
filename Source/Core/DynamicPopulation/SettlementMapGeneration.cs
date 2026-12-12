@@ -544,6 +544,7 @@ namespace RimHistory.Core.DynamicPopulation
                         throw new InvalidOperationException("无法完整布置围墙、住宅或设施。");
                     if (!SettlementLifecycleService.TryMarkGenerated(state))
                         throw new InvalidOperationException("无法提交 Generated 生命周期状态。");
+                    SettlementPersistenceService.RecordOriginalLayout(map, state, spawned, oldTerrain, oldRoof);
                 }
                 result.Success = true;
                 result.FacilityCount = state.Facilities.Count;
@@ -878,9 +879,28 @@ namespace RimHistory.Core.DynamicPopulation
         public override void Generate(Map map, GenStepParams parms)
         {
             RimHistorySettings settings = RimHistoryMod.CurrentSettings;
-            if (settings == null || (!settings.EnableSettlementMapGeneration && !settings.EnableSettlementGenerationPreview)) return;
+            if (settings == null) return;
             if (map == null || map.IsPocketMap || !map.Tile.Valid || map.Parent is Site) return;
             if (HistoricalEventIntegration.IsReservedHistoricalTile((int)map.Tile)) return;
+            WorldComponent_DynamicPopulation registry = Find.World?.GetComponent<WorldComponent_DynamicPopulation>();
+            CivilianSettlementState existing = registry?.GetByTile((int)map.Tile);
+            if (existing != null && existing.LifecycleState == SettlementLifecycleState.Generated)
+            {
+                if (existing.RuntimeState == SettlementRuntimeState.Dormant)
+                {
+                    if (SettlementPersistenceService.TryRestore(map, existing))
+                    {
+                        SettlementPersistenceService.RestoreSnapshotResidents(map, existing);
+                        return;
+                    }
+                    SettlementLog.Error("Existing settlement could not be safely restored; random generation was skipped. SettlementId="
+                        + existing.SettlementId + "; Tile=" + existing.TileId + ".");
+                    return;
+                }
+                map.GetComponent<MapComponent_ProtectedSettlement>()?.RegisterRegion(existing);
+                return;
+            }
+            if (!settings.EnableSettlementMapGeneration && !settings.EnableSettlementGenerationPreview) return;
             if (!SettlementDistributionService.TryCreateGenerationRequest(map, out SettlementGenerationRequest request)) return;
             if (map.GetComponent<MapComponent_ProtectedSettlement>()?.HasProtectedSettlement == true) return;
             if (SettlementMapGenerator.TryGenerateSettlement(map, request, out SettlementGenerationResult result))

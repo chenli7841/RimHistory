@@ -36,6 +36,9 @@ namespace RimHistory
         public bool EnableTerrainAdaptivePlacement = true;
         public float MinimumMainComponentRetention = 0.80f;
         public int MinimumPreferredCorridorWidth = 8;
+        public bool EnableOfflineSettlementRecovery = true;
+        public bool EnableOfflineBuildingRepair = true;
+        public float SettlementRecoverySpeedMultiplier = 1f;
 
         public override void ExposeData()
         {
@@ -69,6 +72,9 @@ namespace RimHistory
             Scribe_Values.Look(ref EnableTerrainAdaptivePlacement, "EnableTerrainAdaptivePlacement", true);
             Scribe_Values.Look(ref MinimumMainComponentRetention, "MinimumMainComponentRetention", 0.80f);
             Scribe_Values.Look(ref MinimumPreferredCorridorWidth, "MinimumPreferredCorridorWidth", 8);
+            Scribe_Values.Look(ref EnableOfflineSettlementRecovery, "EnableOfflineSettlementRecovery", true);
+            Scribe_Values.Look(ref EnableOfflineBuildingRepair, "EnableOfflineBuildingRepair", true);
+            Scribe_Values.Look(ref SettlementRecoverySpeedMultiplier, "SettlementRecoverySpeedMultiplier", 1f);
             if (Scribe.mode == LoadSaveMode.PostLoadInit)
             {
                 SettlementAreaMultiplier = Mathf.Clamp(SettlementAreaMultiplier, 0.25f, 3f);
@@ -77,6 +83,7 @@ namespace RimHistory
                 MaxPlacementCandidates = Mathf.Clamp(MaxPlacementCandidates, 1, 256);
                 MinimumMainComponentRetention = Mathf.Clamp(MinimumMainComponentRetention, 0.1f, 1f);
                 MinimumPreferredCorridorWidth = Mathf.Clamp(MinimumPreferredCorridorWidth, 1, 32);
+                SettlementRecoverySpeedMultiplier = Mathf.Clamp(SettlementRecoverySpeedMultiplier, 0f, 3f);
             }
             base.ExposeData();
         }
@@ -103,6 +110,10 @@ namespace RimHistory
             listing.Label("聚落地图生成（DPS-003）");
             listing.CheckboxLabeled("启用开放式聚落自动生成", ref EnableSettlementMapGeneration);
             listing.CheckboxLabeled("生成民间居民", ref EnableCivilianResidents);
+            listing.CheckboxLabeled("启用聚落离线恢复", ref EnableOfflineSettlementRecovery);
+            listing.CheckboxLabeled("启用离线建筑维修", ref EnableOfflineBuildingRepair);
+            listing.Label("聚落恢复速度倍率：" + SettlementRecoverySpeedMultiplier.ToString("0.0"));
+            SettlementRecoverySpeedMultiplier = listing.Slider(SettlementRecoverySpeedMultiplier, 0f, 3f);
             listing.CheckboxLabeled("居民日常活动", ref EnableCivilianDailyLife);
             listing.CheckboxLabeled("居民主动避险", ref EnableCivilianDangerResponse);
             listing.CheckboxLabeled("居民社交活动", ref EnableCivilianSocialActivities);

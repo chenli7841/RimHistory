@@ -12,6 +12,23 @@ namespace RimHistory.Core.DynamicPopulation
         Generated
     }
 
+    /// <summary>Map residency is independent from the one-time settlement generation decision.</summary>
+    public enum SettlementRuntimeState
+    {
+        NeverGenerated,
+        ActiveMap,
+        Dormant,
+        Restoring
+    }
+
+    public enum SettlementBuildingState
+    {
+        Intact,
+        Damaged,
+        Removed,
+        Blocked
+    }
+
     public enum SettlementGenerationDecision
     {
         Undetermined,
@@ -86,6 +103,7 @@ namespace RimHistory.Core.DynamicPopulation
         public int GenerationVersion = 1;
         public int DistributionVersion = 1;
         public SettlementLifecycleState LifecycleState = SettlementLifecycleState.Undetermined;
+        public SettlementRuntimeState RuntimeState = SettlementRuntimeState.NeverGenerated;
         public SettlementGenerationDecision GenerationDecision = SettlementGenerationDecision.Undetermined;
         // -1 means the historical founding year has not been assigned.
         public int FoundedYear = -1;
@@ -105,6 +123,10 @@ namespace RimHistory.Core.DynamicPopulation
         public int ResidentGenerationVersion;
         public List<CivilianResidentRecord> Residents = new List<CivilianResidentRecord>();
         public List<SettlementFacilityRecord> Facilities = new List<SettlementFacilityRecord>();
+        public List<SettlementBuildingRecord> OriginalBuildings = new List<SettlementBuildingRecord>();
+        public List<SettlementTerrainRecord> OriginalTerrainChanges = new List<SettlementTerrainRecord>();
+        public SettlementMapSnapshot LastSnapshot;
+        public int LastSnapshotTick;
 
         public bool HasSettlement => GenerationDecision != SettlementGenerationDecision.NoSettlement
             && (GenerationDecision == SettlementGenerationDecision.HasSettlement
@@ -119,6 +141,7 @@ namespace RimHistory.Core.DynamicPopulation
             Scribe_Values.Look(ref GenerationVersion, "generationVersion", 1);
             Scribe_Values.Look(ref DistributionVersion, "distributionVersion", 1);
             Scribe_Values.Look(ref LifecycleState, "lifecycleState", SettlementLifecycleState.Undetermined);
+            Scribe_Values.Look(ref RuntimeState, "runtimeState", SettlementRuntimeState.NeverGenerated);
             Scribe_Values.Look(ref GenerationDecision, "generationDecision", SettlementGenerationDecision.Undetermined);
             Scribe_Values.Look(ref FoundedYear, "foundedYear", -1);
             Scribe_Values.Look(ref ResidentCount, "residentCount", 0);
@@ -137,11 +160,105 @@ namespace RimHistory.Core.DynamicPopulation
             Scribe_Values.Look(ref ResidentGenerationVersion, "residentGenerationVersion");
             Scribe_Collections.Look(ref Residents, "residents", LookMode.Deep);
             Scribe_Collections.Look(ref Facilities, "facilities", LookMode.Deep);
+            Scribe_Collections.Look(ref OriginalBuildings, "originalBuildings", LookMode.Deep);
+            Scribe_Collections.Look(ref OriginalTerrainChanges, "originalTerrainChanges", LookMode.Deep);
+            Scribe_Deep.Look(ref LastSnapshot, "lastSnapshot");
+            Scribe_Values.Look(ref LastSnapshotTick, "lastSnapshotTick", 0);
             if (Scribe.mode == LoadSaveMode.PostLoadInit)
             {
                 Residents = Residents ?? new List<CivilianResidentRecord>();
                 Facilities = Facilities ?? new List<SettlementFacilityRecord>();
+                OriginalBuildings = OriginalBuildings ?? new List<SettlementBuildingRecord>();
+                OriginalTerrainChanges = OriginalTerrainChanges ?? new List<SettlementTerrainRecord>();
             }
+        }
+    }
+
+    public sealed class SettlementBuildingRecord : IExposable
+    {
+        public string BuildingId;
+        public string ThingDefName;
+        public string StuffDefName;
+        public int CellIndex = -1;
+        public Rot4 Rotation = Rot4.North;
+        public int HitPoints;
+        public int MaxHitPointsAtCapture;
+        public SettlementBuildingState State = SettlementBuildingState.Intact;
+
+        public void ExposeData()
+        {
+            Scribe_Values.Look(ref BuildingId, "buildingId");
+            Scribe_Values.Look(ref ThingDefName, "thingDefName");
+            Scribe_Values.Look(ref StuffDefName, "stuffDefName");
+            Scribe_Values.Look(ref CellIndex, "cellIndex", -1);
+            Scribe_Values.Look(ref Rotation, "rotation", Rot4.North);
+            Scribe_Values.Look(ref HitPoints, "hitPoints", 0);
+            Scribe_Values.Look(ref MaxHitPointsAtCapture, "maxHitPointsAtCapture", 0);
+            Scribe_Values.Look(ref State, "state", SettlementBuildingState.Intact);
+        }
+    }
+
+    public sealed class SettlementTerrainRecord : IExposable
+    {
+        public int CellIndex = -1;
+        public string OriginalTerrainDefName;
+        public string CurrentTerrainDefName;
+        public string OriginalRoofDefName;
+        public string CurrentRoofDefName;
+
+        public void ExposeData()
+        {
+            Scribe_Values.Look(ref CellIndex, "cellIndex", -1);
+            Scribe_Values.Look(ref OriginalTerrainDefName, "originalTerrainDefName");
+            Scribe_Values.Look(ref CurrentTerrainDefName, "currentTerrainDefName");
+            Scribe_Values.Look(ref OriginalRoofDefName, "originalRoofDefName");
+            Scribe_Values.Look(ref CurrentRoofDefName, "currentRoofDefName");
+        }
+    }
+
+    public sealed class SettlementMapSnapshot : IExposable
+    {
+        public int Version = 1;
+        public int CapturedAtTick;
+        public int MapWidth;
+        public int MapHeight;
+        public List<SettlementBuildingRecord> Buildings = new List<SettlementBuildingRecord>();
+        public List<SettlementTerrainRecord> TerrainRecords = new List<SettlementTerrainRecord>();
+        public List<SettlementResidentSnapshot> Residents = new List<SettlementResidentSnapshot>();
+
+        public void ExposeData()
+        {
+            Scribe_Values.Look(ref Version, "version", 1);
+            Scribe_Values.Look(ref CapturedAtTick, "capturedAtTick", 0);
+            Scribe_Values.Look(ref MapWidth, "mapWidth", 0);
+            Scribe_Values.Look(ref MapHeight, "mapHeight", 0);
+            Scribe_Collections.Look(ref Buildings, "buildings", LookMode.Deep);
+            Scribe_Collections.Look(ref TerrainRecords, "terrainRecords", LookMode.Deep);
+            Scribe_Collections.Look(ref Residents, "residents", LookMode.Deep);
+            if (Scribe.mode == LoadSaveMode.PostLoadInit)
+            {
+                Buildings = Buildings ?? new List<SettlementBuildingRecord>();
+                TerrainRecords = TerrainRecords ?? new List<SettlementTerrainRecord>();
+                Residents = Residents ?? new List<SettlementResidentSnapshot>();
+            }
+        }
+    }
+
+    public sealed class SettlementResidentSnapshot : IExposable
+    {
+        public string ResidentId;
+        public int CellIndex = -1;
+        public bool Dead;
+        public bool Absent;
+        public Pawn Pawn;
+
+        public void ExposeData()
+        {
+            Scribe_Values.Look(ref ResidentId, "residentId");
+            Scribe_Values.Look(ref CellIndex, "cellIndex", -1);
+            Scribe_Values.Look(ref Dead, "dead", false);
+            Scribe_Values.Look(ref Absent, "absent", false);
+            Scribe_References.Look(ref Pawn, "pawn");
         }
     }
 
@@ -215,6 +332,8 @@ namespace RimHistory.Core.DynamicPopulation
         public int NextDiseaseCheckTick;
         public int DiseaseRecoveryTick;
         public string CivilianDiseaseDefName;
+        public bool Dead;
+        public bool Departed;
 
         public void ExposeData()
         {
@@ -231,6 +350,8 @@ namespace RimHistory.Core.DynamicPopulation
             Scribe_Values.Look(ref NextDiseaseCheckTick, "nextDiseaseCheckTick");
             Scribe_Values.Look(ref DiseaseRecoveryTick, "diseaseRecoveryTick");
             Scribe_Values.Look(ref CivilianDiseaseDefName, "civilianDiseaseDefName");
+            Scribe_Values.Look(ref Dead, "dead", false);
+            Scribe_Values.Look(ref Departed, "departed", false);
             Scribe_Values.Look(ref BiologicalAge, "biologicalAge", 0f);
         }
     }

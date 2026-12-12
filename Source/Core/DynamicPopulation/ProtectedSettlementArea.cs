@@ -125,6 +125,9 @@ namespace RimHistory.Core.DynamicPopulation
 
     public sealed class MapComponent_ProtectedSettlement : MapComponent
     {
+        private List<Thing> identifiedBuildings = new List<Thing>();
+        private List<string> identifiedBuildingIds = new List<string>();
+        private readonly Dictionary<string, Thing> buildingsById = new Dictionary<string, Thing>();
         public CivilianSettlementState SettlementState { get; private set; }
         public ProtectedSettlementArea ProtectedArea { get; private set; }
         public bool HasProtectedSettlement => ProtectedArea != null;
@@ -139,15 +142,23 @@ namespace RimHistory.Core.DynamicPopulation
         {
             base.FinalizeInit();
             RebuildFromWorldRecord();
+            if (SettlementState != null && SettlementState.RuntimeState == SettlementRuntimeState.NeverGenerated
+                && SettlementState.LifecycleState == SettlementLifecycleState.Generated)
+                SettlementState.RuntimeState = SettlementRuntimeState.ActiveMap;
         }
 
         public override void ExposeData()
         {
             base.ExposeData();
+            Scribe_Collections.Look(ref identifiedBuildings, "dpsIdentifiedBuildings", LookMode.Reference);
+            Scribe_Collections.Look(ref identifiedBuildingIds, "dpsIdentifiedBuildingIds", LookMode.Value);
             // Region geometry is owned and saved by the WorldComponent. Rebuild this map-local cache
             // from that authoritative record after load instead of duplicating serialized state.
             if (Scribe.mode == LoadSaveMode.PostLoadInit)
+            {
                 RebuildFromWorldRecord();
+                RebuildBuildingIndex();
+            }
         }
 
         public bool RegisterRegion(CivilianSettlementState state)
@@ -165,6 +176,45 @@ namespace RimHistory.Core.DynamicPopulation
         {
             SettlementState = null;
             ProtectedArea = null;
+        }
+
+        public void RegisterSettlementBuilding(Thing building, string buildingId)
+        {
+            if (!(building is Building) || string.IsNullOrWhiteSpace(buildingId)) return;
+            int index = identifiedBuildingIds.IndexOf(buildingId);
+            if (index >= 0)
+            {
+                while (identifiedBuildings.Count <= index) identifiedBuildings.Add(null);
+                identifiedBuildings[index] = building;
+            }
+            else
+            {
+                identifiedBuildings.Add(building);
+                identifiedBuildingIds.Add(buildingId);
+            }
+            buildingsById[buildingId] = building;
+        }
+
+        public Thing GetSettlementBuilding(string buildingId)
+        {
+            if (buildingsById.TryGetValue(buildingId, out Thing building)
+                && building != null && !building.Destroyed) return building;
+            return null;
+        }
+
+        private void RebuildBuildingIndex()
+        {
+            buildingsById.Clear();
+            identifiedBuildings = identifiedBuildings ?? new List<Thing>();
+            identifiedBuildingIds = identifiedBuildingIds ?? new List<string>();
+            int count = Math.Min(identifiedBuildings.Count, identifiedBuildingIds.Count);
+            for (int i = 0; i < count; i++)
+            {
+                Thing thing = identifiedBuildings[i];
+                string id = identifiedBuildingIds[i];
+                if (thing != null && !thing.Destroyed && !string.IsNullOrWhiteSpace(id))
+                    buildingsById[id] = thing;
+            }
         }
 
         private void RebuildFromWorldRecord()
