@@ -1,5 +1,6 @@
 using RimWorld.Planet;
 using System.Collections.Generic;
+using System.Linq;
 using Verse;
 
 namespace RimHistory.Core.DynamicPopulation
@@ -8,6 +9,7 @@ namespace RimHistory.Core.DynamicPopulation
     public sealed class WorldComponent_DynamicPopulation : WorldComponent
     {
         private List<CivilianSettlementState> settlements = new List<CivilianSettlementState>();
+        private List<SettlementTileArchitectureOverride> architectureOverrides = new List<SettlementTileArchitectureOverride>();
         private readonly Dictionary<int, CivilianSettlementState> byTile = new Dictionary<int, CivilianSettlementState>();
         private readonly Dictionary<string, CivilianSettlementState> bySettlementId =
             new Dictionary<string, CivilianSettlementState>();
@@ -15,6 +17,21 @@ namespace RimHistory.Core.DynamicPopulation
         public WorldComponent_DynamicPopulation(World world) : base(world) { }
 
         public IReadOnlyList<CivilianSettlementState> Settlements => settlements;
+
+        public string GetTileArchitectureOverride(int tileId) => architectureOverrides?
+            .FirstOrDefault(item => item != null && item.TileId == tileId)?.ProfileDefName;
+
+        public bool SetTileArchitectureOverride(int tileId, string profileDefName)
+        {
+            if (tileId < 0 || DefDatabase<RegionalSettlementProfileDef>.GetNamedSilentFail(profileDefName) == null)
+                return false;
+            architectureOverrides = architectureOverrides ?? new List<SettlementTileArchitectureOverride>();
+            SettlementTileArchitectureOverride existing = architectureOverrides.FirstOrDefault(item => item?.TileId == tileId);
+            if (existing == null)
+                architectureOverrides.Add(new SettlementTileArchitectureOverride { TileId = tileId, ProfileDefName = profileDefName });
+            else existing.ProfileDefName = profileDefName;
+            return true;
+        }
 
         public CivilianSettlementState GetByTile(int tileId) =>
             byTile.TryGetValue(tileId, out CivilianSettlementState state) ? state : null;
@@ -92,9 +109,11 @@ namespace RimHistory.Core.DynamicPopulation
         {
             base.ExposeData();
             Scribe_Collections.Look(ref settlements, "dpsSettlements", LookMode.Deep);
+            Scribe_Collections.Look(ref architectureOverrides, "dpsArchitectureOverrides", LookMode.Deep);
             if (Scribe.mode == LoadSaveMode.PostLoadInit)
             {
                 settlements = settlements ?? new List<CivilianSettlementState>();
+                architectureOverrides = architectureOverrides ?? new List<SettlementTileArchitectureOverride>();
                 RebuildIndexes();
             }
         }

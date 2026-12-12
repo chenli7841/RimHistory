@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+  <RimHistory.Core.DynamicPopulation.SettlementLayoutStyleDef>
+    <defName>HRW_LayoutStyle_Plain</defName><label>平原集中型</label><layoutKind>Plain</layoutKind>
+    <residentialAreaRatio>0.20</residentialAreaRatio><farmlandAreaRatio>0.40</farmlandAreaRatio><publicAreaRatio>0.10</publicAreaRatio><roadAreaRatio>0.15</roadAreaRatio><openAreaRatio>0.15</openAreaRatio>
+    <mainRoadWidth>3~4</mainRoadWidth><secondaryRoadWidth>1~2</secondaryRoadWidth><houseSpacing>5</houseSpacing><fieldWidth>10</fieldWidth><fieldHeight>12</fieldHeight><fieldCountMultiplier>1</fieldCountMultiplier><defaultPerimeter>FullEnclosure</defaultPerimeter>
+    <housingTemplates><li><templateDefName>HRW_BuildingTemplate_SingleRoom</templateDefName><weight>30</weight></li><li><templateDefName>HRW_BuildingTemplate_DoubleRoom</templateDefName><weight>45</weight></li><li><templateDefName>HRW_BuildingTemplate_FamilyHouse</templateDefName><weight>25</weight></li></housingTemplates>
+  </RimHistory.Core.DynamicPopulation.SettlementLayoutStyleDef>
+  <RimHistory.Core.DynamicPopulation.SettlementLayoutStyleDef>
+    <defName>HRW_LayoutStyle_Riverside</defName><label>沿河狭长型</label><layoutKind>Riverside</layoutKind>
+    <residentialAreaRatio>0.25</residentialAreaRatio><farmlandAreaRatio>0.35</farmlandAreaRatio><publicAreaRatio>0.10</publicAreaRatio><roadAreaRatio>0.15</roadAreaRatio><openAreaRatio>0.15</openAreaRatio>
+    <mainRoadWidth>2~3</mainRoadWidth><secondaryRoadWidth>1~2</secondaryRoadWidth><houseSpacing>5</houseSpacing><fieldWidth>6</fieldWidth><fieldHeight>8</fieldHeight><fieldCountMultiplier>1</fieldCountMultiplier><minimumWaterDistance>3</minimumWaterDistance><requiresRiver>true</requiresRiver><requiresWater>true</requiresWater><allowIrregularRegion>true</allowIrregularRegion><defaultPerimeter>PartialEnclosure</defaultPerimeter>
+    <housingTemplates><li><templateDefName>HRW_BuildingTemplate_DoubleRoom</templateDefName><weight>35</weight></li><li><templateDefName>HRW_BuildingTemplate_FamilyHouse</templateDefName><weight>45</weight></li><li><templateDefName>HRW_BuildingTemplate_CourtyardHouse</templateDefName><weight>20</weight></li></housingTemplates>
+  </RimHistory.Core.DynamicPopulation.SettlementLayoutStyleDef>
+  <RimHistory.Core.DynamicPopulation.SettlementLayoutStyleDef>
+    <defName>HRW_LayoutStyle_Valley</defName><label>山间谷地型</label><layoutKind>Valley</layoutKind>
+    <residentialAreaRatio>0.25</residentialAreaRatio><farmlandAreaRatio>0.25</farmlandAreaRatio><publicAreaRatio>0.10</publicAreaRatio><roadAreaRatio>0.15</roadAreaRatio><openAreaRatio>0.25</openAreaRatio>
+    <mainRoadWidth>1~2</mainRoadWidth><secondaryRoadWidth>1~2</secondaryRoadWidth><houseSpacing>7</houseSpacing><fieldWidth>6</fieldWidth><fieldHeight>8</fieldHeight><fieldCountMultiplier>1</fieldCountMultiplier><allowIrregularRegion>true</allowIrregularRegion><disperseHomes>true</disperseHomes><defaultPerimeter>PartialEnclosure</defaultPerimeter>
+    <housingTemplates><li><templateDefName>HRW_BuildingTemplate_SingleRoom</templateDefName><weight>35</weight></li><li><templateDefName>HRW_BuildingTemplate_DoubleRoom</templateDefName><weight>45</weight></li><li><templateDefName>HRW_BuildingTemplate_FamilyHouse</templateDefName><weight>20</weight></li></housingTemplates>
+  </RimHistory.Core.DynamicPopulation.SettlementLayoutStyleDef>
+  <RimHistory.Core.DynamicPopulation.SettlementLayoutStyleDef>
+    <defName>HRW_LayoutStyle_Woodland</defName><label>山林分散型</label><layoutKind>Woodland</layoutKind>
+    <residentialAreaRatio>0.20</residentialAreaRatio><farmlandAreaRatio>0.20</farmlandAreaRatio><publicAreaRatio>0.10</publicAreaRatio><roadAreaRatio>0.10</roadAreaRatio><openAreaRatio>0.40</openAreaRatio>
+    <mainRoadWidth>1~2</mainRoadWidth><secondaryRoadWidth>1~2</secondaryRoadWidth><houseSpacing>8</houseSpacing><fieldWidth>6</fieldWidth><fieldHeight>8</fieldHeight><fieldCountMultiplier>1</fieldCountMultiplier><allowIrregularRegion>true</allowIrregularRegion><disperseHomes>true</disperseHomes><preserveTrees>true</preserveTrees><defaultPerimeter>ClusterEnclosure</defaultPerimeter>
+    <housingTemplates><li><templateDefName>HRW_BuildingTemplate_SingleRoom</templateDefName><weight>55</weight></li><li><templateDefName>HRW_BuildingTemplate_DoubleRoom</templateDefName><weight>35</weight></li><li><templateDefName>HRW_BuildingTemplate_CourtyardHouse</templateDefName><weight>10</weight></li></housingTemplates>
+  </RimHistory.Core.DynamicPopulation.SettlementLayoutStyleDef>
+  <RimHistory.Core.DynamicPopulation.SettlementLayoutStyleDef>
+    <defName>HRW_LayoutStyle_Pastoral</defName><label>农牧交错型</label><layoutKind>Pastoral</layoutKind>
+    <residentialAreaRatio>0.15</residentialAreaRatio><farmlandAreaRatio>0.20</farmlandAreaRatio><publicAreaRatio>0.10</publicAreaRatio><roadAreaRatio>0.10</roadAreaRatio><openAreaRatio>0.45</openAreaRatio>
+    <mainRoadWidth>1~2</mainRoadWidth><secondaryRoadWidth>1~1</secondaryRoadWidth><houseSpacing>9</houseSpacing><fieldWidth>6</fieldWidth><fieldHeight>8</fieldHeight><fieldCountMultiplier>1</fieldCountMultiplier><disperseHomes>true</disperseHomes><defaultPerimeter>Open</defaultPerimeter>
+    <housingTemplates><li><templateDefName>HRW_BuildingTemplate_SingleRoom</templateDefName><weight>50</weight></li><li><templateDefName>HRW_BuildingTemplate_DoubleRoom</templateDefName><weight>35</weight></li><li><templateDefName>HRW_BuildingTemplate_FamilyHouse</templateDefName><weight>15</weight></li></housingTemplates>
+  </RimHistory.Core.DynamicPopulation.SettlementLayoutStyleDef>
+  <RimHistory.Core.DynamicPopulation.SettlementLayoutStyleDef>
+    <defName>HRW_LayoutStyle_Oasis</defName><label>绿洲集中型</label><layoutKind>Oasis</layoutKind>
+    <residentialAreaRatio>0.25</residentialAreaRatio><farmlandAreaRatio>0.35</farmlandAreaRatio><publicAreaRatio>0.15</publicAreaRatio><roadAreaRatio>0.10</roadAreaRatio><openAreaRatio>0.15</openAreaRatio>
+    <mainRoadWidth>2~3</mainRoadWidth><secondaryRoadWidth>1~2</secondaryRoadWidth><houseSpacing>5</houseSpacing><fieldWidth>8</fieldWidth><fieldHeight>10</fieldHeight><fieldCountMultiplier>1</fieldCountMultiplier><requiresWater>true</requiresWater><minimumWaterDistance>3</minimumWaterDistance><defaultPerimeter>FullEnclosure</defaultPerimeter>
+    <housingTemplates><li><templateDefName>HRW_BuildingTemplate_DoubleRoom</templateDefName><weight>30</weight></li><li><templateDefName>HRW_BuildingTemplate_FamilyHouse</templateDefName><weight>45</weight></li><li><templateDefName>HRW_BuildingTemplate_CourtyardHouse</templateDefName><weight>25</weight></li></housingTemplates>
+  </RimHistory.Core.DynamicPopulation.SettlementLayoutStyleDef>
+</Defs>

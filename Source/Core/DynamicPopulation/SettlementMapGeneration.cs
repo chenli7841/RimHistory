@@ -81,8 +81,13 @@ namespace RimHistory.Core.DynamicPopulation
         public CellRect Bounds;
         public string LayoutProfileDefName;
         public int PlannedResidentCount;
+        public SettlementArchitectureSelection Architecture;
+        public SettlementRegionRecord Region;
+        public string HousingTemplateDefName;
+        public int RoadWidth;
         public List<CellRect> HouseBounds = new List<CellRect>();
         public List<IntVec3> FarmingPlotOrigins = new List<IntVec3>();
+        public List<CellRect> FarmingPlotBounds = new List<CellRect>();
     }
 
     public sealed class SettlementGenerationResult
@@ -473,6 +478,15 @@ namespace RimHistory.Core.DynamicPopulation
             int priorArea = state.ActualArea;
             int priorLayoutSeed = state.LayoutSeed;
             int priorLayoutVersion = state.LayoutGenerationVersion;
+            int priorArchitectureVersion = state.ArchitectureGenerationVersion;
+            int priorArchitectureSeed = state.ArchitectureSeed;
+            string priorRegionProfile = state.RegionalProfileDefName;
+            string priorLayoutStyle = state.LayoutStyleDefName;
+            string priorMaterialProfile = state.MaterialProfileDefName;
+            string priorHousingTemplate = state.HousingTemplateDefName;
+            SettlementPerimeterStyle priorPerimeter = state.PerimeterStyle;
+            string priorWallStuff = state.WallStuffDefName;
+            string priorDoorStuff = state.DoorStuffDefName;
 
             if (!SettlementPlacementService.TryFindPlacement(map, request, out SettlementPlacementCandidate candidate, out result))
             {
@@ -487,25 +501,27 @@ namespace RimHistory.Core.DynamicPopulation
                 RestoreRequestState(state, priorSettlementDefName, priorTargetAreaRatio, priorResidentCount);
                 result.Reason = "找不到布局配置。"; return false;
             }
-            if (!TryCreateLayoutPlan(map, request, candidate, profile, out SettlementLayoutPlan plan))
+            SettlementArchitectureSelection architecture = SettlementArchitectureSelector.Select(map, request,
+                new SettlementGenerationDecisionContext { Candidate = candidate });
+            if (architecture == null)
+            {
+                RestoreRequestState(state, priorSettlementDefName, priorTargetAreaRatio, priorResidentCount);
+                result.Reason = "找不到可用的地域布局、材料或住宅模板。";
+                return false;
+            }
+            SettlementRegionRecord region = architecture.PlannedRegion;
+            if (region == null || !region.IsValidForMap(map.Size.x, map.Size.z))
+            {
+                RestoreRequestState(state, priorSettlementDefName, priorTargetAreaRatio, priorResidentCount);
+                result.Reason = "地域布局产生了无效的聚落范围。";
+                return false;
+            }
+            if (!TryCreateLayoutPlan(map, request, candidate, profile, architecture, region, out SettlementLayoutPlan plan))
             {
                 RestoreRequestState(state, priorSettlementDefName, priorTargetAreaRatio, priorResidentCount);
                 result.Reason = "无法在候选区域内预先布置住宅和床位。";
                 return false;
             }
-            SettlementRegionRecord region = new SettlementRegionRecord
-            {
-                MapWidth = map.Size.x, MapHeight = map.Size.z,
-                MinX = candidate.Bounds.minX, MinZ = candidate.Bounds.minZ,
-                Width = candidate.Bounds.Width, Height = candidate.Bounds.Height,
-                Shape = SettlementRegionShape.Rectangle
-            };
-            if (!region.IsValidForMap(map.Size.x, map.Size.z))
-            {
-                RestoreRequestState(state, priorSettlementDefName, priorTargetAreaRatio, priorResidentCount);
-                result.Reason = "区域记录无效。"; return false;
-            }
-
             TerrainDef[,] oldTerrain = new TerrainDef[region.Width, region.Height];
             RoofDef[,] oldRoof = new RoofDef[region.Width, region.Height];
             List<Thing> spawned = new List<Thing>();
@@ -513,9 +529,18 @@ namespace RimHistory.Core.DynamicPopulation
             state.LifecycleState = SettlementLifecycleState.Reserved;
             state.LayoutProfileDefName = profile.defName;
             state.PlacementType = candidate.PlacementType.ToString();
-            state.ActualArea = candidate.Bounds.Area;
+            state.ActualArea = region.CellCount;
             state.LayoutSeed = request.GenerationSeed;
             state.LayoutGenerationVersion = request.GenerationVersion;
+            state.ArchitectureGenerationVersion = 1;
+            state.ArchitectureSeed = architecture.Seed;
+            state.RegionalProfileDefName = architecture.RegionProfile?.defName ?? "HRW_Region_Generic";
+            state.LayoutStyleDefName = architecture.LayoutStyle.defName;
+            state.MaterialProfileDefName = architecture.MaterialProfile.defName;
+            state.HousingTemplateDefName = architecture.HousingTemplate?.defName;
+            state.PerimeterStyle = architecture.PerimeterStyle;
+            state.WallStuffDefName = architecture.WallStuffDefName;
+            state.DoorStuffDefName = architecture.DoorStuffDefName;
             if (!mapComponent.RegisterRegion(state))
             {
                 state.Region = priorRegion; state.LifecycleState = priorLifecycle;
@@ -524,6 +549,15 @@ namespace RimHistory.Core.DynamicPopulation
                 state.LayoutProfileDefName = priorProfile; state.PlacementType = priorPlacement;
                 state.ActualArea = priorArea; state.LayoutSeed = priorLayoutSeed;
                 state.LayoutGenerationVersion = priorLayoutVersion;
+                state.ArchitectureGenerationVersion = priorArchitectureVersion;
+                state.ArchitectureSeed = priorArchitectureSeed;
+                state.RegionalProfileDefName = priorRegionProfile;
+                state.LayoutStyleDefName = priorLayoutStyle;
+                state.MaterialProfileDefName = priorMaterialProfile;
+                state.HousingTemplateDefName = priorHousingTemplate;
+                state.PerimeterStyle = priorPerimeter;
+                state.WallStuffDefName = priorWallStuff;
+                state.DoorStuffDefName = priorDoorStuff;
                 mapComponent.ClearRegion(); result.Reason = "未能注册聚落保护区域。"; return false;
             }
 
@@ -540,7 +574,7 @@ namespace RimHistory.Core.DynamicPopulation
                         oldTerrain[dx, dz] = map.terrainGrid.TerrainAt(cell);
                         oldRoof[dx, dz] = map.roofGrid.RoofAt(cell);
                     }
-                    if (!GenerateLayout(map, request, plan, profile, spawned, state.Facilities))
+                    if (!GenerateLayout(map, request, plan, spawned, state.Facilities))
                         throw new InvalidOperationException("无法完整布置围墙、住宅或设施。");
                     if (!SettlementLifecycleService.TryMarkGenerated(state))
                         throw new InvalidOperationException("无法提交 Generated 生命周期状态。");
@@ -564,6 +598,15 @@ namespace RimHistory.Core.DynamicPopulation
                 RestoreRequestState(state, priorSettlementDefName, priorTargetAreaRatio, priorResidentCount);
                 state.LayoutProfileDefName = priorProfile; state.PlacementType = priorPlacement; state.ActualArea = priorArea;
                 state.LayoutSeed = priorLayoutSeed; state.LayoutGenerationVersion = priorLayoutVersion;
+                state.ArchitectureGenerationVersion = priorArchitectureVersion;
+                state.ArchitectureSeed = priorArchitectureSeed;
+                state.RegionalProfileDefName = priorRegionProfile;
+                state.LayoutStyleDefName = priorLayoutStyle;
+                state.MaterialProfileDefName = priorMaterialProfile;
+                state.HousingTemplateDefName = priorHousingTemplate;
+                state.PerimeterStyle = priorPerimeter;
+                state.WallStuffDefName = priorWallStuff;
+                state.DoorStuffDefName = priorDoorStuff;
                 state.Facilities = priorFacilities ?? new List<SettlementFacilityRecord>();
                 mapComponent.ClearRegion();
                 result.Reason = exception.Message;
@@ -590,84 +633,219 @@ namespace RimHistory.Core.DynamicPopulation
         }
 
         public static bool TryCreateLayoutPlan(Map map, SettlementGenerationRequest request,
-            SettlementPlacementCandidate candidate, SettlementLayoutProfileDef profile, out SettlementLayoutPlan plan)
+            SettlementPlacementCandidate candidate, SettlementLayoutProfileDef profile,
+            SettlementArchitectureSelection architecture, SettlementRegionRecord region, out SettlementLayoutPlan plan)
         {
             plan = null;
-            if (map == null || request == null || candidate == null || profile == null) return false;
+            if (map == null || request == null || candidate == null || profile == null
+                || architecture?.LayoutStyle == null || architecture.HousingTemplate == null || region == null) return false;
             int residents = Math.Max(1, request.TargetResidentCount);
             int range = Math.Max(1, profile.houseCount.max - profile.houseCount.min + 1);
-            int houseCount = Mathf.Clamp(Math.Max(profile.houseCount.min, Mathf.CeilToInt(residents / 2f))
-                + (int)((uint)request.GenerationSeed % (uint)range), 1, 20);
-            int spacing = Math.Max(12, candidate.Bounds.Width / Math.Max(2, houseCount / 2));
+            int neededHouses = Mathf.CeilToInt(residents / (float)architecture.HousingTemplate.beds);
+            int houseCount = Mathf.Clamp(Math.Max(profile.houseCount.min, neededHouses)
+                + (int)(unchecked((uint)architecture.Seed) % (uint)range), 1, 20);
+            int houseWidth = architecture.HousingTemplate.width;
+            int houseHeight = architecture.HousingTemplate.height;
+            int spacing = Math.Max(5, architecture.LayoutStyle.houseSpacing);
+            int mainRoadWidth = architecture.LayoutStyle.mainRoadWidth.min
+                + (int)(unchecked((uint)architecture.Seed) % (uint)(architecture.LayoutStyle.mainRoadWidth.max
+                    - architecture.LayoutStyle.mainRoadWidth.min + 1));
             SettlementLayoutPlan proposed = new SettlementLayoutPlan
             {
                 Bounds = candidate.Bounds,
                 LayoutProfileDefName = profile.defName,
-                PlannedResidentCount = residents
+                PlannedResidentCount = residents,
+                Architecture = architecture,
+                Region = region,
+                HousingTemplateDefName = architecture.HousingTemplate.defName,
+                RoadWidth = mainRoadWidth
             };
-            int centerX = candidate.Bounds.minX + candidate.Bounds.Width / 2;
-            int halfRoad = Math.Max(1, profile.mainRoadWidth / 2);
             HashSet<IntVec3> roadCells = new HashSet<IntVec3>();
-            for (int rx = Math.Max(candidate.Bounds.minX + 1, centerX - halfRoad);
-                rx <= Math.Min(candidate.Bounds.maxX - 1, centerX + halfRoad); rx++)
-            for (int rz = candidate.Bounds.minZ + 1; rz < candidate.Bounds.maxZ; rz++)
-                roadCells.Add(new IntVec3(rx, 0, rz));
-            for (int z = candidate.Bounds.minZ + 8; z + 6 < candidate.Bounds.maxZ
-                && proposed.HouseBounds.Count < houseCount; z += 12)
-            for (int x = candidate.Bounds.minX + 8; x + 8 < candidate.Bounds.maxX
-                && proposed.HouseBounds.Count < houseCount; x += spacing)
+            AddRoadCells(candidate.Bounds, architecture, mainRoadWidth, roadCells);
+            int rowStep = houseHeight + spacing;
+            int columnStep = houseWidth + spacing;
+            int rowIndex = 0;
+            for (int z = candidate.Bounds.minZ + 6; z + houseHeight < candidate.Bounds.maxZ - 5
+                && proposed.HouseBounds.Count < houseCount; z += rowStep, rowIndex++)
+            for (int x = candidate.Bounds.minX + 6 + ((architecture.LayoutStyle.disperseHomes && rowIndex % 2 == 1) ? spacing / 2 : 0);
+                x + houseWidth < candidate.Bounds.maxX - 5 && proposed.HouseBounds.Count < houseCount; x += columnStep)
             {
-                CellRect house = new CellRect(x, z, 7, 6);
-                if (house.Cells.Any(c => map.edificeGrid[c] != null)
-                    || house.Cells.Any(c => map.terrainGrid.TerrainAt(c)?.IsWater == true)
+                CellRect house = new CellRect(x, z, houseWidth, houseHeight);
+                if (!CanFitHouse(map, house, architecture.LayoutStyle, region)
                     || house.Cells.Any(roadCells.Contains)) continue;
                 if (proposed.HouseBounds.Any(existing => existing.Overlaps(house))) continue;
                 proposed.HouseBounds.Add(house);
             }
             if (proposed.HouseBounds.Count == 0) return false;
-            for (int i = 0; i < Math.Max(2, residents / 3); i++)
+            int fieldCount = Math.Max(1, Mathf.CeilToInt(residents / 3f * architecture.LayoutStyle.fieldCountMultiplier));
+            System.Random fieldRandom = new System.Random(architecture.Seed ^ 0x63A31D);
+            for (int i = 0; i < fieldCount && proposed.FarmingPlotBounds.Count < fieldCount; i++)
             {
-                int x = candidate.Bounds.minX + 4 + (i * 17) % Math.Max(1, candidate.Bounds.Width - 10);
-                int z = candidate.Bounds.minZ + 5 + (i * 23) % Math.Max(1, candidate.Bounds.Height - 10);
-                proposed.FarmingPlotOrigins.Add(new IntVec3(x, 0, z));
+                CellRect field = FindFieldBounds(map, candidate.Bounds, architecture, region, i, fieldRandom);
+                if (field.IsEmpty || proposed.HouseBounds.Any(h => h.Overlaps(field))
+                    || proposed.FarmingPlotBounds.Any(existing => existing.Overlaps(field))) continue;
+                proposed.FarmingPlotBounds.Add(field);
+                proposed.FarmingPlotOrigins.Add(field.Min);
             }
             plan = proposed;
             return true;
         }
 
-        private static bool GenerateLayout(Map map, SettlementGenerationRequest request, SettlementLayoutPlan plan,
-            SettlementLayoutProfileDef profile, List<Thing> spawned, List<SettlementFacilityRecord> facilities)
+        private static bool CanFitHouse(Map map, CellRect house, SettlementLayoutStyleDef style, SettlementRegionRecord region)
         {
-            CellRect bounds = plan.Bounds;
-            ThingDef wallDef = DefDatabase<ThingDef>.GetNamedSilentFail("Wall");
-            ThingDef doorDef = DefDatabase<ThingDef>.GetNamedSilentFail("Door");
-            if (wallDef == null || doorDef == null) return false;
-            HashSet<IntVec3> used = new HashSet<IntVec3>();
-            foreach (IntVec3 cell in bounds.Cells)
+            int waterClearance = Math.Max(0, style.minimumWaterDistance);
+            foreach (IntVec3 cell in house.Cells)
             {
-                bool edge = cell.x == bounds.minX || cell.x == bounds.maxX || cell.z == bounds.minZ || cell.z == bounds.maxZ;
-                if (!edge) continue;
-                if ((cell.z == bounds.minZ || cell.z == bounds.maxZ) && cell.x == bounds.minX + bounds.Width / 2) continue;
-                if (Spawn(wallDef, cell, map, spawned) == null) return false;
+                if (!cell.InBounds(map) || !CellInRegion(region, map.Size.x, cell) || !cell.Standable(map) || map.terrainGrid.TerrainAt(cell)?.IsWater == true
+                    || map.edificeGrid[cell] != null) return false;
+                if (style.preserveTrees && map.thingGrid.ThingsListAtFast(cell)
+                    .OfType<Plant>().Any(p => p.def.plant?.IsTree == true)) return false;
             }
+            if (waterClearance > 0)
+            {
+                for (int z = Math.Max(0, house.minZ - waterClearance); z <= Math.Min(map.Size.z - 1, house.maxZ + waterClearance); z++)
+                for (int x = Math.Max(0, house.minX - waterClearance); x <= Math.Min(map.Size.x - 1, house.maxX + waterClearance); x++)
+                {
+                    IntVec3 cell = new IntVec3(x, 0, z);
+                    int dx = x < house.minX ? house.minX - x : x > house.maxX ? x - house.maxX : 0;
+                    int dz = z < house.minZ ? house.minZ - z : z > house.maxZ ? z - house.maxZ : 0;
+                    if (dx + dz < waterClearance && map.terrainGrid.TerrainAt(cell)?.IsWater == true) return false;
+                }
+            }
+            return true;
+        }
 
-            TerrainDef road = DefDatabase<TerrainDef>.GetNamedSilentFail("Gravel")
-                ?? DefDatabase<TerrainDef>.GetNamedSilentFail("Soil");
-            TerrainDef fieldSoil = DefDatabase<TerrainDef>.GetNamedSilentFail("SoilRich")
-                ?? DefDatabase<TerrainDef>.GetNamedSilentFail("Soil");
+        private static void AddRoadCells(CellRect bounds, SettlementArchitectureSelection architecture,
+            int roadWidth, HashSet<IntVec3> roadCells)
+        {
+            SettlementLayoutKind kind = architecture.LayoutStyle.layoutKind;
             int centerX = bounds.minX + bounds.Width / 2;
             int centerZ = bounds.minZ + bounds.Height / 2;
-            if (road != null)
+            if (kind == SettlementLayoutKind.Riverside)
             {
-                int half = Math.Max(1, profile.mainRoadWidth / 2);
-                for (int x = Math.Max(bounds.minX + 1, centerX - half); x <= Math.Min(bounds.maxX - 1, centerX + half); x++)
+                if (architecture.RiverAlongX)
+                {
+                    for (int x = bounds.minX + 1; x < bounds.maxX; x++)
+                    for (int z = Math.Max(bounds.minZ, centerZ - roadWidth / 2); z <= Math.Min(bounds.maxZ, centerZ + roadWidth / 2); z++)
+                        roadCells.Add(new IntVec3(x, 0, z));
+                }
+                else AddVerticalRoad(bounds, centerX, roadWidth, roadCells);
+                return;
+            }
+            if (kind == SettlementLayoutKind.Valley || kind == SettlementLayoutKind.Woodland)
+            {
+                int amplitude = kind == SettlementLayoutKind.Valley ? Math.Max(2, bounds.Width / 12) : Math.Max(1, bounds.Width / 20);
                 for (int z = bounds.minZ; z <= bounds.maxZ; z++)
                 {
-                    IntVec3 roadCell = new IntVec3(x, 0, z);
-                    if (map.edificeGrid[roadCell] != null) continue;
-                    map.terrainGrid.SetTerrain(roadCell, road);
-                    used.Add(roadCell);
+                    int x = Mathf.Clamp(centerX + Mathf.RoundToInt(Mathf.Sin((z - bounds.minZ) * 0.12f) * amplitude), bounds.minX + 1, bounds.maxX - 1);
+                    for (int offset = 0; offset < roadWidth; offset++)
+                        roadCells.Add(new IntVec3(Mathf.Clamp(x + offset - roadWidth / 2, bounds.minX + 1, bounds.maxX - 1), 0, z));
                 }
+                return;
+            }
+            AddVerticalRoad(bounds, centerX, roadWidth, roadCells);
+            if (kind == SettlementLayoutKind.Plain || kind == SettlementLayoutKind.Oasis)
+            {
+                int secondaryWidth = Math.Max(1, architecture.LayoutStyle.secondaryRoadWidth.min);
+                for (int x = bounds.minX; x <= bounds.maxX; x++)
+                for (int z = Math.Max(bounds.minZ + 1, centerZ - secondaryWidth / 2);
+                    z <= Math.Min(bounds.maxZ - 1, centerZ + secondaryWidth / 2); z++)
+                    roadCells.Add(new IntVec3(x, 0, z));
+            }
+            else if (kind == SettlementLayoutKind.Pastoral)
+            {
+                for (int z = centerZ; z <= Math.Min(bounds.maxZ, centerZ + bounds.Height / 4); z++)
+                    roadCells.Add(new IntVec3(centerX, 0, z));
+            }
+        }
+
+        private static void AddVerticalRoad(CellRect bounds, int centerX, int width, HashSet<IntVec3> cells)
+        {
+            for (int x = Math.Max(bounds.minX + 1, centerX - width / 2); x <= Math.Min(bounds.maxX - 1, centerX + width / 2); x++)
+            for (int z = bounds.minZ; z <= bounds.maxZ; z++) cells.Add(new IntVec3(x, 0, z));
+        }
+
+        private static bool CellInRegion(SettlementRegionRecord region, int mapWidth, IntVec3 cell)
+        {
+            if (region == null || cell.x < region.MinX || cell.x >= region.MinX + region.Width
+                || cell.z < region.MinZ || cell.z >= region.MinZ + region.Height) return false;
+            return region.Shape == SettlementRegionShape.Rectangle
+                || (region.CustomCellIndices?.Contains(cell.z * mapWidth + cell.x) == true);
+        }
+
+        private static CellRect FindFieldBounds(Map map, CellRect bounds, SettlementArchitectureSelection architecture,
+            SettlementRegionRecord region, int index, System.Random random)
+        {
+            int width = architecture.LayoutStyle.fieldWidth;
+            int height = architecture.LayoutStyle.fieldHeight;
+            for (int attempt = 0; attempt < 24; attempt++)
+            {
+                int x, z;
+                switch (architecture.LayoutStyle.layoutKind)
+                {
+                    case SettlementLayoutKind.Riverside:
+                        x = architecture.RiverAlongX ? bounds.minX + 5 + (index * (width + 2)) % Math.Max(1, bounds.Width - width - 10)
+                            : bounds.minX + bounds.Width / 2 + bounds.Width / 5;
+                        z = architecture.RiverAlongX ? bounds.minZ + bounds.Height / 2 + bounds.Height / 5
+                            : bounds.minZ + 5 + (index * (height + 2)) % Math.Max(1, bounds.Height - height - 10);
+                        break;
+                    case SettlementLayoutKind.Valley:
+                        x = bounds.minX + (bounds.Width - width) / 2 + random.Next(-Math.Max(1, bounds.Width / 8), Math.Max(2, bounds.Width / 8));
+                        z = bounds.minZ + 4 + (index % 2) * Math.Max(1, bounds.Height / 5);
+                        break;
+                    case SettlementLayoutKind.Woodland:
+                        x = bounds.minX + 3 + random.Next(Math.Max(1, bounds.Width - width - 6));
+                        z = bounds.minZ + 3 + random.Next(Math.Max(1, bounds.Height - height - 6));
+                        break;
+                    case SettlementLayoutKind.Pastoral:
+                        x = bounds.minX + 4 + index * (width + 5);
+                        z = bounds.minZ + bounds.Height / 2;
+                        break;
+                    case SettlementLayoutKind.Oasis:
+                        x = architecture.RiverAlongX ? bounds.minX + bounds.Width / 2 : bounds.minX + 5 + index * (width + 2);
+                        z = architecture.RiverAlongX ? bounds.minZ + 5 + index * (height + 2) : bounds.minZ + bounds.Height / 2;
+                        break;
+                    default:
+                        x = bounds.minX + bounds.Width / 2 + 5 + index * (width + 2);
+                        z = bounds.minZ + 4 + (index % 2) * Math.Max(1, bounds.Height / 3);
+                        break;
+                }
+                x = Mathf.Clamp(x, bounds.minX + 2, bounds.maxX - width - 1);
+                z = Mathf.Clamp(z, bounds.minZ + 2, bounds.maxZ - height - 1);
+                CellRect field = new CellRect(x, z, width, height);
+                if (field.Cells.Any(c => !CellInRegion(region, map.Size.x, c) || !c.Standable(map) || map.terrainGrid.TerrainAt(c)?.IsWater == true
+                    || map.edificeGrid[c] != null || (architecture.LayoutStyle.preserveTrees
+                        && map.thingGrid.ThingsListAtFast(c).OfType<Plant>().Any(p => p.def.plant?.IsTree == true)))) continue;
+                return field;
+            }
+            return CellRect.Empty;
+        }
+
+        private static bool GenerateLayout(Map map, SettlementGenerationRequest request, SettlementLayoutPlan plan,
+            List<Thing> spawned, List<SettlementFacilityRecord> facilities)
+        {
+            CellRect bounds = plan.Bounds;
+            SettlementArchitectureSelection architecture = plan.Architecture;
+            SettlementLayoutStyleDef style = architecture.LayoutStyle;
+            SettlementBuildingTemplateDef template = architecture.HousingTemplate;
+            ThingDef wallDef = DefDatabase<ThingDef>.GetNamedSilentFail(template.wallThingDefName);
+            ThingDef doorDef = DefDatabase<ThingDef>.GetNamedSilentFail(template.doorThingDefName);
+            if (wallDef == null || doorDef == null) return false;
+            HashSet<IntVec3> used = new HashSet<IntVec3>();
+            if (!GeneratePerimeter(map, bounds, plan.Region, architecture, wallDef, doorDef, spawned)) return false;
+
+            TerrainDef road = DefDatabase<TerrainDef>.GetNamedSilentFail(architecture.MaterialProfile.roadTerrainDefName)
+                ?? DefDatabase<TerrainDef>.GetNamedSilentFail("Gravel") ?? DefDatabase<TerrainDef>.GetNamedSilentFail("Soil");
+            TerrainDef fieldSoil = DefDatabase<TerrainDef>.GetNamedSilentFail(architecture.MaterialProfile.fieldTerrainDefName)
+                ?? DefDatabase<TerrainDef>.GetNamedSilentFail("SoilRich") ?? DefDatabase<TerrainDef>.GetNamedSilentFail("Soil");
+            HashSet<IntVec3> roadCells = new HashSet<IntVec3>();
+            AddRoadCells(bounds, architecture, plan.RoadWidth, roadCells);
+            foreach (IntVec3 roadCell in roadCells)
+            {
+                if (road == null || !CellInRegion(plan.Region, map.Size.x, roadCell)
+                    || map.edificeGrid[roadCell] != null || HasTree(map, roadCell)) continue;
+                map.terrainGrid.SetTerrain(roadCell, road);
+                used.Add(roadCell);
             }
             List<Thing> beds = new List<Thing>();
             ThingDef bedDef = DefDatabase<ThingDef>.GetNamedSilentFail("Bed");
@@ -676,19 +854,22 @@ namespace RimHistory.Core.DynamicPopulation
             foreach (CellRect house in plan.HouseBounds)
             {
                 if (house.Cells.Any(used.Contains)) continue;
-                if (!BuildHouse(map, house, wallDef, doorDef, spawned, used, out IntVec3 inside)) continue;
+                if (!BuildHouse(map, house, wallDef, doorDef, template, architecture, spawned, used, out IntVec3 inside)) continue;
                 placedHouses++;
                 if (bedDef != null)
                 {
-                    for (int bz = house.minZ + 1; bz < house.maxZ && beds.Count < residentCount; bz += 2)
-                    for (int bx = house.minX + 1; bx < house.maxX && beds.Count < residentCount; bx += 2)
+                    int bedsInHouse = 0;
+                    for (int bz = house.minZ + 1; bz < house.maxZ && beds.Count < residentCount && bedsInHouse < template.beds; bz++)
+                    for (int bx = house.minX + 1; bx < house.maxX && beds.Count < residentCount && bedsInHouse < template.beds; bx++)
                     {
                         IntVec3 bedCell = new IntVec3(bx, 0, bz);
-                        if (!bedCell.Standable(map) || used.Contains(bedCell) || map.edificeGrid[bedCell] != null) continue;
+                        if (!bedCell.Standable(map) || used.Contains(bedCell) || map.edificeGrid[bedCell] != null
+                            || (template.courtyardWidth > 0 && template.courtyardHeight > 0
+                                && IsInsideTemplateCourtyard(house, template, bedCell))) continue;
                         Thing bed = Spawn(bedDef, bedCell, map, spawned);
                         if (bed != null)
                         {
-                            beds.Add(bed); used.Add(bedCell);
+                            beds.Add(bed); used.Add(bedCell); bedsInHouse++;
                             AddFacility(facilities, request, SettlementFacilityType.Bed, map, bedCell, bedCell, 1, bedDef.defName);
                         }
                     }
@@ -698,38 +879,31 @@ namespace RimHistory.Core.DynamicPopulation
             if (placedHouses == 0) return false;
 
             // Soil-rich plots and activity records are decorative: no crops, harvest jobs, or resources are created.
-            foreach (IntVec3 spot in plan.FarmingPlotOrigins)
+            foreach (CellRect field in plan.FarmingPlotBounds)
             {
-                if (bounds.Contains(spot) && !used.Contains(spot) && spot.Standable(map))
+                if (field.Cells.All(c => bounds.Contains(c) && CellInRegion(plan.Region, map.Size.x, c)
+                    && !used.Contains(c) && c.Standable(map)
+                    && map.edificeGrid[c] == null && !HasTree(map, c)))
                 {
                     if (fieldSoil != null)
                     {
-                        bool fieldFits = true;
-                        for (int dx = 0; dx < 5; dx++)
-                        for (int dz = 0; dz < 5; dz++)
+                        foreach (IntVec3 fieldCell in field.Cells)
                         {
-                            IntVec3 fieldCell = spot + new IntVec3(dx, 0, dz);
-                            if (!bounds.Contains(fieldCell) || used.Contains(fieldCell)
-                                || map.edificeGrid[fieldCell] != null) fieldFits = false;
-                        }
-                        if (!fieldFits) continue;
-                        for (int dx = 0; dx < 5; dx++)
-                        for (int dz = 0; dz < 5; dz++)
-                        {
-                            IntVec3 fieldCell = spot + new IntVec3(dx, 0, dz);
                             map.terrainGrid.SetTerrain(fieldCell, fieldSoil);
                             used.Add(fieldCell);
                         }
                     }
-                    AddFacility(facilities, request, SettlementFacilityType.FarmingSpot, map, spot, spot, 1, null);
+                    IntVec3 fieldCenter = field.CenterCell;
+                    AddFacility(facilities, request, SettlementFacilityType.FarmingSpot, map, fieldCenter, fieldCenter, 1, null);
                 }
             }
 
-            AddPublicFurniture(map, request, bounds, used, spawned, facilities);
+            AddPublicFurniture(map, request, bounds, used, spawned, facilities, architecture);
             return beds.Count >= residentCount && placedHouses > 0;
         }
 
         private static bool BuildHouse(Map map, CellRect house, ThingDef wall, ThingDef door,
+            SettlementBuildingTemplateDef template, SettlementArchitectureSelection architecture,
             List<Thing> spawned, HashSet<IntVec3> used, out IntVec3 inside)
         {
             inside = IntVec3.Invalid;
@@ -744,7 +918,9 @@ namespace RimHistory.Core.DynamicPopulation
             {
                 bool edge = cell.x == house.minX || cell.x == house.maxX || cell.z == house.minZ || cell.z == house.maxZ;
                 if (!edge) continue;
-                Thing placed = Spawn(cell == doorCell ? door : wall, cell, map, spawned);
+                if (HasTree(map, cell)) return false;
+                Thing placed = Spawn(cell == doorCell ? door : wall, cell, map, spawned,
+                    cell == doorCell ? architecture.DoorStuffDefName : architecture.WallStuffDefName);
                 if (placed == null) return false;
                 used.Add(cell);
             }
@@ -752,8 +928,56 @@ namespace RimHistory.Core.DynamicPopulation
             return true;
         }
 
+        private static bool GeneratePerimeter(Map map, CellRect bounds, SettlementRegionRecord region,
+            SettlementArchitectureSelection architecture,
+            ThingDef wall, ThingDef door, List<Thing> spawned)
+        {
+            if (architecture.PerimeterStyle == SettlementPerimeterStyle.Open
+                || architecture.PerimeterStyle == SettlementPerimeterStyle.ClusterEnclosure) return true;
+            bool full = architecture.PerimeterStyle == SettlementPerimeterStyle.FullEnclosure;
+            int gateX = bounds.minX + bounds.Width / 2;
+            int gateZ = bounds.minZ + bounds.Height / 2;
+            foreach (IntVec3 cell in bounds.Cells)
+            {
+                bool horizontalEdge = cell.z == bounds.minZ || cell.z == bounds.maxZ;
+                bool verticalEdge = cell.x == bounds.minX || cell.x == bounds.maxX;
+                if (!horizontalEdge && (!full || !verticalEdge)) continue;
+                if (!CellInRegion(region, map.Size.x, cell)) continue;
+                bool gate = horizontalEdge ? cell.x == gateX : cell.z == gateZ;
+                if (gate) continue;
+                if (HasTree(map, cell) || map.edificeGrid[cell] != null) continue;
+                Thing placed = Spawn(wall, cell, map, spawned, architecture.WallStuffDefName);
+                if (placed == null) return false;
+            }
+            foreach (IntVec3 gateCell in new[] { new IntVec3(gateX, 0, bounds.minZ), new IntVec3(gateX, 0, bounds.maxZ) })
+            {
+                if (CellInRegion(region, map.Size.x, gateCell) && map.edificeGrid[gateCell] == null && !HasTree(map, gateCell)
+                    && Spawn(door, gateCell, map, spawned, architecture.DoorStuffDefName) == null) return false;
+            }
+            if (full)
+            {
+                foreach (IntVec3 gateCell in new[] { new IntVec3(bounds.minX, 0, gateZ), new IntVec3(bounds.maxX, 0, gateZ) })
+                    if (CellInRegion(region, map.Size.x, gateCell) && map.edificeGrid[gateCell] == null && !HasTree(map, gateCell)
+                        && Spawn(door, gateCell, map, spawned, architecture.DoorStuffDefName) == null) return false;
+            }
+            return true;
+        }
+
+        private static bool IsInsideTemplateCourtyard(CellRect house, SettlementBuildingTemplateDef template, IntVec3 cell)
+        {
+            if (template.courtyardWidth <= 0 || template.courtyardHeight <= 0) return false;
+            int minX = house.minX + (house.Width - template.courtyardWidth) / 2;
+            int minZ = house.minZ + (house.Height - template.courtyardHeight) / 2;
+            return cell.x >= minX && cell.x < minX + template.courtyardWidth
+                && cell.z >= minZ && cell.z < minZ + template.courtyardHeight;
+        }
+
+        private static bool HasTree(Map map, IntVec3 cell) => map.thingGrid.ThingsListAtFast(cell)
+            .OfType<Plant>().Any(plant => plant.def.plant?.IsTree == true);
+
         private static void AddPublicFurniture(Map map, SettlementGenerationRequest request, CellRect bounds,
-            HashSet<IntVec3> used, List<Thing> spawned, List<SettlementFacilityRecord> facilities)
+            HashSet<IntVec3> used, List<Thing> spawned, List<SettlementFacilityRecord> facilities,
+            SettlementArchitectureSelection architecture)
         {
             Place("Table2x2c", SettlementFacilityType.DiningSpot, 1);
             PlaceWell();
@@ -773,12 +997,14 @@ namespace RimHistory.Core.DynamicPopulation
                 {
                     IntVec3 center = new IntVec3(x + 1, 0, z + 1);
                     CellRect footprint = new CellRect(x, z, 3, 3);
-                    if (footprint.Cells.Any(c => used.Contains(c) || map.edificeGrid[c] != null || !c.Standable(map))) continue;
+                    if (footprint.Cells.Any(c => used.Contains(c) || map.edificeGrid[c] != null
+                        || !c.Standable(map) || HasTree(map, c)
+                        || !SettlementRegionService.IsProtectedCell(map, c))) continue;
                     IntVec3[] stones = { new IntVec3(x, 0, z), new IntVec3(x + 2, 0, z),
                         new IntVec3(x, 0, z + 2), new IntVec3(x + 2, 0, z + 2) };
                     bool success = true;
                     foreach (IntVec3 stone in stones)
-                        if (Spawn(wall, stone, map, spawned) == null) { success = false; break; }
+                        if (Spawn(wall, stone, map, spawned, architecture.WallStuffDefName) == null) { success = false; break; }
                     if (!success) continue;
                     foreach (IntVec3 cell in footprint.Cells) used.Add(cell);
                     AddFacility(facilities, request, SettlementFacilityType.WellSpot, map, center, center, 1, null);
@@ -792,7 +1018,8 @@ namespace RimHistory.Core.DynamicPopulation
                 for (int x = bounds.minX + 3; x < bounds.maxX - 3; x += 4)
                 {
                     IntVec3 cell = new IntVec3(x, 0, z);
-                    if (used.Contains(cell) || map.edificeGrid[cell] != null || !cell.Standable(map)) continue;
+                    if (used.Contains(cell) || map.edificeGrid[cell] != null || !cell.Standable(map) || HasTree(map, cell)
+                        || !SettlementRegionService.IsProtectedCell(map, cell)) continue;
                     used.Add(cell);
                     AddFacility(facilities, request, type, map, cell, cell, 1, null);
                     return;
@@ -811,7 +1038,9 @@ namespace RimHistory.Core.DynamicPopulation
                     CellRect footprint = new CellRect(x, z, Math.Max(1, size.x), Math.Max(1, size.z));
                     if (footprint.minX < bounds.minX || footprint.minZ < bounds.minZ
                         || footprint.maxX > bounds.maxX || footprint.maxZ > bounds.maxZ
-                        || footprint.Cells.Any(c => used.Contains(c) || map.edificeGrid[c] != null || !c.Standable(map))) continue;
+                        || footprint.Cells.Any(c => used.Contains(c) || map.edificeGrid[c] != null
+                            || !c.Standable(map) || HasTree(map, c)
+                            || !SettlementRegionService.IsProtectedCell(map, c))) continue;
                     Thing thing = Spawn(def, cell, map, spawned);
                     if (thing == null) continue;
                     used.Add(cell);
@@ -821,11 +1050,13 @@ namespace RimHistory.Core.DynamicPopulation
             }
         }
 
-        private static Thing Spawn(ThingDef def, IntVec3 cell, Map map, List<Thing> spawned)
+        private static Thing Spawn(ThingDef def, IntVec3 cell, Map map, List<Thing> spawned, string stuffDefName = null)
         {
             if (def == null || !cell.InBounds(map)) return null;
-            ThingDef stuff = def.MadeFromStuff ? (def.defName == "Wall"
-                ? DefDatabase<ThingDef>.GetNamed("BlocksGranite") : GenStuff.DefaultStuffFor(def)) : null;
+            ThingDef stuff = null;
+            if (def.MadeFromStuff)
+                stuff = (!string.IsNullOrWhiteSpace(stuffDefName) ? DefDatabase<ThingDef>.GetNamedSilentFail(stuffDefName) : null)
+                    ?? (def.defName == "Wall" ? DefDatabase<ThingDef>.GetNamedSilentFail("Granite") : GenStuff.DefaultStuffFor(def));
             Thing thing = ThingMaker.MakeThing(def, stuff);
             try
             {

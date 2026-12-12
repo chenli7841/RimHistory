@@ -39,6 +39,12 @@ namespace RimHistory
         public bool EnableOfflineSettlementRecovery = true;
         public bool EnableOfflineBuildingRepair = true;
         public float SettlementRecoverySpeedMultiplier = 1f;
+        public bool EnableRegionalSettlementArchitecture = true;
+        public bool EnableTerrainAdaptiveLayouts = true;
+        public bool EnableRegionalMaterialPreferences = true;
+        public bool EnableSettlementCourtyards = true;
+        public bool EnableIrregularSettlementRegions = true;
+        public bool ForceFullSettlementEnclosure = false;
 
         public override void ExposeData()
         {
@@ -75,6 +81,12 @@ namespace RimHistory
             Scribe_Values.Look(ref EnableOfflineSettlementRecovery, "EnableOfflineSettlementRecovery", true);
             Scribe_Values.Look(ref EnableOfflineBuildingRepair, "EnableOfflineBuildingRepair", true);
             Scribe_Values.Look(ref SettlementRecoverySpeedMultiplier, "SettlementRecoverySpeedMultiplier", 1f);
+            Scribe_Values.Look(ref EnableRegionalSettlementArchitecture, "EnableRegionalSettlementArchitecture", true);
+            Scribe_Values.Look(ref EnableTerrainAdaptiveLayouts, "EnableTerrainAdaptiveLayouts", true);
+            Scribe_Values.Look(ref EnableRegionalMaterialPreferences, "EnableRegionalMaterialPreferences", true);
+            Scribe_Values.Look(ref EnableSettlementCourtyards, "EnableSettlementCourtyards", true);
+            Scribe_Values.Look(ref EnableIrregularSettlementRegions, "EnableIrregularSettlementRegions", true);
+            Scribe_Values.Look(ref ForceFullSettlementEnclosure, "ForceFullSettlementEnclosure", false);
             if (Scribe.mode == LoadSaveMode.PostLoadInit)
             {
                 SettlementAreaMultiplier = Mathf.Clamp(SettlementAreaMultiplier, 0.25f, 3f);
@@ -109,6 +121,12 @@ namespace RimHistory
             listing.GapLine();
             listing.Label("聚落地图生成（DPS-003）");
             listing.CheckboxLabeled("启用开放式聚落自动生成", ref EnableSettlementMapGeneration);
+            listing.CheckboxLabeled("启用地域化村庄布局（DPS-009）", ref EnableRegionalSettlementArchitecture);
+            listing.CheckboxLabeled("按局部地形选择布局", ref EnableTerrainAdaptiveLayouts);
+            listing.CheckboxLabeled("启用地域建筑材料偏好", ref EnableRegionalMaterialPreferences);
+            listing.CheckboxLabeled("允许院落住宅", ref EnableSettlementCourtyards);
+            listing.CheckboxLabeled("允许不规则聚落范围", ref EnableIrregularSettlementRegions);
+            listing.CheckboxLabeled("统一使用完整外围围墙", ref ForceFullSettlementEnclosure);
             listing.CheckboxLabeled("生成民间居民", ref EnableCivilianResidents);
             listing.CheckboxLabeled("启用聚落离线恢复", ref EnableOfflineSettlementRecovery);
             listing.CheckboxLabeled("启用离线建筑维修", ref EnableOfflineBuildingRepair);
