@@ -105,7 +105,11 @@ namespace RimHistory.Core.DynamicPopulation
         {
             CivilianSettlementState state = map?.GetComponent<MapComponent_ProtectedSettlement>()?.SettlementState;
             IEnumerable<SettlementFacilityRecord> records = state?.Facilities ?? Enumerable.Empty<SettlementFacilityRecord>();
-            return (type.HasValue ? records.Where(r => r.FacilityType == type.Value) : records).ToList();
+            return records.Where(r => (!type.HasValue || r.FacilityType == type.Value)
+                && (string.IsNullOrEmpty(r.ThingDefName) || (r.CellIndex >= 0
+                    && r.CellIndex < map.cellIndices.NumGridCells
+                    && map.thingGrid.ThingsListAtFast(map.cellIndices.IndexToCell(r.CellIndex))
+                        .Any(t => t.def.defName == r.ThingDefName && t.Faction?.IsPlayer != true)))).ToList();
         }
 
         public static SettlementFacilityRecord TryGetFacility(Map map, string facilityId) =>
@@ -634,7 +638,7 @@ namespace RimHistory.Core.DynamicPopulation
             SettlementLayoutProfileDef profile, List<Thing> spawned, List<SettlementFacilityRecord> facilities)
         {
             CellRect bounds = plan.Bounds;
-            ThingDef wallDef = DefDatabase<ThingDef>.GetNamedSilentFail("HRW_ProtectedSettlementWall");
+            ThingDef wallDef = DefDatabase<ThingDef>.GetNamedSilentFail("Wall");
             ThingDef doorDef = DefDatabase<ThingDef>.GetNamedSilentFail("Door");
             if (wallDef == null || doorDef == null) return false;
             HashSet<IntVec3> used = new HashSet<IntVec3>();
@@ -642,6 +646,7 @@ namespace RimHistory.Core.DynamicPopulation
             {
                 bool edge = cell.x == bounds.minX || cell.x == bounds.maxX || cell.z == bounds.minZ || cell.z == bounds.maxZ;
                 if (!edge) continue;
+                if ((cell.z == bounds.minZ || cell.z == bounds.maxZ) && cell.x == bounds.minX + bounds.Width / 2) continue;
                 if (Spawn(wallDef, cell, map, spawned) == null) return false;
             }
 
@@ -655,9 +660,10 @@ namespace RimHistory.Core.DynamicPopulation
             {
                 int half = Math.Max(1, profile.mainRoadWidth / 2);
                 for (int x = Math.Max(bounds.minX + 1, centerX - half); x <= Math.Min(bounds.maxX - 1, centerX + half); x++)
-                for (int z = bounds.minZ + 1; z < bounds.maxZ; z++)
+                for (int z = bounds.minZ; z <= bounds.maxZ; z++)
                 {
                     IntVec3 roadCell = new IntVec3(x, 0, z);
+                    if (map.edificeGrid[roadCell] != null) continue;
                     map.terrainGrid.SetTerrain(roadCell, road);
                     used.Add(roadCell);
                 }
@@ -759,7 +765,7 @@ namespace RimHistory.Core.DynamicPopulation
 
             void PlaceWell()
             {
-                ThingDef wall = DefDatabase<ThingDef>.GetNamedSilentFail("HRW_ProtectedSettlementWall");
+                ThingDef wall = DefDatabase<ThingDef>.GetNamedSilentFail("Wall");
                 if (wall == null) return;
                 for (int z = bounds.minZ + 5; z < bounds.maxZ - 5; z += 5)
                 for (int x = bounds.minX + 5; x < bounds.maxX - 5; x += 5)
@@ -817,7 +823,8 @@ namespace RimHistory.Core.DynamicPopulation
         private static Thing Spawn(ThingDef def, IntVec3 cell, Map map, List<Thing> spawned)
         {
             if (def == null || !cell.InBounds(map)) return null;
-            ThingDef stuff = def.MadeFromStuff ? GenStuff.DefaultStuffFor(def) : null;
+            ThingDef stuff = def.MadeFromStuff ? (def.defName == "Wall"
+                ? DefDatabase<ThingDef>.GetNamed("BlocksGranite") : GenStuff.DefaultStuffFor(def)) : null;
             Thing thing = ThingMaker.MakeThing(def, stuff);
             try
             {

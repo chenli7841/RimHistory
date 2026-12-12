@@ -15,7 +15,9 @@ namespace RimHistory
             ModRootDirectory = content.RootDir;
             settings = GetSettings<RimHistorySettings>();
             CurrentSettings = settings;
-            new Harmony("LiChen.RimHistory").PatchAll(typeof(RimHistoryMod).Assembly);
+            Harmony harmony = new Harmony("LiChen.RimHistory");
+            harmony.PatchAllUncategorized(typeof(RimHistoryMod).Assembly);
+            Core.DynamicPopulation.CivilianTargetingPolicy.Install(harmony);
             Log.Message("[RimHistory] Mod initialized.");
         }
 

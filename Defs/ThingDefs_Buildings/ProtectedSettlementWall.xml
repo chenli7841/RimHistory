@@ -4,8 +4,8 @@
     <defName>HRW_ProtectedSettlementWall</defName>
     <label>古聚落围墙</label>
     <description>划定古代聚落边界的静态围墙。</description>
-    <selectable>false</selectable>
-    <useHitPoints>false</useHitPoints>
-    <destroyable>false</destroyable>
+    <selectable>true</selectable>
+    <useHitPoints>true</useHitPoints>
+    <destroyable>true</destroyable>
   </ThingDef>
 </Defs>

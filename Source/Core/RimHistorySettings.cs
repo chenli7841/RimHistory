@@ -14,7 +14,7 @@ namespace RimHistory
         public float SettlementDistributionTimeMultiplier = 1f;
         public bool EnableRegionalSettlementModifiers = true;
         public bool EnableSettlementDistributionOverlay = false;
-        // DPS-003 is opt-in until DPS-004 can enforce the protected area for every game system.
+        // Open settlement generation is opt-in.
         public bool EnableSettlementMapGeneration = false;
         public bool EnableSettlementGenerationPreview = false;
         public int MaxPlacementCandidates = 64;
@@ -73,9 +73,9 @@ namespace RimHistory
             listing.CheckboxLabeled("聚落分布调试覆盖层（预留）", ref EnableSettlementDistributionOverlay);
             listing.GapLine();
             listing.Label("聚落地图生成（DPS-003）");
-            listing.CheckboxLabeled("启用聚落自动生成（DPS-004 完成前保持关闭）", ref EnableSettlementMapGeneration);
+            listing.CheckboxLabeled("启用开放式聚落自动生成", ref EnableSettlementMapGeneration);
             listing.CheckboxLabeled("启用聚落生成预览", ref EnableSettlementGenerationPreview);
-            listing.Label("预览会实际生成静态聚落；DPS-004 完成前，其他游戏机制仍可能进入或影响该区域。");
+            listing.Label("预览会实际生成开放式静态聚落。");
             listing.CheckboxLabeled("允许聚落规模降级", ref AllowSettlementSizeDowngrade);
             listing.CheckboxLabeled("按地形调整选址", ref EnableTerrainAdaptivePlacement);
             listing.Label("候选区域上限：" + MaxPlacementCandidates);

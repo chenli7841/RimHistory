@@ -6,7 +6,7 @@ using Verse;
 
 namespace RimHistory.Core.DynamicPopulation
 {
-    /// <summary>Pure access decisions. DPS-004 may consume these without global patches in DPS-001.</summary>
+    /// <summary>Geometry checks for placement and resident activity targets.</summary>
     public static class SettlementAccessPolicy
     {
         public static bool CanExternalActorEnterCell(Map map, IntVec3 cell) =>
@@ -115,6 +115,21 @@ namespace RimHistory.Core.DynamicPopulation
         }
 
         public static bool IsSettlementResident(Pawn pawn) => pawn != null && identities.TryGetValue(pawn, out _);
+        public static bool IsCivilianResident(Pawn pawn) => IsSettlementResident(pawn);
+
+        public static bool TryGetResidentSettlement(Pawn pawn, out CivilianSettlementState settlement)
+        {
+            settlement = null;
+            if (!TryGetResidentSettlementId(pawn, out string id)) return false;
+            CivilianSettlementState state = pawn.Map?.GetComponent<MapComponent_ProtectedSettlement>()?.SettlementState;
+            if (!string.Equals(state?.SettlementId, id, StringComparison.Ordinal)) return false;
+            settlement = state;
+            return true;
+        }
+
+        public static bool IsInsideOwnSettlement(Pawn pawn, IntVec3 cell) =>
+            TryGetResidentSettlementId(pawn, out string id)
+            && SettlementAccessPolicy.CanResidentEnterCell(pawn.Map, id, cell);
 
         public static bool TryGetResidentRecord(Pawn pawn, out CivilianResidentRecord record)
         {

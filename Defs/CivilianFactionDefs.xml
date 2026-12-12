@@ -1,0 +1,17 @@
+<Defs>
+  <FactionDef>
+    <defName>HRW_CivilianPopulation</defName>
+    <label>民间百姓</label>
+    <fixedName>民间百姓</fixedName>
+    <description>散居于各地民间聚落的普通居民。</description>
+    <hidden>true</hidden>
+    <displayInFactionSelection>false</displayInFactionSelection>
+    <canMakeRandomly>false</canMakeRandomly>
+    <requiredCountAtGameStart>0</requiredCountAtGameStart>
+    <startingCountAtWorldCreation>0</startingCountAtWorldCreation>
+    <settlementGenerationWeight>0</settlementGenerationWeight>
+    <raidsForbidden>true</raidsForbidden>
+    <canGenerateQuestSites>false</canGenerateQuestSites>
+    <humanlikeFaction>false</humanlikeFaction>
+  </FactionDef>
+</Defs>

@@ -91,14 +91,10 @@ namespace RimHistory.Core.DynamicPopulation
             SettlementRegionRecord region = state?.Region;
             if (region == null || !region.IsValidForMap(width, height))
             {
-                SettlementLog.Error("Settlement region is missing or invalid; protected mask fails closed. "
+                SettlementLog.Error("Settlement region is missing or invalid; settlement area unavailable. "
                     + "SettlementId=" + (state?.SettlementId ?? "<unknown>") + "; Tile="
                     + (state?.TileId ?? -1) + "; Map=" + width + "x" + height + ".");
-                bool[] allProtected = new bool[width * height];
-                for (int i = 0; i < allProtected.Length; i++) allProtected[i] = true;
-                CellRect allBounds = CellRect.FromLimits(0, 0, width - 1, height - 1);
-                return new ProtectedSettlementArea(state?.SettlementId, allBounds,
-                    new ProtectedSettlementCellMask(width, height, allProtected, allProtected.Length, true));
+                return null;
             }
 
             bool[] cells = new bool[width * height];
@@ -133,7 +129,7 @@ namespace RimHistory.Core.DynamicPopulation
         public ProtectedSettlementArea ProtectedArea { get; private set; }
         public bool HasProtectedSettlement => ProtectedArea != null;
         public int ProtectedCellCount => ProtectedArea?.CellCount ?? 0;
-        public int GameplayCellCount => Math.Max(0, map.cellIndices.NumGridCells - ProtectedCellCount);
+        public int GameplayCellCount => map.cellIndices.NumGridCells;
         public float ProtectedAreaRatio => map.cellIndices.NumGridCells == 0 ? 0f
             : ProtectedCellCount / (float)map.cellIndices.NumGridCells;
 
@@ -180,7 +176,7 @@ namespace RimHistory.Core.DynamicPopulation
 
             SettlementState = state;
             // Only Reserved or Generated states promise a fixed footprint. If that promise exists
-            // but its geometry was damaged/missing, fail closed instead of dropping protection.
+            // but its geometry is missing or damaged, report the problem.
             if (state.Region != null || state.LifecycleState == SettlementLifecycleState.Reserved
                 || state.LifecycleState == SettlementLifecycleState.Generated)
                 RegisterRegion(state);
@@ -189,11 +185,21 @@ namespace RimHistory.Core.DynamicPopulation
 
     public static class SettlementRegionService
     {
+        public static bool HasSettlement(Map map) => HasProtectedSettlement(map);
+        public static bool IsSettlementCell(Map map, IntVec3 cell) => IsProtectedCell(map, cell);
+        public static bool IntersectsSettlementArea(Map map, CellRect rect) => IntersectsProtectedArea(map, rect);
+
+        public static bool TryGetSettlementAt(Map map, IntVec3 cell, out CivilianSettlementState settlement)
+        {
+            settlement = IsSettlementCell(map, cell) ? GetComponent(map)?.SettlementState : null;
+            return settlement != null;
+        }
+
         public static bool HasProtectedSettlement(Map map) => GetComponent(map)?.HasProtectedSettlement == true;
         public static bool IsProtectedCell(Map map, IntVec3 cell) => GetComponent(map)?.ProtectedArea?.Contains(cell) == true;
         public static bool IsGameplayCell(Map map, IntVec3 cell) => map != null
             && cell.x >= 0 && cell.z >= 0 && cell.x < map.Size.x && cell.z < map.Size.z
-            && !IsProtectedCell(map, cell);
+           ;
 
         public static bool IntersectsProtectedArea(Map map, CellRect rect) =>
             GetComponent(map)?.ProtectedArea?.Intersects(rect) == true;
@@ -202,7 +208,7 @@ namespace RimHistory.Core.DynamicPopulation
         {
             if (map == null || rect.IsEmpty || rect.minX < 0 || rect.minZ < 0
                 || rect.maxX >= map.Size.x || rect.maxZ >= map.Size.z) return false;
-            return !IntersectsProtectedArea(map, rect);
+            return true;
         }
 
         public static bool TryGetProtectedArea(Map map, out ProtectedSettlementArea area)
