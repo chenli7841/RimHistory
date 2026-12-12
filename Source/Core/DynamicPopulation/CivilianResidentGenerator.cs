@@ -162,52 +162,10 @@ namespace RimHistory.Core.DynamicPopulation
         {
             if (!CivilianResidentIdentity.TryGetResidentRecord(__instance, out CivilianResidentRecord record)) return;
             string role = CivilianResidentGenerator.GetResidentRole(__instance)?.LabelCap.ToString() ?? "居民";
-            string identity = "民间居民 · " + role + "\n所属聚落：" + record.SettlementId;
+            string identity = "民间居民 · " + role + "\n所属聚落：" + record.SettlementId
+                + CivilianLife.Describe(__instance);
             __result = string.IsNullOrEmpty(__result) ? identity : __result + "\n" + identity;
         }
     }
 
-    [HarmonyPatch(typeof(Pawn_JobTracker), "DetermineNextJob")]
-    internal static class CivilianIdleJobPatch
-    {
-        private static bool Prefix(Pawn ___pawn, ref ThinkTreeDef __0, ref ThinkResult __result)
-        {
-            if (!CivilianResidentIdentity.IsCivilianResident(___pawn)) return true;
-            __0 = null;
-            Job job = JobMaker.MakeJob(JobDefOf.Wait, 150);
-            Map map = ___pawn.Map;
-            if (map != null && ___pawn.Position.InBounds(map))
-            {
-                IntVec3 cell = ___pawn.Position + new IntVec3(Rand.RangeInclusive(-4, 4), 0, Rand.RangeInclusive(-4, 4));
-                if (cell.InBounds(map) && cell.Standable(map)
-                    && CivilianResidentIdentity.IsInsideOwnSettlement(___pawn, cell)
-                    && ___pawn.CanReach(cell, PathEndMode.OnCell, Danger.None))
-                    job = JobMaker.MakeJob(JobDefOf.Goto, cell);
-            }
-            __result = new ThinkResult(job, null);
-            return false;
-        }
-    }
-
-    [HarmonyPatch(typeof(Need_Food), nameof(Need_Food.NeedInterval))]
-    internal static class CivilianFoodPatch
-    {
-        private static bool Prefix(Need_Food __instance, Pawn ___pawn)
-        {
-            if (!CivilianResidentIdentity.IsCivilianResident(___pawn)) return true;
-            __instance.CurLevelPercentage = 1f;
-            return false;
-        }
-    }
-
-    [HarmonyPatch(typeof(Need_Rest), nameof(Need_Rest.NeedInterval))]
-    internal static class CivilianRestPatch
-    {
-        private static bool Prefix(Need_Rest __instance, Pawn ___pawn)
-        {
-            if (!CivilianResidentIdentity.IsCivilianResident(___pawn)) return true;
-            __instance.CurLevelPercentage = 1f;
-            return false;
-        }
-    }
 }

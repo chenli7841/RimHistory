@@ -1,0 +1,353 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Runtime.CompilerServices;
+using HarmonyLib;
+using RimWorld;
+using Verse;
+using Verse.AI;
+
+namespace RimHistory.Core.DynamicPopulation
+{
+    public sealed class CivilianScheduleDef : Def
+    {
+        public int wakeHour = 6;
+        public int workHour = 7;
+        public int lunchHour = 12;
+        public int afternoonWorkHour = 13;
+        public int dinnerHour = 17;
+        public int leisureHour = 18;
+        public int homeHour = 21;
+        public int sleepHour = 22;
+        public int workDuration = 2500;
+        public int combatAlertRadius = 35;
+        public int combatEmergencyRadius = 20;
+        public int fireAlertRadius = 12;
+        public int fireEmergencyRadius = 6;
+
+        public override IEnumerable<string> ConfigErrors()
+        {
+            foreach (string error in base.ConfigErrors()) yield return error;
+            if (wakeHour < 0 || sleepHour > 24 || wakeHour >= workHour || workHour >= lunchHour
+                || lunchHour >= afternoonWorkHour || afternoonWorkHour >= dinnerHour
+                || dinnerHour >= leisureHour || leisureHour >= homeHour || homeHour >= sleepHour
+                || workDuration < 60)
+                yield return "Hours must be ascending within 0–24 and workDuration must be at least 60 ticks.";
+            if (combatEmergencyRadius < 1 || fireEmergencyRadius < 1
+                || combatAlertRadius < combatEmergencyRadius || fireAlertRadius < fireEmergencyRadius)
+                yield return "Alert radii must be greater than or equal to positive emergency radii.";
+        }
+    }
+
+    internal enum CivilianActivity
+    {
+        Resting, Sleeping, Eating, Farming, Crafting, Cooking, DrawingWater,
+        Walking, Socializing, Playing, SickRest, Sheltering, ReturningHome
+    }
+
+    internal enum CivilianDanger { Safe, Alert, Emergency }
+
+    internal static class CivilianLife
+    {
+        private static readonly ConditionalWeakTable<Map, DangerCache> cache = new ConditionalWeakTable<Map, DangerCache>();
+        private static CivilianScheduleDef Schedule =>
+            DefDatabase<CivilianScheduleDef>.GetNamedSilentFail("HRW_CivilianDailySchedule");
+        private static readonly string[] ActivityLabels =
+        {
+            "休息", "睡眠", "进食", "务农", "做工", "做饭", "取水",
+            "散步", "交谈", "玩耍", "养病", "避险", "回村"
+        };
+
+        private sealed class DangerCache
+        {
+            public int RefreshAt;
+            public readonly List<IntVec3> Enemies = new List<IntVec3>();
+            public readonly List<IntVec3> Fires = new List<IntVec3>();
+        }
+
+        internal static string Describe(Pawn pawn)
+        {
+            Job job = pawn.CurJob;
+            return job?.GetCachedDriver(pawn) is JobDriver_CivilianActivity
+                && job.count >= 0 && job.count < ActivityLabels.Length
+                ? "\n当前活动：" + ActivityLabels[job.count] : "";
+        }
+
+        internal static CivilianDanger DangerAt(Map map, IntVec3 cell)
+        {
+            var settings = RimHistoryMod.CurrentSettings;
+            if (map == null || settings?.EnableCivilianDangerResponse == false) return CivilianDanger.Safe;
+            var sources = cache.GetOrCreateValue(map);
+            int now = Find.TickManager.TicksGame;
+            if (now >= sources.RefreshAt)
+            {
+                sources.RefreshAt = now + 120;
+                sources.Enemies.Clear();
+                sources.Fires.Clear();
+                Faction player = Faction.OfPlayer;
+                foreach (Pawn enemy in map.mapPawns.AllPawnsSpawned)
+                {
+                    if (enemy.Dead || enemy.Downed || enemy.TryGetComp<CompCanBeDormant>()?.Awake == false) continue;
+                    if ((player != null && enemy.Faction?.HostileTo(player) == true)
+                        || enemy.MentalStateDef == MentalStateDefOf.Manhunter
+                        || enemy.MentalStateDef == MentalStateDefOf.ManhunterPermanent)
+                        sources.Enemies.Add(enemy.Position);
+                }
+                foreach (Thing fire in map.listerThings.ThingsOfDef(ThingDefOf.Fire))
+                    sources.Fires.Add(fire.Position);
+            }
+
+            CivilianDanger danger = CivilianDanger.Safe;
+            var config = Schedule;
+            foreach (IntVec3 enemy in sources.Enemies)
+            {
+                if (Within(cell, enemy, config?.combatEmergencyRadius ?? 20)) return CivilianDanger.Emergency;
+                if (Within(cell, enemy, config?.combatAlertRadius ?? 35)) danger = CivilianDanger.Alert;
+            }
+            foreach (IntVec3 fire in sources.Fires)
+            {
+                if (Within(cell, fire, config?.fireEmergencyRadius ?? 6)) return CivilianDanger.Emergency;
+                if (Within(cell, fire, config?.fireAlertRadius ?? 12)) danger = CivilianDanger.Alert;
+            }
+            return danger;
+        }
+
+        private static bool Within(IntVec3 cell, IntVec3 source, int radius) =>
+            cell.DistanceToSquared(source) <= (float)radius * radius;
+
+        internal static void MarkEmergency(Pawn pawn)
+        {
+            if (CivilianResidentIdentity.TryGetResidentRecord(pawn, out CivilianResidentRecord record))
+                record.DangerRecoveryUntil = Find.TickManager.TicksGame + 1250
+                    + (int)((uint)record.AppearanceSeed % 300);
+        }
+
+        internal static Job Choose(Pawn pawn, CivilianResidentRecord resident)
+        {
+            Map map = pawn.Map;
+            int now = Find.TickManager.TicksGame;
+            var settings = RimHistoryMod.CurrentSettings;
+            CivilianDanger danger = DangerAt(map, pawn.Position);
+            if (danger == CivilianDanger.Emergency) MarkEmergency(pawn);
+            if (danger == CivilianDanger.Emergency
+                || (settings?.EnableCivilianDangerResponse != false && now < resident.DangerRecoveryUntil))
+                return Shelter(pawn);
+
+            if (HealthAIUtility.ShouldSeekMedicalRest(pawn)) return AtBed(pawn, CivilianActivity.SickRest, 1200);
+            if (pawn.needs?.rest?.CurLevelPercentage < 0.18f) return AtBed(pawn, CivilianActivity.Sleeping, 1500);
+            if (pawn.needs?.food?.CurLevelPercentage < 0.42f) return Eat(pawn);
+
+            if (!CivilianResidentIdentity.IsInsideOwnSettlement(pawn, pawn.Position))
+                return Near(pawn, CivilianActivity.ReturningHome, 180);
+            if (settings?.EnableCivilianDailyLife == false)
+                return Make(CivilianActivity.Resting, pawn.Position, 300);
+
+            var schedule = Schedule;
+            if (schedule == null) return Make(CivilianActivity.Resting, pawn.Position, 300);
+            float hour = (GenLocalDate.HourFloat(map) + 24f + ((int)((uint)resident.AppearanceSeed % 61) - 30) / 60f) % 24f;
+            if (hour < schedule.wakeHour || hour >= schedule.sleepHour) return AtBed(pawn, CivilianActivity.Sleeping, 1500);
+            if (hour < schedule.workHour || (hour >= schedule.lunchHour && hour < schedule.afternoonWorkHour)
+                || (hour >= schedule.dinnerHour && hour < schedule.leisureHour))
+                return pawn.needs?.food?.CurLevelPercentage < 0.85f ? Eat(pawn) : Make(CivilianActivity.Resting, pawn.Position, 360);
+            if (hour >= schedule.homeHour) return AtBed(pawn, CivilianActivity.Resting, 600);
+
+            string role = CivilianResidentGenerator.GetResidentRole(pawn)?.activityProfile;
+            bool leisure = hour >= schedule.leisureHour;
+            bool poorWeather = settings?.EnableCivilianWeatherBehavior != false
+                && (map.weatherManager.RainRate > 0.1f || map.weatherManager.SnowRate > 0.1f
+                    || pawn.AmbientTemperature < -10f || pawn.AmbientTemperature > 36f);
+            if (danger == CivilianDanger.Alert || poorWeather) return AtBed(pawn, CivilianActivity.Resting, 600);
+            if (role == "Child") return AtFacility(pawn, CivilianActivity.Playing, SettlementFacilityType.RecreationSpot, 540)
+                ?? Near(pawn, CivilianActivity.Playing, 420);
+            if (role == "Elder" && !leisure)
+                return AtFacility(pawn, CivilianActivity.Resting, SettlementFacilityType.RestSpot, 800)
+                    ?? AtBed(pawn, CivilianActivity.Resting, 600);
+            if (!leisure)
+            {
+                Job work = null;
+                if (role == "Farmer") work = AtFacility(pawn, CivilianActivity.Farming, SettlementFacilityType.FarmingSpot, schedule.workDuration);
+                if (role == "Craftsman") work = AtFacility(pawn, CivilianActivity.Crafting, SettlementFacilityType.WorkshopSpot, schedule.workDuration);
+                if (role == "Household")
+                    work = (now / 2500 + resident.AppearanceSeed) % 2 == 0
+                        ? AtFacility(pawn, CivilianActivity.Cooking, SettlementFacilityType.CookingSpot, schedule.workDuration)
+                        : AtFacility(pawn, CivilianActivity.DrawingWater, SettlementFacilityType.WellSpot, 540);
+                if (work != null) return work;
+            }
+
+            if (settings?.EnableCivilianSocialActivities != false
+                && CivilianResidentGenerator.GetSpawnedResidents(map, resident.SettlementId)
+                    .Any(other => other != pawn && !other.Downed && other.Position.DistanceToSquared(pawn.Position) < 64
+                        && other.CurJob?.GetCachedDriver(other) is JobDriver_CivilianActivity
+                        && (other.CurJob.count == (int)CivilianActivity.Resting || other.CurJob.count == (int)CivilianActivity.Walking)))
+                return AtFacility(pawn, CivilianActivity.Socializing, SettlementFacilityType.SocialSpot, 600)
+                    ?? Near(pawn, CivilianActivity.Walking, 420);
+            return Near(pawn, CivilianActivity.Walking, 420);
+        }
+
+        private static Job Eat(Pawn pawn) =>
+            AtFacility(pawn, CivilianActivity.Eating, SettlementFacilityType.DiningSpot, 320)
+            ?? Make(CivilianActivity.Eating, pawn.Position, 320);
+
+        private static Job AtBed(Pawn pawn, CivilianActivity activity, int duration)
+        {
+            var bed = CivilianResidentGenerator.GetAssignedBed(pawn);
+            return (bed == null ? null : UseFacility(pawn, bed, activity, duration))
+                ?? Near(pawn, activity, duration);
+        }
+
+        private static Job AtFacility(Pawn pawn, CivilianActivity activity, SettlementFacilityType type, int duration)
+        {
+            foreach (var facility in SettlementFacilityRegistry.GetFacilities(pawn.Map, type)
+                .OrderBy(f => pawn.Map.cellIndices.IndexToCell(f.InteractionCellIndex).DistanceToSquared(pawn.Position)))
+            {
+                Job job = UseFacility(pawn, facility, activity, duration);
+                if (job != null) return job;
+            }
+            return null;
+        }
+
+        private static Job UseFacility(Pawn pawn, SettlementFacilityRecord facility, CivilianActivity activity, int duration)
+        {
+            Map map = pawn.Map;
+            if (facility.InteractionCellIndex < 0 || facility.InteractionCellIndex >= map.cellIndices.NumGridCells) return null;
+            IntVec3 cell = map.cellIndices.IndexToCell(facility.InteractionCellIndex);
+            Thing thing = null;
+            if (!string.IsNullOrEmpty(facility.ThingDefName))
+            {
+                IntVec3 origin = map.cellIndices.IndexToCell(facility.CellIndex);
+                thing = map.thingGrid.ThingsListAtFast(origin).FirstOrDefault(t => t.def.defName == facility.ThingDefName && t.Faction?.IsPlayer != true);
+                if (thing == null) return null;
+            }
+            if (thing is Building_Bed bed && (activity == CivilianActivity.Sleeping || activity == CivilianActivity.SickRest))
+                cell = bed.GetSleepingSlotPos(0);
+            if (!CivilianResidentIdentity.IsInsideOwnSettlement(pawn, cell)
+                || !SafeToUse(pawn, cell) || !pawn.CanReserve(cell)) return null;
+            return Make(activity, cell, duration, thing);
+        }
+
+        private static Job Near(Pawn pawn, CivilianActivity activity, int duration)
+        {
+            Map map = pawn.Map;
+            IntVec3 center = pawn.Position;
+            if (!CivilianResidentIdentity.IsInsideOwnSettlement(pawn, center))
+                center = map.GetComponent<MapComponent_ProtectedSettlement>()?.ProtectedArea?.Bounds.CenterCell ?? center;
+            for (int i = 0; i < 12; i++)
+            {
+                IntVec3 cell = center + new IntVec3(Rand.RangeInclusive(-5, 5), 0, Rand.RangeInclusive(-5, 5));
+                if (CivilianResidentIdentity.IsInsideOwnSettlement(pawn, cell) && SafeToUse(pawn, cell))
+                    return Make(activity, cell, duration);
+            }
+            return Make(activity, pawn.Position, duration);
+        }
+
+        private static Job Shelter(Pawn pawn)
+        {
+            Job home = AtBed(pawn, CivilianActivity.Sheltering, 240);
+            if (home.targetA.Cell != pawn.Position && DangerAt(pawn.Map, home.targetA.Cell) == CivilianDanger.Safe)
+                return home;
+            if (DangerAt(pawn.Map, pawn.Position) == CivilianDanger.Safe)
+                return Make(CivilianActivity.Sheltering, pawn.Position, 240);
+            for (int i = 0; i < 24; i++)
+            {
+                IntVec3 cell = pawn.Position + new IntVec3(Rand.RangeInclusive(-30, 30), 0, Rand.RangeInclusive(-30, 30));
+                if (SafeToUse(pawn, cell) && DangerAt(pawn.Map, cell) == CivilianDanger.Safe)
+                    return Make(CivilianActivity.Sheltering, cell, 240);
+            }
+            return Make(CivilianActivity.Sheltering, pawn.Position, 180);
+        }
+
+        private static bool SafeToUse(Pawn pawn, IntVec3 cell) =>
+            cell.InBounds(pawn.Map) && cell.Standable(pawn.Map)
+            && DangerAt(pawn.Map, cell) != CivilianDanger.Emergency
+            && pawn.CanReach(cell, PathEndMode.OnCell, Danger.Some);
+
+        private static Job Make(CivilianActivity activity, IntVec3 cell, int duration, Thing facility = null)
+        {
+            Job job = JobMaker.MakeJob(DefDatabase<JobDef>.GetNamed("HRW_CivilianActivity"), cell);
+            if (facility != null) job.targetB = facility;
+            job.count = (int)activity;
+            job.expiryInterval = duration + 1800;
+            job.countQueue = new List<int> { Math.Max(60, duration) };
+            return job;
+        }
+    }
+
+    public sealed class JobDriver_CivilianActivity : JobDriver
+    {
+        public override bool TryMakePreToilReservations(bool errorOnFailed)
+        {
+            return (job.targetA.Cell == pawn.Position && !job.targetB.HasThing)
+                || pawn.Reserve(job.targetA, job, 1, -1, null, errorOnFailed);
+        }
+
+        protected override IEnumerable<Toil> MakeNewToils()
+        {
+            this.FailOn(() => pawn.Downed || (job.targetB.HasThing
+                && (!job.targetB.Thing.Spawned || job.targetB.Thing.Faction?.IsPlayer == true)));
+            if (pawn.Position != job.targetA.Cell) yield return Toils_Goto.GotoCell(TargetIndex.A, PathEndMode.OnCell);
+            int duration = job.countQueue?.FirstOrDefault() ?? 300;
+            var activity = (CivilianActivity)job.count;
+            Toil wait = Toils_General.Wait(duration);
+            if (activity == CivilianActivity.Sleeping || activity == CivilianActivity.SickRest)
+            {
+                wait.AddPreInitAction(() =>
+                {
+                    pawn.jobs.posture = job.targetB.Thing is Building_Bed
+                        ? PawnPosture.LayingInBed : PawnPosture.LayingOnGroundNormal;
+                    asleep = true;
+                });
+                wait.AddFinishAction(() =>
+                {
+                    asleep = false;
+                    pawn.jobs.posture = PawnPosture.Standing;
+                });
+            }
+            wait.tickAction = () =>
+            {
+                if (job.targetB.HasThing) pawn.rotationTracker.FaceTarget(job.targetB);
+                Need_Rest rest = pawn.needs?.rest;
+                if (rest == null) return;
+                if (activity == CivilianActivity.Sleeping || activity == CivilianActivity.SickRest)
+                    rest.CurLevel += 0.00032f;
+                else if (activity == CivilianActivity.Resting) rest.CurLevel += 0.00014f;
+            };
+            yield return wait;
+            yield return Toils_General.Do(() =>
+            {
+                if (activity == CivilianActivity.Eating && pawn.needs?.food != null)
+                    pawn.needs.food.CurLevelPercentage += 0.65f;
+            });
+        }
+    }
+
+    [HarmonyPatch(typeof(Pawn_JobTracker), "DetermineNextJob")]
+    internal static class CivilianLifeJobPatch
+    {
+        private static bool Prefix(Pawn ___pawn, ref ThinkTreeDef __0, ref ThinkResult __result)
+        {
+            if (!CivilianResidentIdentity.TryGetResidentRecord(___pawn, out CivilianResidentRecord record)
+                || !___pawn.Spawned || ___pawn.Downed || ___pawn.Dead || ___pawn.InMentalState) return true;
+            __0 = null;
+            __result = new ThinkResult(CivilianLife.Choose(___pawn, record), null);
+            return false;
+        }
+    }
+
+    [HarmonyPatch(typeof(Pawn_JobTracker), nameof(Pawn_JobTracker.JobTrackerTickInterval))]
+    internal static class CivilianDangerJobPatch
+    {
+        private static void Postfix(Pawn_JobTracker __instance, Pawn ___pawn, int __0)
+        {
+            if (!___pawn.Spawned || ___pawn.Downed
+                || ___pawn.CurJob == null || ___pawn.CurJob.count == (int)CivilianActivity.Sheltering
+                || !CivilianResidentIdentity.IsCivilianResident(___pawn)) return;
+            int tick = Find.TickManager.TicksGame + ___pawn.thingIDNumber;
+            if (tick % 120 >= Math.Max(1, __0)) return;
+            if (!(___pawn.CurJob.GetCachedDriver(___pawn) is JobDriver_CivilianActivity)) return;
+            if (CivilianLife.DangerAt(___pawn.Map, ___pawn.Position) != CivilianDanger.Emergency
+                && CivilianLife.DangerAt(___pawn.Map, ___pawn.CurJob.targetA.Cell) != CivilianDanger.Emergency) return;
+            CivilianLife.MarkEmergency(___pawn);
+            __instance.EndCurrentJob(JobCondition.InterruptForced);
+        }
+    }
+}

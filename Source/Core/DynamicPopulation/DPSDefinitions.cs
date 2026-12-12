@@ -211,6 +211,7 @@ namespace RimHistory.Core.DynamicPopulation
         public Gender Gender;
         public string BedFacilityId;
         public int SpawnCellIndex = -1;
+        public int DangerRecoveryUntil;
 
         public void ExposeData()
         {
@@ -223,6 +224,7 @@ namespace RimHistory.Core.DynamicPopulation
             Scribe_Values.Look(ref Gender, "gender");
             Scribe_Values.Look(ref BedFacilityId, "bedFacilityId");
             Scribe_Values.Look(ref SpawnCellIndex, "spawnCellIndex", -1);
+            Scribe_Values.Look(ref DangerRecoveryUntil, "dangerRecoveryUntil");
             Scribe_Values.Look(ref BiologicalAge, "biologicalAge", 0f);
         }
     }

@@ -1,0 +1,25 @@
+<Defs>
+  <JobDef>
+    <defName>HRW_CivilianActivity</defName>
+    <driverClass>RimHistory.Core.DynamicPopulation.JobDriver_CivilianActivity</driverClass>
+    <reportString>进行日常活动。</reportString>
+    <casualInterruptible>true</casualInterruptible>
+  </JobDef>
+  <RimHistory.Core.DynamicPopulation.CivilianScheduleDef>
+    <defName>HRW_CivilianDailySchedule</defName>
+    <label>民间居民日程</label>
+    <wakeHour>6</wakeHour>
+    <workHour>7</workHour>
+    <lunchHour>12</lunchHour>
+    <afternoonWorkHour>13</afternoonWorkHour>
+    <dinnerHour>17</dinnerHour>
+    <leisureHour>18</leisureHour>
+    <homeHour>21</homeHour>
+    <sleepHour>22</sleepHour>
+    <workDuration>2500</workDuration>
+    <combatAlertRadius>35</combatAlertRadius>
+    <combatEmergencyRadius>20</combatEmergencyRadius>
+    <fireAlertRadius>12</fireAlertRadius>
+    <fireEmergencyRadius>6</fireEmergencyRadius>
+  </RimHistory.Core.DynamicPopulation.CivilianScheduleDef>
+</Defs>

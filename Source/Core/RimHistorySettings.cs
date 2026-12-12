@@ -16,6 +16,10 @@ namespace RimHistory
         public bool EnableSettlementDistributionOverlay = false;
         // Open settlement generation is opt-in.
         public bool EnableSettlementMapGeneration = false;
+        public bool EnableCivilianDailyLife = true;
+        public bool EnableCivilianDangerResponse = true;
+        public bool EnableCivilianSocialActivities = true;
+        public bool EnableCivilianWeatherBehavior = true;
         public bool EnableCivilianResidents = true;
         public bool EnableCivilianChildren = true;
         public bool EnableCivilianElders = true;
@@ -39,6 +43,10 @@ namespace RimHistory
             Scribe_Values.Look(ref EnableRegionalSettlementModifiers, "EnableRegionalSettlementModifiers", true);
             Scribe_Values.Look(ref EnableSettlementDistributionOverlay, "EnableSettlementDistributionOverlay", false);
             Scribe_Values.Look(ref EnableSettlementMapGeneration, "EnableSettlementMapGeneration", false);
+            Scribe_Values.Look(ref EnableCivilianDailyLife, "EnableCivilianDailyLife", true);
+            Scribe_Values.Look(ref EnableCivilianDangerResponse, "EnableCivilianDangerResponse", true);
+            Scribe_Values.Look(ref EnableCivilianSocialActivities, "EnableCivilianSocialActivities", true);
+            Scribe_Values.Look(ref EnableCivilianWeatherBehavior, "EnableCivilianWeatherBehavior", true);
             Scribe_Values.Look(ref EnableCivilianResidents, "enableCivilianResidents", true);
             Scribe_Values.Look(ref EnableCivilianChildren, "enableCivilianChildren", true);
             Scribe_Values.Look(ref EnableCivilianElders, "enableCivilianElders", true);
@@ -83,6 +91,10 @@ namespace RimHistory
             listing.Label("聚落地图生成（DPS-003）");
             listing.CheckboxLabeled("启用开放式聚落自动生成", ref EnableSettlementMapGeneration);
             listing.CheckboxLabeled("生成民间居民", ref EnableCivilianResidents);
+            listing.CheckboxLabeled("居民日常活动", ref EnableCivilianDailyLife);
+            listing.CheckboxLabeled("居民主动避险", ref EnableCivilianDangerResponse);
+            listing.CheckboxLabeled("居民社交活动", ref EnableCivilianSocialActivities);
+            listing.CheckboxLabeled("恶劣天气减少户外活动", ref EnableCivilianWeatherBehavior);
             listing.CheckboxLabeled("生成未成年居民（需要生物科技）", ref EnableCivilianChildren);
             listing.CheckboxLabeled("生成老年居民", ref EnableCivilianElders);
             listing.Label("民间人口倍率：" + CivilianPopulationMultiplier.ToString("0.0"));
