@@ -64,6 +64,22 @@ namespace RimHistory.Core.DynamicPopulation
             return true;
         }
 
+        public bool CommitNoPlacement(int tileId, string reason)
+        {
+            CivilianSettlementState state = GetByTile(tileId);
+            if (state == null || state.LifecycleState == SettlementLifecycleState.Generated
+                || state.LifecycleState == SettlementLifecycleState.Reserved) return false;
+            if (!string.IsNullOrWhiteSpace(state.SettlementId)) bySettlementId.Remove(state.SettlementId);
+            state.SettlementId = null;
+            state.SettlementDefName = null;
+            state.GenerationDecision = SettlementGenerationDecision.NoSettlement;
+            state.LifecycleState = SettlementLifecycleState.Undetermined;
+            state.Region = null;
+            state.Facilities = new List<SettlementFacilityRecord>();
+            SettlementLog.Debug("Tile " + tileId + " committed NoSettlement after placement search: " + reason);
+            return true;
+        }
+
         public bool TryReplaceRegion(string settlementId, SettlementRegionRecord region)
         {
             CivilianSettlementState state = GetBySettlementId(settlementId);

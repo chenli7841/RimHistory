@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+  <ThingDef ParentName="Wall">
+    <defName>HRW_ProtectedSettlementWall</defName>
+    <label>古聚落围墙</label>
+    <description>划定古代聚落边界的静态围墙。</description>
+    <selectable>false</selectable>
+    <useHitPoints>false</useHitPoints>
+    <destroyable>false</destroyable>
+  </ThingDef>
+</Defs>

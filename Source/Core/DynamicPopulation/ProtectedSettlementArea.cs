@@ -165,6 +165,12 @@ namespace RimHistory.Core.DynamicPopulation
             return ProtectedArea != null;
         }
 
+        public void ClearRegion()
+        {
+            SettlementState = null;
+            ProtectedArea = null;
+        }
+
         private void RebuildFromWorldRecord()
         {
             if (map == null || map.IsPocketMap || !map.Tile.Valid || Find.World == null) return;

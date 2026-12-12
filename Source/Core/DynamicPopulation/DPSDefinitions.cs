@@ -96,11 +96,18 @@ namespace RimHistory.Core.DynamicPopulation
         public float TargetAreaRatio;
         public bool ExistedBeforeGameStart;
         public float ElapsedYearsAtFounding;
+        public string LayoutProfileDefName;
+        public int LayoutSeed;
+        public int LayoutGenerationVersion;
+        public int ActualArea;
+        public string PlacementType;
         public SettlementRegionRecord Region;
         public List<CivilianResidentRecord> Residents = new List<CivilianResidentRecord>();
+        public List<SettlementFacilityRecord> Facilities = new List<SettlementFacilityRecord>();
 
-        public bool HasSettlement => GenerationDecision == SettlementGenerationDecision.HasSettlement
-            || !string.IsNullOrWhiteSpace(SettlementId);
+        public bool HasSettlement => GenerationDecision != SettlementGenerationDecision.NoSettlement
+            && (GenerationDecision == SettlementGenerationDecision.HasSettlement
+                || !string.IsNullOrWhiteSpace(SettlementId));
 
         public void ExposeData()
         {
@@ -120,10 +127,19 @@ namespace RimHistory.Core.DynamicPopulation
             Scribe_Values.Look(ref TargetAreaRatio, "targetAreaRatio", 0f);
             Scribe_Values.Look(ref ExistedBeforeGameStart, "existedBeforeGameStart", false);
             Scribe_Values.Look(ref ElapsedYearsAtFounding, "elapsedYearsAtFounding", 0f);
+            Scribe_Values.Look(ref LayoutProfileDefName, "layoutProfileDefName");
+            Scribe_Values.Look(ref LayoutSeed, "layoutSeed", 0);
+            Scribe_Values.Look(ref LayoutGenerationVersion, "layoutGenerationVersion", 0);
+            Scribe_Values.Look(ref ActualArea, "actualArea", 0);
+            Scribe_Values.Look(ref PlacementType, "placementType");
             Scribe_Deep.Look(ref Region, "region");
             Scribe_Collections.Look(ref Residents, "residents", LookMode.Deep);
+            Scribe_Collections.Look(ref Facilities, "facilities", LookMode.Deep);
             if (Scribe.mode == LoadSaveMode.PostLoadInit)
+            {
                 Residents = Residents ?? new List<CivilianResidentRecord>();
+                Facilities = Facilities ?? new List<SettlementFacilityRecord>();
+            }
         }
     }
 

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+  <GenStepDef>
+    <defName>HRW_SettlementGeneration</defName>
+    <order>800</order>
+    <genStep Class="RimHistory.Core.DynamicPopulation.GenStep_SettlementGeneration" />
+  </GenStepDef>
+</Defs>

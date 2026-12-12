@@ -14,6 +14,14 @@ namespace RimHistory
         public float SettlementDistributionTimeMultiplier = 1f;
         public bool EnableRegionalSettlementModifiers = true;
         public bool EnableSettlementDistributionOverlay = false;
+        // DPS-003 is opt-in until DPS-004 can enforce the protected area for every game system.
+        public bool EnableSettlementMapGeneration = false;
+        public bool EnableSettlementGenerationPreview = false;
+        public int MaxPlacementCandidates = 64;
+        public bool AllowSettlementSizeDowngrade = true;
+        public bool EnableTerrainAdaptivePlacement = true;
+        public float MinimumMainComponentRetention = 0.80f;
+        public int MinimumPreferredCorridorWidth = 8;
 
         public override void ExposeData()
         {
@@ -26,11 +34,21 @@ namespace RimHistory
             Scribe_Values.Look(ref SettlementDistributionTimeMultiplier, "SettlementDistributionTimeMultiplier", 1f);
             Scribe_Values.Look(ref EnableRegionalSettlementModifiers, "EnableRegionalSettlementModifiers", true);
             Scribe_Values.Look(ref EnableSettlementDistributionOverlay, "EnableSettlementDistributionOverlay", false);
+            Scribe_Values.Look(ref EnableSettlementMapGeneration, "EnableSettlementMapGeneration", false);
+            Scribe_Values.Look(ref EnableSettlementGenerationPreview, "EnableSettlementGenerationPreview", false);
+            Scribe_Values.Look(ref MaxPlacementCandidates, "MaxPlacementCandidates", 64);
+            Scribe_Values.Look(ref AllowSettlementSizeDowngrade, "AllowSettlementSizeDowngrade", true);
+            Scribe_Values.Look(ref EnableTerrainAdaptivePlacement, "EnableTerrainAdaptivePlacement", true);
+            Scribe_Values.Look(ref MinimumMainComponentRetention, "MinimumMainComponentRetention", 0.80f);
+            Scribe_Values.Look(ref MinimumPreferredCorridorWidth, "MinimumPreferredCorridorWidth", 8);
             if (Scribe.mode == LoadSaveMode.PostLoadInit)
             {
                 SettlementAreaMultiplier = Mathf.Clamp(SettlementAreaMultiplier, 0.25f, 3f);
                 SettlementProbabilityMultiplier = Mathf.Clamp(SettlementProbabilityMultiplier, 0f, 2f);
                 SettlementDistributionTimeMultiplier = Mathf.Clamp(SettlementDistributionTimeMultiplier, 0f, 4f);
+                MaxPlacementCandidates = Mathf.Clamp(MaxPlacementCandidates, 1, 256);
+                MinimumMainComponentRetention = Mathf.Clamp(MinimumMainComponentRetention, 0.1f, 1f);
+                MinimumPreferredCorridorWidth = Mathf.Clamp(MinimumPreferredCorridorWidth, 1, 32);
             }
             base.ExposeData();
         }
@@ -53,6 +71,19 @@ namespace RimHistory
             SettlementDistributionTimeMultiplier = listing.Slider(SettlementDistributionTimeMultiplier, 0f, 4f);
             listing.CheckboxLabeled("启用历史区域聚落修正", ref EnableRegionalSettlementModifiers);
             listing.CheckboxLabeled("聚落分布调试覆盖层（预留）", ref EnableSettlementDistributionOverlay);
+            listing.GapLine();
+            listing.Label("聚落地图生成（DPS-003）");
+            listing.CheckboxLabeled("启用聚落自动生成（DPS-004 完成前保持关闭）", ref EnableSettlementMapGeneration);
+            listing.CheckboxLabeled("启用聚落生成预览", ref EnableSettlementGenerationPreview);
+            listing.Label("预览会实际生成静态聚落；DPS-004 完成前，其他游戏机制仍可能进入或影响该区域。");
+            listing.CheckboxLabeled("允许聚落规模降级", ref AllowSettlementSizeDowngrade);
+            listing.CheckboxLabeled("按地形调整选址", ref EnableTerrainAdaptivePlacement);
+            listing.Label("候选区域上限：" + MaxPlacementCandidates);
+            MaxPlacementCandidates = Mathf.RoundToInt(listing.Slider(MaxPlacementCandidates, 1, 256));
+            listing.Label("主连通区域保留率：" + MinimumMainComponentRetention.ToString("P0"));
+            MinimumMainComponentRetention = listing.Slider(MinimumMainComponentRetention, 0.1f, 1f);
+            listing.Label("偏好最小通道宽度：" + MinimumPreferredCorridorWidth + " 格");
+            MinimumPreferredCorridorWidth = Mathf.RoundToInt(listing.Slider(MinimumPreferredCorridorWidth, 1, 32));
             listing.End();
         }
     }
