@@ -17,6 +17,7 @@ namespace RimHistory.Core
         private List<int> psychicSerenityTileIds = new List<int>();
         private List<int> restfulSanctuaryTileIds = new List<int>();
         private List<int> wildlifeSanctuaryTileIds = new List<int>();
+        private List<int> mineralizedForestTileIds = new List<int>();
 
         public EasternZhouLocalTerrainLayoutWorldComponent(World world) : base(world) { }
 
@@ -69,6 +70,18 @@ namespace RimHistory.Core
             foreach (int tileId in tileIds)
                 if (tileId >= 0 && !wildlifeSanctuaryTileIds.Contains(tileId))
                     wildlifeSanctuaryTileIds.Add(tileId);
+        }
+
+        public bool IsMineralizedForestTile(int tileId) =>
+            tileId >= 0 && mineralizedForestTileIds?.Contains(tileId) == true;
+
+        public void AddMineralizedForestTiles(IEnumerable<int> tileIds)
+        {
+            if (tileIds == null) return;
+            if (mineralizedForestTileIds == null) mineralizedForestTileIds = new List<int>();
+            foreach (int tileId in tileIds)
+                if (tileId >= 0 && !mineralizedForestTileIds.Contains(tileId))
+                    mineralizedForestTileIds.Add(tileId);
         }
 
         public void SetClimateOverride(int tileId, bool hasMinimumTemperature, float minimumTemperature,
@@ -226,6 +239,7 @@ namespace RimHistory.Core
             Scribe_Collections.Look(ref psychicSerenityTileIds, "easternZhouPsychicSerenityTileIds", LookMode.Value);
             Scribe_Collections.Look(ref restfulSanctuaryTileIds, "easternZhouRestfulSanctuaryTileIds", LookMode.Value);
             Scribe_Collections.Look(ref wildlifeSanctuaryTileIds, "easternZhouWildlifeSanctuaryTileIds", LookMode.Value);
+            Scribe_Collections.Look(ref mineralizedForestTileIds, "easternZhouMineralizedForestTileIds", LookMode.Value);
             if (Scribe.mode == LoadSaveMode.PostLoadInit)
             {
                 layouts = layouts ?? new List<EasternZhouLocalTerrainLayout>();
@@ -243,6 +257,12 @@ namespace RimHistory.Core
                     .Distinct().ToList();
                 wildlifeSanctuaryTileIds = wildlifeSanctuaryTileIds ?? new List<int>();
                 wildlifeSanctuaryTileIds = wildlifeSanctuaryTileIds.Where(tileId => tileId >= 0)
+                    .Distinct().ToList();
+                mineralizedForestTileIds = mineralizedForestTileIds ?? new List<int>();
+                mineralizedForestTileIds = mineralizedForestTileIds.Where(tileId => tileId >= 0)
+                    .Distinct().ToList();
+                mineralizedForestTileIds = mineralizedForestTileIds ?? new List<int>();
+                mineralizedForestTileIds = mineralizedForestTileIds.Where(tileId => tileId >= 0)
                     .Distinct().ToList();
             }
         }

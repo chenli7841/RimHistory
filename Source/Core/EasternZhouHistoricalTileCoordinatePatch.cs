@@ -56,6 +56,7 @@ namespace RimHistory.Core
             if (worldComponent?.IsPsychicSerenityTile(tileId) == true) specialElements.Add("心灵抚慰");
             if (worldComponent?.IsRestfulSanctuaryTile(tileId) == true) specialElements.Add("安眠之地");
             if (worldComponent?.IsWildlifeSanctuaryTile(tileId) == true) specialElements.Add("动物圣地");
+            if (worldComponent?.IsMineralizedForestTile(tileId) == true) specialElements.Add("矿化森林");
             if (specialElements.Count > 0)
                 __result = (__result ?? string.Empty) + "\n特殊地图元素：" + string.Join("、", specialElements);
         }
