@@ -84,6 +84,7 @@ namespace RimHistory.Core
                 int appliedTerrainTiles = 0;
                 int appliedPsychicSerenityTiles = 0;
                 int appliedRestfulSanctuaryTiles = 0;
+                int appliedWildlifeSanctuaryTiles = 0;
                 HashSet<int> claimedTiles = new HashSet<int>();
                 HashSet<string> unavailableDefs = new HashSet<string>(StringComparer.Ordinal);
                 foreach (XmlNode node in featureNodes)
@@ -160,6 +161,8 @@ namespace RimHistory.Core
                         stableElementId, "PsychicSerenity");
                     appliedRestfulSanctuaryTiles += ApplySpecialMapElementElements(world, memberTiles, entry,
                         stableElementId, "RestfulSanctuary");
+                    appliedWildlifeSanctuaryTiles += ApplySpecialMapElementElements(world, memberTiles, entry,
+                        stableElementId, "WildlifeSanctuary");
                     RecalculateFeatureGeometry(world, feature, memberTiles);
                     restoredFeatures++;
                     restoredTileReferences += memberTiles.Count;
@@ -174,6 +177,7 @@ namespace RimHistory.Core
                     + restoredTileReferences + " tile(s), and applied feature terrain elements to "
                     + appliedTerrainTiles + " tile(s), Psychic Serenity to " + appliedPsychicSerenityTiles
                     + " tile(s), and Restful Sanctuary to " + appliedRestfulSanctuaryTiles
+                    + " tile(s), Wildlife Sanctuary to " + appliedWildlifeSanctuaryTiles
                     + " tile(s) from " + path + "; saved terrain colors were ignored.");
                 return restoredFeatures;
             }
@@ -259,10 +263,13 @@ namespace RimHistory.Core
                 }
                 bool alreadyApplied = elementId == "PsychicSerenity"
                     ? component.IsPsychicSerenityTile(tileId)
-                    : component.IsRestfulSanctuaryTile(tileId);
+                    : elementId == "RestfulSanctuary"
+                        ? component.IsRestfulSanctuaryTile(tileId)
+                        : component.IsWildlifeSanctuaryTile(tileId);
                 if (!selected || alreadyApplied) continue;
                 if (elementId == "PsychicSerenity") component.AddPsychicSerenityTiles(new[] { tileId });
                 else if (elementId == "RestfulSanctuary") component.AddRestfulSanctuaryTiles(new[] { tileId });
+                else if (elementId == "WildlifeSanctuary") component.AddWildlifeSanctuaryTiles(new[] { tileId });
                 else continue;
                 applied++;
             }

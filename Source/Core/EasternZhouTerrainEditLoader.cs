@@ -366,7 +366,8 @@ namespace RimHistory.Core
             {
                 XmlElement entry = node as XmlElement;
                 string elementId = entry?.GetAttribute("elementId").Trim();
-                if (entry == null || (elementId != "PsychicSerenity" && elementId != "RestfulSanctuary"))
+                if (entry == null || (elementId != "PsychicSerenity" && elementId != "RestfulSanctuary"
+                    && elementId != "WildlifeSanctuary"))
                 {
                     skipped++;
                     continue;
@@ -397,10 +398,15 @@ namespace RimHistory.Core
                     alreadyApplied = component.IsPsychicSerenityTile(tileId);
                     component.AddPsychicSerenityTiles(new[] { tileId });
                 }
-                else
+                else if (elementId == "RestfulSanctuary")
                 {
                     alreadyApplied = component.IsRestfulSanctuaryTile(tileId);
                     component.AddRestfulSanctuaryTiles(new[] { tileId });
+                }
+                else
+                {
+                    alreadyApplied = component.IsWildlifeSanctuaryTile(tileId);
+                    component.AddWildlifeSanctuaryTiles(new[] { tileId });
                 }
                 if (!alreadyApplied)
                 {
