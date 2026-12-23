@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+  <ThoughtDef>
+    <defName>HR_PsychicSerenity</defName>
+    <workerClass>RimHistory.Core.ThoughtWorker_PsychicSerenity</workerClass>
+    <stages>
+      <li>
+        <label>心灵抚慰</label>
+        <description>这片土地带来平静而舒适的心境。</description>
+        <baseMoodEffect>6</baseMoodEffect>
+      </li>
+    </stages>
+  </ThoughtDef>
+</Defs>

@@ -49,6 +49,10 @@ namespace RimHistory.Core
                 ?.GetRiverDisplayNames(tileId);
             if (riverNames != null && riverNames.Count > 0)
                 __result = (__result ?? string.Empty) + "\n河流：" + string.Join("、", riverNames);
+
+            if (Find.World.GetComponent<EasternZhouLocalTerrainLayoutWorldComponent>()
+                    ?.IsPsychicSerenityTile(tileId) == true)
+                __result = (__result ?? string.Empty) + "\n特殊地图元素：心灵抚慰";
         }
     }
 

@@ -82,6 +82,7 @@ namespace RimHistory.Core
                 int restoredFeatures = 0;
                 int restoredTileReferences = 0;
                 int appliedTerrainTiles = 0;
+                int appliedPsychicSerenityTiles = 0;
                 HashSet<int> claimedTiles = new HashSet<int>();
                 HashSet<string> unavailableDefs = new HashSet<string>(StringComparer.Ordinal);
                 foreach (XmlNode node in featureNodes)
@@ -152,6 +153,8 @@ namespace RimHistory.Core
                     }
                     appliedTerrainTiles += ApplyTerrainElements(world, memberTiles, entry,
                         string.IsNullOrWhiteSpace(featureId) ? featureDefName + "|" + name : featureId);
+                    appliedPsychicSerenityTiles += ApplyPsychicSerenityElements(world, memberTiles, entry,
+                        string.IsNullOrWhiteSpace(featureId) ? featureDefName + "|" + name : featureId);
                     RecalculateFeatureGeometry(world, feature, memberTiles);
                     restoredFeatures++;
                     restoredTileReferences += memberTiles.Count;
@@ -164,7 +167,8 @@ namespace RimHistory.Core
                 }
                 Log.Message("[RimHistory] Restored " + restoredFeatures + " native world feature label(s) across "
                     + restoredTileReferences + " tile(s), and applied feature terrain elements to "
-                    + appliedTerrainTiles + " tile(s) from " + path + "; saved terrain colors were ignored.");
+                    + appliedTerrainTiles + " tile(s) and Psychic Serenity to " + appliedPsychicSerenityTiles
+                    + " tile(s) from " + path + "; saved terrain colors were ignored.");
                 return restoredFeatures;
             }
             catch (Exception exception)
@@ -215,6 +219,38 @@ namespace RimHistory.Core
                 mutators.Add(chosen);
                 tile.mutatorsNullable = mutators;
                 tile.hilliness = chosen.defName == "Plateau" ? Hilliness.Flat : Hilliness.Mountainous;
+                applied++;
+            }
+            return applied;
+        }
+
+        private static int ApplyPsychicSerenityElements(World world, List<int> tileIds,
+            XmlElement featureEntry, string stableFeatureId)
+        {
+            XmlNodeList nodes = featureEntry?.SelectNodes("Element[@optionDefName='PsychicSerenity']");
+            if (nodes == null || nodes.Count == 0) return 0;
+            EasternZhouLocalTerrainLayoutWorldComponent component =
+                world.GetComponent<EasternZhouLocalTerrainLayoutWorldComponent>();
+            if (component == null) return 0;
+
+            int applied = 0;
+            foreach (int tileId in tileIds)
+            {
+                bool selected = false;
+                foreach (XmlNode node in nodes)
+                {
+                    XmlElement element = node as XmlElement;
+                    if (element == null) continue;
+                    if (!float.TryParse(element.GetAttribute("chance"), NumberStyles.Float,
+                        Invariant, out float chance)) chance = 1f;
+                    if (float.IsNaN(chance) || float.IsInfinity(chance) || chance <= 0f) continue;
+                    chance = Mathf.Clamp01(chance);
+                    System.Random random = new System.Random(CreateTerrainSeed(world, tileId,
+                        stableFeatureId + "|PsychicSerenity|" + nodes.Count));
+                    if (random.NextDouble() <= chance) { selected = true; break; }
+                }
+                if (!selected || component.IsPsychicSerenityTile(tileId)) continue;
+                component.AddPsychicSerenityTiles(new[] { tileId });
                 applied++;
             }
             return applied;

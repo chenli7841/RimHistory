@@ -14,6 +14,7 @@ namespace RimHistory.Core
         private List<EasternZhouLocalTerrainLayout> layouts = new List<EasternZhouLocalTerrainLayout>();
         private List<EasternZhouRiverTileName> riverTileNames = new List<EasternZhouRiverTileName>();
         private List<EasternZhouTileClimateOverride> climateOverrides = new List<EasternZhouTileClimateOverride>();
+        private List<int> psychicSerenityTileIds = new List<int>();
 
         public EasternZhouLocalTerrainLayoutWorldComponent(World world) : base(world) { }
 
@@ -31,6 +32,18 @@ namespace RimHistory.Core
 
         internal IEnumerable<EasternZhouTileClimateOverride> GetClimateOverrides() =>
             climateOverrides ?? new List<EasternZhouTileClimateOverride>();
+
+        public bool IsPsychicSerenityTile(int tileId) =>
+            tileId >= 0 && psychicSerenityTileIds?.Contains(tileId) == true;
+
+        public void AddPsychicSerenityTiles(IEnumerable<int> tileIds)
+        {
+            if (tileIds == null) return;
+            if (psychicSerenityTileIds == null) psychicSerenityTileIds = new List<int>();
+            foreach (int tileId in tileIds)
+                if (tileId >= 0 && !psychicSerenityTileIds.Contains(tileId))
+                    psychicSerenityTileIds.Add(tileId);
+        }
 
         public void SetClimateOverride(int tileId, bool hasMinimumTemperature, float minimumTemperature,
             bool hasMaximumTemperature, float maximumTemperature)
@@ -184,6 +197,7 @@ namespace RimHistory.Core
             Scribe_Collections.Look(ref layouts, "easternZhouLocalTerrainLayouts", LookMode.Deep);
             Scribe_Collections.Look(ref riverTileNames, "easternZhouRiverTileNames", LookMode.Deep);
             Scribe_Collections.Look(ref climateOverrides, "easternZhouTileClimateOverrides", LookMode.Deep);
+            Scribe_Collections.Look(ref psychicSerenityTileIds, "easternZhouPsychicSerenityTileIds", LookMode.Value);
             if (Scribe.mode == LoadSaveMode.PostLoadInit)
             {
                 layouts = layouts ?? new List<EasternZhouLocalTerrainLayout>();
@@ -193,6 +207,9 @@ namespace RimHistory.Core
                     || string.IsNullOrWhiteSpace(item.DisplayName));
                 climateOverrides = climateOverrides ?? new List<EasternZhouTileClimateOverride>();
                 climateOverrides.RemoveAll(item => item == null || !item.IsValid);
+                psychicSerenityTileIds = psychicSerenityTileIds ?? new List<int>();
+                psychicSerenityTileIds = psychicSerenityTileIds.Where(tileId => tileId >= 0)
+                    .Distinct().ToList();
             }
         }
     }
