@@ -1,5 +1,6 @@
 using HarmonyLib;
 using RimWorld.Planet;
+using System.Collections.Generic;
 using System.Globalization;
 using UnityEngine;
 using Verse;
@@ -50,9 +51,12 @@ namespace RimHistory.Core
             if (riverNames != null && riverNames.Count > 0)
                 __result = (__result ?? string.Empty) + "\n河流：" + string.Join("、", riverNames);
 
-            if (Find.World.GetComponent<EasternZhouLocalTerrainLayoutWorldComponent>()
-                    ?.IsPsychicSerenityTile(tileId) == true)
-                __result = (__result ?? string.Empty) + "\n特殊地图元素：心灵抚慰";
+            var worldComponent = Find.World.GetComponent<EasternZhouLocalTerrainLayoutWorldComponent>();
+            List<string> specialElements = new List<string>();
+            if (worldComponent?.IsPsychicSerenityTile(tileId) == true) specialElements.Add("心灵抚慰");
+            if (worldComponent?.IsRestfulSanctuaryTile(tileId) == true) specialElements.Add("安眠之地");
+            if (specialElements.Count > 0)
+                __result = (__result ?? string.Empty) + "\n特殊地图元素：" + string.Join("、", specialElements);
         }
     }
 

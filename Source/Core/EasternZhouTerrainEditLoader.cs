@@ -365,7 +365,8 @@ namespace RimHistory.Core
             foreach (XmlNode node in entries ?? new XmlDocument().ChildNodes)
             {
                 XmlElement entry = node as XmlElement;
-                if (entry == null || entry.GetAttribute("elementId").Trim() != "PsychicSerenity")
+                string elementId = entry?.GetAttribute("elementId").Trim();
+                if (entry == null || (elementId != "PsychicSerenity" && elementId != "RestfulSanctuary"))
                 {
                     skipped++;
                     continue;
@@ -390,12 +391,21 @@ namespace RimHistory.Core
                     continue;
                 }
 
-                bool alreadyApplied = component.IsPsychicSerenityTile(tileId);
-                component.AddPsychicSerenityTiles(new[] { tileId });
+                bool alreadyApplied;
+                if (elementId == "PsychicSerenity")
+                {
+                    alreadyApplied = component.IsPsychicSerenityTile(tileId);
+                    component.AddPsychicSerenityTiles(new[] { tileId });
+                }
+                else
+                {
+                    alreadyApplied = component.IsRestfulSanctuaryTile(tileId);
+                    component.AddRestfulSanctuaryTiles(new[] { tileId });
+                }
                 if (!alreadyApplied)
                 {
                     applied++;
-                    Log.Message("[RimHistory] Applied PsychicSerenity from exported Tile "
+                    Log.Message("[RimHistory] Applied " + elementId + " from exported Tile "
                         + entry.GetAttribute("tileIdAtExport") + " to world Tile " + tileId + ".");
                 }
             }

@@ -15,6 +15,7 @@ namespace RimHistory.Core
         private List<EasternZhouRiverTileName> riverTileNames = new List<EasternZhouRiverTileName>();
         private List<EasternZhouTileClimateOverride> climateOverrides = new List<EasternZhouTileClimateOverride>();
         private List<int> psychicSerenityTileIds = new List<int>();
+        private List<int> restfulSanctuaryTileIds = new List<int>();
 
         public EasternZhouLocalTerrainLayoutWorldComponent(World world) : base(world) { }
 
@@ -43,6 +44,18 @@ namespace RimHistory.Core
             foreach (int tileId in tileIds)
                 if (tileId >= 0 && !psychicSerenityTileIds.Contains(tileId))
                     psychicSerenityTileIds.Add(tileId);
+        }
+
+        public bool IsRestfulSanctuaryTile(int tileId) =>
+            tileId >= 0 && restfulSanctuaryTileIds?.Contains(tileId) == true;
+
+        public void AddRestfulSanctuaryTiles(IEnumerable<int> tileIds)
+        {
+            if (tileIds == null) return;
+            if (restfulSanctuaryTileIds == null) restfulSanctuaryTileIds = new List<int>();
+            foreach (int tileId in tileIds)
+                if (tileId >= 0 && !restfulSanctuaryTileIds.Contains(tileId))
+                    restfulSanctuaryTileIds.Add(tileId);
         }
 
         public void SetClimateOverride(int tileId, bool hasMinimumTemperature, float minimumTemperature,
@@ -198,6 +211,7 @@ namespace RimHistory.Core
             Scribe_Collections.Look(ref riverTileNames, "easternZhouRiverTileNames", LookMode.Deep);
             Scribe_Collections.Look(ref climateOverrides, "easternZhouTileClimateOverrides", LookMode.Deep);
             Scribe_Collections.Look(ref psychicSerenityTileIds, "easternZhouPsychicSerenityTileIds", LookMode.Value);
+            Scribe_Collections.Look(ref restfulSanctuaryTileIds, "easternZhouRestfulSanctuaryTileIds", LookMode.Value);
             if (Scribe.mode == LoadSaveMode.PostLoadInit)
             {
                 layouts = layouts ?? new List<EasternZhouLocalTerrainLayout>();
@@ -209,6 +223,9 @@ namespace RimHistory.Core
                 climateOverrides.RemoveAll(item => item == null || !item.IsValid);
                 psychicSerenityTileIds = psychicSerenityTileIds ?? new List<int>();
                 psychicSerenityTileIds = psychicSerenityTileIds.Where(tileId => tileId >= 0)
+                    .Distinct().ToList();
+                restfulSanctuaryTileIds = restfulSanctuaryTileIds ?? new List<int>();
+                restfulSanctuaryTileIds = restfulSanctuaryTileIds.Where(tileId => tileId >= 0)
                     .Distinct().ToList();
             }
         }
