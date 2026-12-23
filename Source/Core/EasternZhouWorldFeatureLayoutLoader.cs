@@ -86,6 +86,7 @@ namespace RimHistory.Core
                 int appliedRestfulSanctuaryTiles = 0;
                 int appliedWildlifeSanctuaryTiles = 0;
                 int appliedMineralizedForestTiles = 0;
+                int appliedRareFaunaHabitatTiles = 0;
                 HashSet<int> claimedTiles = new HashSet<int>();
                 HashSet<string> unavailableDefs = new HashSet<string>(StringComparer.Ordinal);
                 foreach (XmlNode node in featureNodes)
@@ -166,6 +167,8 @@ namespace RimHistory.Core
                         stableElementId, "WildlifeSanctuary");
                     appliedMineralizedForestTiles += ApplySpecialMapElementElements(world, memberTiles, entry,
                         stableElementId, "MineralizedForest");
+                    appliedRareFaunaHabitatTiles += ApplySpecialMapElementElements(world, memberTiles, entry,
+                        stableElementId, "RareFaunaHabitat");
                     RecalculateFeatureGeometry(world, feature, memberTiles);
                     restoredFeatures++;
                     restoredTileReferences += memberTiles.Count;
@@ -182,6 +185,7 @@ namespace RimHistory.Core
                     + " tile(s), and Restful Sanctuary to " + appliedRestfulSanctuaryTiles
                     + " tile(s), Wildlife Sanctuary to " + appliedWildlifeSanctuaryTiles
                       + " tile(s), Mineralized Forest to " + appliedMineralizedForestTiles
+                    + " tile(s), Rare Fauna Habitat to " + appliedRareFaunaHabitatTiles
                     + " tile(s) from " + path + "; saved terrain colors were ignored.");
                 return restoredFeatures;
             }
@@ -271,12 +275,15 @@ namespace RimHistory.Core
                         ? component.IsRestfulSanctuaryTile(tileId)
                         : elementId == "WildlifeSanctuary"
                             ? component.IsWildlifeSanctuaryTile(tileId)
-                            : component.IsMineralizedForestTile(tileId);
+                            : elementId == "MineralizedForest"
+                                ? component.IsMineralizedForestTile(tileId)
+                                : component.IsRareFaunaHabitatTile(tileId);
                 if (!selected || alreadyApplied) continue;
                 if (elementId == "PsychicSerenity") component.AddPsychicSerenityTiles(new[] { tileId });
                 else if (elementId == "RestfulSanctuary") component.AddRestfulSanctuaryTiles(new[] { tileId });
                 else if (elementId == "WildlifeSanctuary") component.AddWildlifeSanctuaryTiles(new[] { tileId });
                 else if (elementId == "MineralizedForest") component.AddMineralizedForestTiles(new[] { tileId });
+                else if (elementId == "RareFaunaHabitat") component.AddRareFaunaHabitatTiles(new[] { tileId });
                 else continue;
                 applied++;
             }

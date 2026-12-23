@@ -367,7 +367,8 @@ namespace RimHistory.Core
                 XmlElement entry = node as XmlElement;
                 string elementId = entry?.GetAttribute("elementId").Trim();
                 if (entry == null || (elementId != "PsychicSerenity" && elementId != "RestfulSanctuary"
-                    && elementId != "WildlifeSanctuary" && elementId != "MineralizedForest"))
+                    && elementId != "WildlifeSanctuary" && elementId != "MineralizedForest"
+                    && elementId != "RareFaunaHabitat"))
                 {
                     skipped++;
                     continue;
@@ -407,6 +408,11 @@ namespace RimHistory.Core
                 {
                     alreadyApplied = component.IsMineralizedForestTile(tileId);
                     component.AddMineralizedForestTiles(new[] { tileId });
+                }
+                else if (elementId == "RareFaunaHabitat")
+                {
+                    alreadyApplied = component.IsRareFaunaHabitatTile(tileId);
+                    component.AddRareFaunaHabitatTiles(new[] { tileId });
                 }
                 else
                 {
