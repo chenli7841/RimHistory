@@ -39,13 +39,11 @@ namespace RimHistory.Core
                 XmlNodeList entries = root.SelectNodes("TerrainOverride");
                 XmlNodeList biomeEntries = root.SelectNodes("BiomeOverride");
                 XmlNodeList tileMutatorEntries = root.SelectNodes("TileMutatorOverride");
-                XmlNodeList specialMapElementEntries = root.SelectNodes("TileSpecialMapElement");
                 XmlNodeList riverEntries = root.SelectNodes("RiverPath");
                 XmlNodeList localTerrainEntries = root.SelectNodes("LocalTerrainLayout");
                 if ((entries == null || entries.Count == 0)
                     && (biomeEntries == null || biomeEntries.Count == 0)
                     && (tileMutatorEntries == null || tileMutatorEntries.Count == 0)
-                    && (specialMapElementEntries == null || specialMapElementEntries.Count == 0)
                     && (riverEntries == null || riverEntries.Count == 0)
                     && (localTerrainEntries == null || localTerrainEntries.Count == 0))
                 {
@@ -93,8 +91,6 @@ namespace RimHistory.Core
                     biomeEntries, out int skippedBiomes);
                 int appliedTileMutators = ApplyTileMutatorOverrides(world, settings, projection, tileIndex,
                     tileMutatorEntries, out int skippedTileMutators);
-                int appliedSpecialMapElements = ApplyTileSpecialMapElements(world, settings, projection,
-                    tileIndex, specialMapElementEntries, out int skippedSpecialMapElements);
                 int appliedLocalLayouts = ApplyLocalTerrainLayouts(world, settings, projection, tileIndex,
                     localTerrainEntries, out int skippedLocalLayouts);
                 int appliedRivers = ApplyRiverPaths(world, settings, projection, tileIndex,
@@ -104,14 +100,13 @@ namespace RimHistory.Core
 
                 Log.Message("[RimHistory] Applied " + applied + " terrain override(s), "
                     + appliedBiomes + " biome override(s), " + appliedTileMutators
-                    + " tile mutator override(s), " + appliedSpecialMapElements
-                    + " special map element(s), " + appliedLocalLayouts
+                    + " tile mutator override(s), " + appliedLocalLayouts
                     + " local tile mountain layout(s), and "
                     + appliedRivers + " river path(s) from the Eastern Zhou map edit file"
-                    + (skipped + skippedBiomes + skippedTileMutators + skippedSpecialMapElements
+                    + (skipped + skippedBiomes + skippedTileMutators
                         + skippedLocalLayouts + skippedRivers == 0 ? "." : "; skipped "
                         + skipped + " terrain, " + skippedBiomes + " biome, " + skippedTileMutators
-                        + " tile mutator, " + skippedSpecialMapElements + " special map element, " + skippedLocalLayouts
+                    + " tile mutator, " + skippedLocalLayouts
                         + " local layout, and " + skippedRivers + " river entry(s)."));
             }
             catch (Exception exception)

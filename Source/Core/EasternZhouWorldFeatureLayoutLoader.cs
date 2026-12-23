@@ -82,15 +82,6 @@ namespace RimHistory.Core
                 int restoredFeatures = 0;
                 int restoredTileReferences = 0;
                 int appliedTerrainTiles = 0;
-                int appliedPsychicSerenityTiles = 0;
-                int appliedRestfulSanctuaryTiles = 0;
-                int appliedWildlifeSanctuaryTiles = 0;
-                int appliedMineralizedForestTiles = 0;
-                int appliedRareFaunaHabitatTiles = 0;
-                int appliedPerpetualShieldTiles = 0;
-                int appliedEternalTornadoTiles = 0;
-                int appliedMeteorConvergenceTiles = 0;
-                int appliedPsychicSanctuaryTiles = 0;
                 HashSet<int> claimedTiles = new HashSet<int>();
                 HashSet<string> unavailableDefs = new HashSet<string>(StringComparer.Ordinal);
                 foreach (XmlNode node in featureNodes)
@@ -161,26 +152,6 @@ namespace RimHistory.Core
                     }
                     appliedTerrainTiles += ApplyTerrainElements(world, memberTiles, entry,
                         string.IsNullOrWhiteSpace(featureId) ? featureDefName + "|" + name : featureId);
-                    string stableElementId = string.IsNullOrWhiteSpace(featureId)
-                        ? featureDefName + "|" + name : featureId;
-                    appliedPsychicSerenityTiles += ApplySpecialMapElementElements(world, memberTiles, entry,
-                        stableElementId, "PsychicSerenity");
-                    appliedRestfulSanctuaryTiles += ApplySpecialMapElementElements(world, memberTiles, entry,
-                        stableElementId, "RestfulSanctuary");
-                    appliedWildlifeSanctuaryTiles += ApplySpecialMapElementElements(world, memberTiles, entry,
-                        stableElementId, "WildlifeSanctuary");
-                    appliedMineralizedForestTiles += ApplySpecialMapElementElements(world, memberTiles, entry,
-                        stableElementId, "MineralizedForest");
-                    appliedRareFaunaHabitatTiles += ApplySpecialMapElementElements(world, memberTiles, entry,
-                        stableElementId, "RareFaunaHabitat");
-                    appliedPerpetualShieldTiles += ApplySpecialMapElementElements(world, memberTiles, entry,
-                        stableElementId, "PerpetualShield");
-                    appliedEternalTornadoTiles += ApplySpecialMapElementElements(world, memberTiles, entry,
-                        stableElementId, "EternalTornado");
-                    appliedMeteorConvergenceTiles += ApplySpecialMapElementElements(world, memberTiles, entry,
-                        stableElementId, "MeteorConvergence");
-                    appliedPsychicSanctuaryTiles += ApplySpecialMapElementElements(world, memberTiles, entry,
-                        stableElementId, "PsychicSanctuary");
                     RecalculateFeatureGeometry(world, feature, memberTiles);
                     restoredFeatures++;
                     restoredTileReferences += memberTiles.Count;
@@ -193,16 +164,7 @@ namespace RimHistory.Core
                 }
                 Log.Message("[RimHistory] Restored " + restoredFeatures + " native world feature label(s) across "
                     + restoredTileReferences + " tile(s), and applied feature terrain elements to "
-                    + appliedTerrainTiles + " tile(s), Psychic Serenity to " + appliedPsychicSerenityTiles
-                    + " tile(s), and Restful Sanctuary to " + appliedRestfulSanctuaryTiles
-                    + " tile(s), Wildlife Sanctuary to " + appliedWildlifeSanctuaryTiles
-                      + " tile(s), Mineralized Forest to " + appliedMineralizedForestTiles
-                    + " tile(s), Rare Fauna Habitat to " + appliedRareFaunaHabitatTiles
-                    + " tile(s), Perpetual Shield to " + appliedPerpetualShieldTiles
-                    + " tile(s), Eternal Tornado to " + appliedEternalTornadoTiles
-                    + " tile(s), Meteor Convergence to " + appliedMeteorConvergenceTiles
-                    + " tile(s), Psychic Sanctuary to " + appliedPsychicSanctuaryTiles
-                    + " tile(s) from " + path + "; saved terrain colors were ignored.");
+                    + appliedTerrainTiles + " tile(s) from " + path + "; saved terrain colors were ignored.");
                 return restoredFeatures;
             }
             catch (Exception exception)

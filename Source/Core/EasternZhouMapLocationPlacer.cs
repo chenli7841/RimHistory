@@ -1,6 +1,7 @@
 using RimWorld;
 using RimWorld.Planet;
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using UnityEngine;
@@ -38,6 +39,7 @@ namespace RimHistory.Core
             AzimuthalEquidistantProjection projection = new AzimuthalEquidistantProjection(
                 settings.centerLatitude, settings.centerLongitude);
             int placed = 0;
+            HashSet<int> randomizedPassTiles = new HashSet<int>();
             Log.Message("[RimHistory] Reading " + settings.locations.Count + " XML map location(s) from settings Def '"
                 + settings.defName + "'.");
             foreach (EasternZhouMapLocation location in settings.locations)
@@ -45,7 +47,7 @@ namespace RimHistory.Core
                 if (location == null) continue;
                 try
                 {
-                    if (PlaceOne(world, settings, projection, location)) placed++;
+                    if (PlaceOne(world, settings, projection, location, randomizedPassTiles)) placed++;
                 }
                 catch (Exception exception)
                 {
@@ -57,7 +59,8 @@ namespace RimHistory.Core
         }
 
         private static bool PlaceOne(World world, EasternZhouWorldMapSettingsDef settings,
-            AzimuthalEquidistantProjection projection, EasternZhouMapLocation location)
+            AzimuthalEquidistantProjection projection, EasternZhouMapLocation location,
+            HashSet<int> randomizedPassTiles)
         {
             var projected = projection.Project(location.latitude, location.longitude);
             var gameCoordinate = projection.Unproject(
@@ -67,6 +70,8 @@ namespace RimHistory.Core
 
             if (location.renderAsMapOverlay)
             {
+                if (randomizedPassTiles.Add(tileId))
+                    EasternZhouPassSpecialMapElementAssigner.Assign(world, tileId, location.defName);
                 Log.Message("[RimHistory] Registered tile overlay '" + location.label
                     + "' at tile " + tileId + ".");
                 return true;

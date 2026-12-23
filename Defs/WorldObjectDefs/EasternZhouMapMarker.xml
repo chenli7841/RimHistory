@@ -88,4 +88,15 @@
     <expandingIconPriority>80</expandingIconPriority>
     <canHaveMap>true</canHaveMap>
   </WorldObjectDef>
+  <WorldObjectDef>
+    <defName>HR_MapMarker_MountainPass</defName>
+    <label>关隘</label>
+    <description>Eastern Zhou mountain pass marker.</description>
+    <worldObjectClass>RimHistory.Core.EasternZhouMapMarker</worldObjectClass>
+    <texture>World/HR/MountainPeak</texture>
+    <expandingIcon>true</expandingIcon>
+    <expandingIconTexture>World/WorldObjects/Expanding/MountainPeak</expandingIconTexture>
+    <expandingIconPriority>80</expandingIconPriority>
+    <canHaveMap>false</canHaveMap>
+  </WorldObjectDef>
 </Defs>
