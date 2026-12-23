@@ -21,6 +21,7 @@ namespace RimHistory.Core
         private List<int> rareFaunaHabitatTileIds = new List<int>();
         private List<int> perpetualShieldTileIds = new List<int>();
         private List<int> eternalTornadoTileIds = new List<int>();
+        private List<int> meteorConvergenceTileIds = new List<int>();
 
         public EasternZhouLocalTerrainLayoutWorldComponent(World world) : base(world) { }
 
@@ -121,6 +122,18 @@ namespace RimHistory.Core
             foreach (int tileId in tileIds)
                 if (tileId >= 0 && !eternalTornadoTileIds.Contains(tileId))
                     eternalTornadoTileIds.Add(tileId);
+        }
+
+        public bool IsMeteorConvergenceTile(int tileId) =>
+            tileId >= 0 && meteorConvergenceTileIds?.Contains(tileId) == true;
+
+        public void AddMeteorConvergenceTiles(IEnumerable<int> tileIds)
+        {
+            if (tileIds == null) return;
+            if (meteorConvergenceTileIds == null) meteorConvergenceTileIds = new List<int>();
+            foreach (int tileId in tileIds)
+                if (tileId >= 0 && !meteorConvergenceTileIds.Contains(tileId))
+                    meteorConvergenceTileIds.Add(tileId);
         }
 
         public void SetClimateOverride(int tileId, bool hasMinimumTemperature, float minimumTemperature,
@@ -282,6 +295,7 @@ namespace RimHistory.Core
             Scribe_Collections.Look(ref rareFaunaHabitatTileIds, "easternZhouRareFaunaHabitatTileIds", LookMode.Value);
             Scribe_Collections.Look(ref perpetualShieldTileIds, "easternZhouPerpetualShieldTileIds", LookMode.Value);
             Scribe_Collections.Look(ref eternalTornadoTileIds, "easternZhouEternalTornadoTileIds", LookMode.Value);
+            Scribe_Collections.Look(ref meteorConvergenceTileIds, "easternZhouMeteorConvergenceTileIds", LookMode.Value);
             if (Scribe.mode == LoadSaveMode.PostLoadInit)
             {
                 layouts = layouts ?? new List<EasternZhouLocalTerrainLayout>();
@@ -311,6 +325,9 @@ namespace RimHistory.Core
                     .Distinct().ToList();
                 eternalTornadoTileIds = eternalTornadoTileIds ?? new List<int>();
                 eternalTornadoTileIds = eternalTornadoTileIds.Where(tileId => tileId >= 0)
+                    .Distinct().ToList();
+                meteorConvergenceTileIds = meteorConvergenceTileIds ?? new List<int>();
+                meteorConvergenceTileIds = meteorConvergenceTileIds.Where(tileId => tileId >= 0)
                     .Distinct().ToList();
                 mineralizedForestTileIds = mineralizedForestTileIds ?? new List<int>();
                 mineralizedForestTileIds = mineralizedForestTileIds.Where(tileId => tileId >= 0)
