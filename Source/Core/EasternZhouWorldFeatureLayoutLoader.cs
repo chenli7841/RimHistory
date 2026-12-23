@@ -88,6 +88,7 @@ namespace RimHistory.Core
                 int appliedMineralizedForestTiles = 0;
                 int appliedRareFaunaHabitatTiles = 0;
                 int appliedPerpetualShieldTiles = 0;
+                int appliedEternalTornadoTiles = 0;
                 HashSet<int> claimedTiles = new HashSet<int>();
                 HashSet<string> unavailableDefs = new HashSet<string>(StringComparer.Ordinal);
                 foreach (XmlNode node in featureNodes)
@@ -172,6 +173,8 @@ namespace RimHistory.Core
                         stableElementId, "RareFaunaHabitat");
                     appliedPerpetualShieldTiles += ApplySpecialMapElementElements(world, memberTiles, entry,
                         stableElementId, "PerpetualShield");
+                    appliedEternalTornadoTiles += ApplySpecialMapElementElements(world, memberTiles, entry,
+                        stableElementId, "EternalTornado");
                     RecalculateFeatureGeometry(world, feature, memberTiles);
                     restoredFeatures++;
                     restoredTileReferences += memberTiles.Count;
@@ -190,6 +193,7 @@ namespace RimHistory.Core
                       + " tile(s), Mineralized Forest to " + appliedMineralizedForestTiles
                     + " tile(s), Rare Fauna Habitat to " + appliedRareFaunaHabitatTiles
                     + " tile(s), Perpetual Shield to " + appliedPerpetualShieldTiles
+                    + " tile(s), Eternal Tornado to " + appliedEternalTornadoTiles
                     + " tile(s) from " + path + "; saved terrain colors were ignored.");
                 return restoredFeatures;
             }
@@ -283,7 +287,9 @@ namespace RimHistory.Core
                                 ? component.IsMineralizedForestTile(tileId)
                                 : elementId == "RareFaunaHabitat"
                                     ? component.IsRareFaunaHabitatTile(tileId)
-                                    : component.IsPerpetualShieldTile(tileId);
+                                    : elementId == "PerpetualShield"
+                                        ? component.IsPerpetualShieldTile(tileId)
+                                        : component.IsEternalTornadoTile(tileId);
                 if (!selected || alreadyApplied) continue;
                 if (elementId == "PsychicSerenity") component.AddPsychicSerenityTiles(new[] { tileId });
                 else if (elementId == "RestfulSanctuary") component.AddRestfulSanctuaryTiles(new[] { tileId });
@@ -291,6 +297,7 @@ namespace RimHistory.Core
                 else if (elementId == "MineralizedForest") component.AddMineralizedForestTiles(new[] { tileId });
                 else if (elementId == "RareFaunaHabitat") component.AddRareFaunaHabitatTiles(new[] { tileId });
                 else if (elementId == "PerpetualShield") component.AddPerpetualShieldTiles(new[] { tileId });
+                else if (elementId == "EternalTornado") component.AddEternalTornadoTiles(new[] { tileId });
                 else continue;
                 applied++;
             }
