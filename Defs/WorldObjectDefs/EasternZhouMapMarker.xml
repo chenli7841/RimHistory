@@ -34,6 +34,50 @@
     <canHaveMap>false</canHaveMap>
   </WorldObjectDef>
   <WorldObjectDef>
+    <defName>HR_MapMarker_Insect</defName>
+    <label>虫巢据点示例</label>
+    <description>Historical map marker for a insect.</description>
+    <worldObjectClass>RimHistory.Core.EasternZhouMapMarker</worldObjectClass>
+    <texture>World/WorldObjects/DefaultSettlement</texture>
+    <expandingIcon>true</expandingIcon>
+    <expandingIconTexture>World/WorldObjects/Expanding/Insects</expandingIconTexture>
+    <expandingIconPriority>80</expandingIconPriority>
+    <canHaveMap>true</canHaveMap>
+  </WorldObjectDef>
+  <WorldObjectDef>
+    <defName>HR_MapMarker_EmpireCity</defName>
+    <label>帝国据点示例</label>
+    <description>Historical map marker for a empire city.</description>
+    <worldObjectClass>RimHistory.Core.EasternZhouMapMarker</worldObjectClass>
+    <texture>World/WorldObjects/DefaultSettlement</texture>
+    <expandingIcon>true</expandingIcon>
+    <expandingIconTexture>World/WorldObjects/Expanding/Empire</expandingIconTexture>
+    <expandingIconPriority>80</expandingIconPriority>
+    <canHaveMap>true</canHaveMap>
+  </WorldObjectDef>
+  <WorldObjectDef>
+    <defName>HR_MapMarker_MechanoidsCity</defName>
+    <label>机械族据点示例</label>
+    <description>Historical map marker for a Mechanoids city.</description>
+    <worldObjectClass>RimHistory.Core.EasternZhouMapMarker</worldObjectClass>
+    <texture>World/WorldObjects/DefaultSettlement</texture>
+    <expandingIcon>true</expandingIcon>
+    <expandingIconTexture>World/WorldObjects/Expanding/Mechanoids</expandingIconTexture>
+    <expandingIconPriority>80</expandingIconPriority>
+    <canHaveMap>true</canHaveMap>
+  </WorldObjectDef>
+  <WorldObjectDef>
+    <defName>HR_MapMarker_PirateOutpost</defName>
+    <label>海盗据点示例</label>
+    <description>Historical map marker for a Pirate Outpost.</description>
+    <worldObjectClass>RimHistory.Core.EasternZhouMapMarker</worldObjectClass>
+    <texture>World/WorldObjects/DefaultSettlement</texture>
+    <expandingIcon>true</expandingIcon>
+    <expandingIconTexture>World/WorldObjects/Expanding/PirateOutpost</expandingIconTexture>
+    <expandingIconPriority>80</expandingIconPriority>
+    <canHaveMap>true</canHaveMap>
+  </WorldObjectDef>
+  <WorldObjectDef>
     <defName>HR_MapMarker_MountainPeak</defName>
     <label>山峰</label>
     <description>Named mountain peak or historically significant mountain landmark.</description>
@@ -42,6 +86,6 @@
     <expandingIcon>true</expandingIcon>
     <expandingIconTexture>World/WorldObjects/Expanding/MountainPeak</expandingIconTexture>
     <expandingIconPriority>80</expandingIconPriority>
-    <canHaveMap>false</canHaveMap>
+    <canHaveMap>true</canHaveMap>
   </WorldObjectDef>
 </Defs>

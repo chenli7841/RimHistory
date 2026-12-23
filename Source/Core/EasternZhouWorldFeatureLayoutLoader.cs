@@ -18,8 +18,11 @@ namespace RimHistory.Core
         private const string ScenarioId = "HR_Scenario_EasternZhou_770BCE";
         private const int MaximumFeatures = 10000;
         private const int MaximumTileReferences = 200000;
+        private const int MaximumElementsPerFeature = 64;
         private const double MaximumTileDistanceDegrees = 5d;
         private static readonly CultureInfo Invariant = CultureInfo.InvariantCulture;
+        private static readonly HashSet<string> FeatureTerrainMutators = new HashSet<string>(StringComparer.Ordinal)
+        { "Valley", "Chasm", "Cliffs", "Hollow", "Basin", "Plateau", "Cavern" };
         private static World pendingLabelRefreshWorld;
 
         public static int Apply(World world, EasternZhouWorldMapSettingsDef mapSettings)
@@ -52,7 +55,7 @@ namespace RimHistory.Core
                 XmlElement root = document.DocumentElement;
                 if (root == null || root.Name != "HistoricalWorldFeatureLayouts"
                     || !int.TryParse(root.GetAttribute("schemaVersion"), NumberStyles.Integer, Invariant, out int schemaVersion)
-                    || schemaVersion < 1 || schemaVersion > 2
+                    || schemaVersion < 1 || schemaVersion > 3
                     || root.GetAttribute("scenarioId") != ScenarioId)
                     throw new InvalidDataException("Feature layout schema or scenario ID does not match.");
 
@@ -61,7 +64,12 @@ namespace RimHistory.Core
                     throw new InvalidDataException("Feature layout count exceeds the configured limit.");
                 int totalReferences = 0;
                 foreach (XmlNode featureNode in featureNodes)
+                {
                     totalReferences += (featureNode as XmlElement)?.SelectNodes("Tile")?.Count ?? 0;
+                    XmlNodeList elements = (featureNode as XmlElement)?.SelectNodes("Element");
+                    if (elements?.Count > MaximumElementsPerFeature)
+                        throw new InvalidDataException("A feature has too many map element options.");
+                }
                 if (totalReferences > MaximumTileReferences)
                     throw new InvalidDataException("Feature tile reference count exceeds the configured limit.");
 
@@ -73,12 +81,14 @@ namespace RimHistory.Core
 
                 int restoredFeatures = 0;
                 int restoredTileReferences = 0;
+                int appliedTerrainTiles = 0;
                 HashSet<int> claimedTiles = new HashSet<int>();
                 HashSet<string> unavailableDefs = new HashSet<string>(StringComparer.Ordinal);
                 foreach (XmlNode node in featureNodes)
                 {
                     XmlElement entry = node as XmlElement;
                     string name = entry?.GetAttribute("name").Trim();
+                    string featureId = entry?.GetAttribute("id").Trim();
                     string featureDefName = entry?.GetAttribute("featureDefName").Trim();
                     XmlNodeList tileNodes = entry?.SelectNodes("Tile");
                     if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(featureDefName)
@@ -140,6 +150,8 @@ namespace RimHistory.Core
                         world.grid.Surface.Tiles[tileId].feature = feature;
                         WriteRawFeatureReference(world.grid.Surface, tileId, feature.uniqueID);
                     }
+                    appliedTerrainTiles += ApplyTerrainElements(world, memberTiles, entry,
+                        string.IsNullOrWhiteSpace(featureId) ? featureDefName + "|" + name : featureId);
                     RecalculateFeatureGeometry(world, feature, memberTiles);
                     restoredFeatures++;
                     restoredTileReferences += memberTiles.Count;
@@ -151,7 +163,8 @@ namespace RimHistory.Core
                     world.renderer?.SetAllLayersDirty();
                 }
                 Log.Message("[RimHistory] Restored " + restoredFeatures + " native world feature label(s) across "
-                    + restoredTileReferences + " tile(s) from " + path + "; saved terrain colors were ignored.");
+                    + restoredTileReferences + " tile(s), and applied feature terrain elements to "
+                    + appliedTerrainTiles + " tile(s) from " + path + "; saved terrain colors were ignored.");
                 return restoredFeatures;
             }
             catch (Exception exception)
@@ -160,6 +173,74 @@ namespace RimHistory.Core
                     + exception.GetBaseException().Message);
                 return 0;
             }
+        }
+
+        private static int ApplyTerrainElements(World world, List<int> tileIds, XmlElement featureEntry,
+            string stableFeatureId)
+        {
+            XmlNodeList nodes = featureEntry?.SelectNodes("Element");
+            if (nodes == null || nodes.Count == 0) return 0;
+            List<FeatureTerrainOption> options = new List<FeatureTerrainOption>();
+            foreach (XmlNode node in nodes)
+            {
+                XmlElement element = node as XmlElement;
+                if (element == null || element.GetAttribute("group") != "Terrain") continue;
+                string optionName = element.GetAttribute("optionDefName").Trim();
+                TileMutatorDef mutator = DefDatabase<TileMutatorDef>.GetNamedSilentFail(optionName);
+                if (mutator == null || !FeatureTerrainMutators.Contains(mutator.defName)) continue;
+                if (!float.TryParse(element.GetAttribute("chance"), NumberStyles.Float, Invariant, out float chance))
+                    chance = 1f;
+                if (float.IsNaN(chance) || float.IsInfinity(chance) || chance <= 0f) continue;
+                options.Add(new FeatureTerrainOption(mutator, Mathf.Clamp01(chance)));
+            }
+            if (options.Count == 0) return 0;
+
+            int applied = 0;
+            foreach (int tileId in tileIds)
+            {
+                if (tileId < 0 || tileId >= world.grid.Surface.TilesCount) continue;
+                Tile tile = world.grid.Surface.Tiles[tileId];
+                if (tile?.PrimaryBiome == null) continue;
+                System.Random random = new System.Random(CreateTerrainSeed(world, tileId, stableFeatureId));
+                List<TileMutatorDef> valid = options
+                    .Where(option => (option.Def.biomeWhitelist == null || option.Def.biomeWhitelist.Count == 0
+                            || option.Def.biomeWhitelist.Contains(tile.PrimaryBiome))
+                        && random.NextDouble() <= option.Chance)
+                    .Select(option => option.Def).ToList();
+                if (valid.Count == 0) continue;
+
+                TileMutatorDef chosen = valid[random.Next(valid.Count)];
+                List<TileMutatorDef> mutators = tile.mutatorsNullable ?? new List<TileMutatorDef>();
+                mutators.RemoveAll(mutator => mutator != null && FeatureTerrainMutators.Contains(mutator.defName));
+                mutators.Add(chosen);
+                tile.mutatorsNullable = mutators;
+                tile.hilliness = chosen.defName == "Plateau" ? Hilliness.Flat : Hilliness.Mountainous;
+                applied++;
+            }
+            return applied;
+        }
+
+        private static int CreateTerrainSeed(World world, int tileId, string featureId)
+        {
+            unchecked
+            {
+                uint hash = 2166136261;
+                string seed = (world?.info?.seedString ?? string.Empty) + "|HR_FEATURE_TERRAIN|"
+                    + tileId.ToString(CultureInfo.InvariantCulture) + "|" + (featureId ?? string.Empty);
+                foreach (byte value in System.Text.Encoding.UTF8.GetBytes(seed))
+                {
+                    hash ^= value;
+                    hash *= 16777619;
+                }
+                return (int)hash;
+            }
+        }
+
+        private sealed class FeatureTerrainOption
+        {
+            public readonly TileMutatorDef Def;
+            public readonly float Chance;
+            public FeatureTerrainOption(TileMutatorDef def, float chance) { Def = def; Chance = chance; }
         }
 
         private static void EnsureRawFeatureMap(SurfaceLayer surface)

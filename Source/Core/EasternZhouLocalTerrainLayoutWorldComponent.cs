@@ -13,6 +13,7 @@ namespace RimHistory.Core
     {
         private List<EasternZhouLocalTerrainLayout> layouts = new List<EasternZhouLocalTerrainLayout>();
         private List<EasternZhouRiverTileName> riverTileNames = new List<EasternZhouRiverTileName>();
+        private List<EasternZhouTileClimateOverride> climateOverrides = new List<EasternZhouTileClimateOverride>();
 
         public EasternZhouLocalTerrainLayoutWorldComponent(World world) : base(world) { }
 
@@ -24,6 +25,29 @@ namespace RimHistory.Core
             .Select(item => item.DisplayName).Distinct(StringComparer.Ordinal).ToList();
 
         public void ClearRiverDisplayNames() => riverTileNames = new List<EasternZhouRiverTileName>();
+
+        public EasternZhouTileClimateOverride GetClimateOverride(int tileId) =>
+            climateOverrides?.FirstOrDefault(item => item != null && item.TileId == tileId);
+
+        internal IEnumerable<EasternZhouTileClimateOverride> GetClimateOverrides() =>
+            climateOverrides ?? new List<EasternZhouTileClimateOverride>();
+
+        public void SetClimateOverride(int tileId, bool hasMinimumTemperature, float minimumTemperature,
+            bool hasMaximumTemperature, float maximumTemperature)
+        {
+            if (tileId < 0) return;
+            if (climateOverrides == null) climateOverrides = new List<EasternZhouTileClimateOverride>();
+            EasternZhouTileClimateOverride value = GetClimateOverride(tileId);
+            if (value == null)
+            {
+                value = new EasternZhouTileClimateOverride { TileId = tileId };
+                climateOverrides.Add(value);
+            }
+            value.HasMinimumTemperature = hasMinimumTemperature;
+            value.MinimumTemperature = minimumTemperature;
+            value.HasMaximumTemperature = hasMaximumTemperature;
+            value.MaximumTemperature = maximumTemperature;
+        }
 
         public void AddRiverDisplayName(IEnumerable<int> tileIds, string displayName)
         {
@@ -159,6 +183,7 @@ namespace RimHistory.Core
             base.ExposeData();
             Scribe_Collections.Look(ref layouts, "easternZhouLocalTerrainLayouts", LookMode.Deep);
             Scribe_Collections.Look(ref riverTileNames, "easternZhouRiverTileNames", LookMode.Deep);
+            Scribe_Collections.Look(ref climateOverrides, "easternZhouTileClimateOverrides", LookMode.Deep);
             if (Scribe.mode == LoadSaveMode.PostLoadInit)
             {
                 layouts = layouts ?? new List<EasternZhouLocalTerrainLayout>();
@@ -166,7 +191,32 @@ namespace RimHistory.Core
                 riverTileNames = riverTileNames ?? new List<EasternZhouRiverTileName>();
                 riverTileNames.RemoveAll(item => item == null || item.TileId < 0
                     || string.IsNullOrWhiteSpace(item.DisplayName));
+                climateOverrides = climateOverrides ?? new List<EasternZhouTileClimateOverride>();
+                climateOverrides.RemoveAll(item => item == null || !item.IsValid);
             }
+        }
+    }
+
+    public sealed class EasternZhouTileClimateOverride : IExposable
+    {
+        public int TileId = -1;
+        public bool HasMinimumTemperature;
+        public float MinimumTemperature;
+        public bool HasMaximumTemperature;
+        public float MaximumTemperature;
+
+        public bool IsValid => TileId >= 0
+            && (!HasMinimumTemperature || (!float.IsNaN(MinimumTemperature) && !float.IsInfinity(MinimumTemperature)))
+            && (!HasMaximumTemperature || (!float.IsNaN(MaximumTemperature) && !float.IsInfinity(MaximumTemperature)))
+            && (!HasMinimumTemperature || !HasMaximumTemperature || MinimumTemperature <= MaximumTemperature);
+
+        public void ExposeData()
+        {
+            Scribe_Values.Look(ref TileId, "tileId", -1);
+            Scribe_Values.Look(ref HasMinimumTemperature, "hasMinimumTemperature", false);
+            Scribe_Values.Look(ref MinimumTemperature, "minimumTemperature", 0f);
+            Scribe_Values.Look(ref HasMaximumTemperature, "hasMaximumTemperature", false);
+            Scribe_Values.Look(ref MaximumTemperature, "maximumTemperature", 0f);
         }
     }
 

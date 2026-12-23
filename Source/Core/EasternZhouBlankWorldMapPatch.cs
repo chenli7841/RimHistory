@@ -80,10 +80,12 @@ namespace RimHistory.Core
 
                 EasternZhouWorldMapSettingsDef settings = EasternZhouWorldMapSettings.GetCurrentSettings();
                 EasternZhouTerrainEditLoader.Apply(__result, settings);
+                EasternZhouTileRangeOverrideLoader.Apply(__result, settings);
                 EasternZhouWorldFeatureLayoutLoader.Apply(__result, settings);
                 EasternZhouMapLocationPlacer.Place(__result, settings);
 
                 __result.pathGrid?.RecalculateAllLayersPathCosts();
+                EasternZhouTileRangeOverrideLoader.ReapplyTemperatureCaches(__result);
                 Log.Message("[RimHistory] Replaced the random surface with a uniform TemperateForest template for 先秦.");
             }
             finally

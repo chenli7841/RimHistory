@@ -64,6 +64,51 @@
         <factionDef>Faction_Locals</factionDef>
       </li>
       <li Class="RimHistory.Core.EasternZhouMapLocation">
+        <defName>HR_Landmark_Xinyang</defName>
+        <label>信阳</label>
+        <description>信阳市</description>
+        <longitude>114.10335</longitude>
+        <latitude>32.12974</latitude>
+        <worldObjectDef>HR_MapMarker_City</worldObjectDef>
+        <factionDef>Faction_CivilOutlanderUnion</factionDef>
+      </li>
+      <li Class="RimHistory.Core.EasternZhouMapLocation">
+        <defName>HR_Landmark_Luan</defName>
+        <label>六安</label>
+        <description>六安市</description>
+        <longitude>116.49071</longitude>
+        <latitude>31.76235</latitude>
+        <worldObjectDef>HR_MapMarker_Insect</worldObjectDef>
+        <factionDef>Insect</factionDef>
+      </li>
+      <li Class="RimHistory.Core.EasternZhouMapLocation">
+        <defName>HR_Landmark_Hefei</defName>
+        <label>寿春（合肥）</label>
+        <description>楚国后期都城</description>
+        <longitude>117.27052</longitude>
+        <latitude>31.79341</latitude>
+        <worldObjectDef>HR_MapMarker_City</worldObjectDef>
+        <factionDef>Faction_Chu</factionDef>
+      </li>
+      <li Class="RimHistory.Core.EasternZhouMapLocation">
+        <defName>HR_Landmark_Huainan</defName>
+        <label>淮南</label>
+        <description>淮南市</description>
+        <longitude>116.96644</longitude>
+        <latitude>32.62855</latitude>
+        <worldObjectDef>HR_MapMarker_EmpireCity</worldObjectDef>
+        <factionDef>Empire</factionDef>
+      </li>
+      <li Class="RimHistory.Core.EasternZhouMapLocation">
+        <defName>HR_Landmark_Anqing</defName>
+        <label>安庆</label>
+        <description>安庆市</description>
+        <longitude>117.10471</longitude>
+        <latitude>30.49875</latitude>
+        <worldObjectDef>HR_MapMarker_PirateOutpost</worldObjectDef>
+        <factionDef>Pirate</factionDef>
+      </li>
+      <li Class="RimHistory.Core.EasternZhouMapLocation">
         <defName>HR_Landmark_Shangluo</defName>
         <label>商洛</label>
         <description>秦国/晋国之间</description>
@@ -131,8 +176,8 @@
         <defName>HR_Landmark_Xintian</defName>
         <label>新田（临汾）</label>
         <description>所属派系：晋国。新田作为晋都的年代晚于本剧本范围，故此处不标为国都。</description>
-        <longitude>111.3700</longitude>
-        <latitude>35.62</latitude>
+        <longitude>111.52671</longitude>
+        <latitude>36.09391</latitude>
         <worldObjectDef>HR_MapMarker_City</worldObjectDef>
         <factionDef>Faction_Jin</factionDef>
       </li>
@@ -178,8 +223,17 @@
         <description>未知据点</description>
         <longitude>120.58</longitude>
         <latitude>30</latitude>
-        <worldObjectDef>HR_MapMarker_City</worldObjectDef>
-        <factionDef>Faction_Locals</factionDef>
+        <worldObjectDef>HR_MapMarker_MechanoidsCity</worldObjectDef>
+        <factionDef>Mechanoid</factionDef>
+      </li>
+      <li Class="RimHistory.Core.EasternZhouMapLocation">
+        <defName>HR_Landmark_Hangzhou</defName>
+        <label>杭州</label>
+        <description>杭州</description>
+        <longitude>120.13521</longitude>
+        <latitude>30.30659</latitude>
+        <worldObjectDef>HR_MapMarker_EmpireCity</worldObjectDef>
+        <factionDef>Empire</factionDef>
       </li>
       <li Class="RimHistory.Core.EasternZhouMapLocation">
         <defName>HR_Landmark_Chen</defName>
@@ -196,8 +250,8 @@
         <description>所属政权：蔡国（国都）</description>
         <longitude>114.27</longitude>
         <latitude>33.26</latitude>
-        <worldObjectDef>HR_MapMarker_City</worldObjectDef>
-        <factionDef>Faction_Locals</factionDef>
+        <worldObjectDef>HR_MapMarker_MechanoidsCity</worldObjectDef>
+        <factionDef>Mechanoid</factionDef>
       </li>
       <li Class="RimHistory.Core.EasternZhouMapLocation">
         <defName>HR_Landmark_Diqiu</defName>
@@ -205,8 +259,8 @@
         <description>所属派系：卫国。</description>
         <longitude>115.03</longitude>
         <latitude>35.76</latitude>
-        <worldObjectDef>HR_MapMarker_City</worldObjectDef>
-        <factionDef>Faction_Wei</factionDef>
+        <worldObjectDef>HR_MapMarker_PirateOutpost</worldObjectDef>
+        <factionDef>Pirate</factionDef>
       </li>
 
       <li Class="RimHistory.Core.EasternZhouMapLocation">
@@ -225,6 +279,22 @@
         <latitude>34.30720</latitude>
         <renderAsMapOverlay>true</renderAsMapOverlay>
         <worldObjectDef>HR_MapMarker_MountainPeak</worldObjectDef>
+      </li>
+      <li Class="RimHistory.Core.EasternZhouMapLocation">
+        <defName>HR_Pass_Huangshan</defName>
+        <label>黄山</label>
+        <description>黄山</description>
+        <longitude>118.15320</longitude>
+        <latitude>30.12355</latitude>
+        <renderAsMapOverlay>true</renderAsMapOverlay>
+      </li>
+      <li Class="RimHistory.Core.EasternZhouMapLocation">
+        <defName>HR_Pass_Jiuhuashan</defName>
+        <label>九华山</label>
+        <description>九华山</description>
+        <longitude>117.81332</longitude>
+        <latitude>30.46134</latitude>
+        <renderAsMapOverlay>true</renderAsMapOverlay>
       </li>
       <li Class="RimHistory.Core.EasternZhouMapLocation">
         <defName>HR_Pass_Zhiguanxing</defName>
@@ -292,12 +362,66 @@
         <factionDef>Faction_CivilOutlanderUnion</factionDef>
       </li>
       <li Class="RimHistory.Core.EasternZhouMapLocation">
+        <defName>HR_City_Qingyang</defName>
+        <label>庆阳</label>
+        <description>庆阳市</description>
+        <longitude>107.62769</longitude>
+        <latitude>35.72977</latitude>
+        <worldObjectDef>HR_MapMarker_EmpireCity</worldObjectDef>
+        <factionDef>Empire</factionDef>
+      </li>
+      <li Class="RimHistory.Core.EasternZhouMapLocation">
+        <defName>HR_City_Jincheng</defName>
+        <label>晋城</label>
+        <description>晋城市</description>
+        <longitude>112.82706</longitude>
+        <latitude>35.48254</latitude>
+        <worldObjectDef>HR_MapMarker_EmpireCity</worldObjectDef>
+        <factionDef>Empire</factionDef>
+      </li>
+      <li Class="RimHistory.Core.EasternZhouMapLocation">
+        <defName>HR_City_Tongchuan</defName>
+        <label>铜川</label>
+        <description>铜川市</description>
+        <longitude>108.96263</longitude>
+        <latitude>34.88929</latitude>
+        <worldObjectDef>HR_MapMarker_Insect</worldObjectDef>
+        <factionDef>Insect</factionDef>
+      </li>
+      <li Class="RimHistory.Core.EasternZhouMapLocation">
         <defName>HR_City_Mianyang</defName>
         <label>绵阳</label>
         <description>绵阳市</description>
         <longitude>104.67669</longitude>
         <latitude>31.47942</latitude>
         <renderAsMapOverlay>true</renderAsMapOverlay>
+      </li>
+      <li Class="RimHistory.Core.EasternZhouMapLocation">
+        <defName>HR_City_Nanchong</defName>
+        <label>南充</label>
+        <description>南充市</description>
+        <longitude>106.07619</longitude>
+        <latitude>30.79620</latitude>
+        <worldObjectDef>HR_MapMarker_Insect</worldObjectDef>
+        <factionDef>Insect</factionDef>
+      </li>
+      <li Class="RimHistory.Core.EasternZhouMapLocation">
+        <defName>HR_City_Guangan</defName>
+        <label>广安</label>
+        <description>广安市</description>
+        <longitude>106.64182</longitude>
+        <latitude>30.47667</latitude>
+        <worldObjectDef>HR_MapMarker_EmpireCity</worldObjectDef>
+        <factionDef>Empire</factionDef>
+      </li>
+      <li Class="RimHistory.Core.EasternZhouMapLocation">
+        <defName>HR_City_Changde</defName>
+        <label>常德</label>
+        <description>常德市</description>
+        <longitude>111.65911</longitude>
+        <latitude>29.05208</latitude>
+        <worldObjectDef>HR_MapMarker_MechanoidsCity</worldObjectDef>
+        <factionDef>Mechanoid</factionDef>
       </li>
       <li Class="RimHistory.Core.EasternZhouMapLocation">
         <defName>HR_City_Chengdu</defName>
@@ -318,6 +442,24 @@
         <factionDef>Faction_CivilOutlanderUnion</factionDef>
       </li>
       <li Class="RimHistory.Core.EasternZhouMapLocation">
+        <defName>HR_City_Yueyang</defName>
+        <label>岳阳</label>
+        <description>岳阳市</description>
+        <longitude>113.16743</longitude>
+        <latitude>29.37965</latitude>
+        <worldObjectDef>HR_MapMarker_PirateOutpost</worldObjectDef>
+        <factionDef>Pirate</factionDef>
+      </li>
+      <li Class="RimHistory.Core.EasternZhouMapLocation">
+        <defName>HR_City_Xianning</defName>
+        <label>咸宁</label>
+        <description>咸宁市</description>
+        <longitude>114.31634</longitude>
+        <latitude>29.82450</latitude>
+        <worldObjectDef>HR_MapMarker_Insect</worldObjectDef>
+        <factionDef>Insect</factionDef>
+      </li>
+      <li Class="RimHistory.Core.EasternZhouMapLocation">
         <defName>HR_City_Wuhan</defName>
         <label>武汉</label>
         <description>武汉市</description>
@@ -325,6 +467,56 @@
         <latitude>30.52043</latitude>
         <worldObjectDef>HR_MapMarker_City</worldObjectDef>
         <factionDef>Faction_CivilOutlanderUnion</factionDef>
+      </li>
+      <li Class="RimHistory.Core.EasternZhouMapLocation">
+        <defName>HR_City_Jiujiang</defName>
+        <label>九江</label>
+        <description>九江市</description>
+        <longitude>115.99532</longitude>
+        <latitude>29.69326</latitude>
+        <worldObjectDef>HR_MapMarker_City</worldObjectDef>
+        <factionDef>Faction_CivilOutlanderUnion</factionDef>
+      </li>
+      <li Class="RimHistory.Core.EasternZhouMapLocation">
+        <defName>HR_City_Nanchang</defName>
+        <label>南昌</label>
+        <description>南昌市</description>
+        <longitude>115.87988</longitude>
+        <latitude>28.68649</latitude>
+        <worldObjectDef>HR_MapMarker_EmpireCity</worldObjectDef>
+        <factionDef>Empire</factionDef>
+      </li>
+      <li Class="RimHistory.Core.EasternZhouMapLocation">
+        <defName>HR_City_Jingdezhen</defName>
+        <label>景德镇</label>
+        <description>景德镇</description>
+        <longitude>117.18400</longitude>
+        <latitude>29.27499</latitude>
+        <renderAsMapOverlay>true</renderAsMapOverlay>
+      </li>
+      <li Class="RimHistory.Core.EasternZhouMapLocation">
+        <defName>HR_City_Shangrao</defName>
+        <label>上饶</label>
+        <description>上饶市</description>
+        <longitude>117.97272</longitude>
+        <latitude>28.45872</latitude>
+        <renderAsMapOverlay>true</renderAsMapOverlay>
+      </li>
+      <li Class="RimHistory.Core.EasternZhouMapLocation">
+        <defName>HR_City_Yingtan</defName>
+        <label>鹰潭</label>
+        <description>鹰潭市</description>
+        <longitude>117.06804</longitude>
+        <latitude>28.27638</latitude>
+        <renderAsMapOverlay>true</renderAsMapOverlay>
+      </li>
+      <li Class="RimHistory.Core.EasternZhouMapLocation">
+        <defName>HR_City_Changzhi</defName>
+        <label>上党（长治）</label>
+        <description>上党地区</description>
+        <longitude>113.11680</longitude>
+        <latitude>36.14806</latitude>
+        <renderAsMapOverlay>true</renderAsMapOverlay>
       </li>
       <li Class="RimHistory.Core.EasternZhouMapLocation">
         <defName>HR_City_Longmenkou</defName>

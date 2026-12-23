@@ -26,7 +26,7 @@ namespace RimHistory.Core
     [HarmonyPatch(typeof(Page_CreateWorldParams), "ResetFactionCounts")]
     internal static class EasternZhouFactionSelectionPatch
     {
-        private static readonly HashSet<string> Keep = new HashSet<string>
+        private static readonly HashSet<string> EasternZhouFactionDefs = new HashSet<string>
         {
 
             // 如果也要保留你自己的郑国派系，再加：
@@ -42,16 +42,28 @@ namespace RimHistory.Core
             "Faction_CivilOutlanderUnion"
         };
 
+        private static readonly string[] AdditionalVanillaFactions =
+        { "Pirate", "Insect", "Mechanoid", "Empire" };
+        private static readonly HashSet<string> AdditionalVanillaFactionNames =
+            new HashSet<string>(AdditionalVanillaFactions, System.StringComparer.Ordinal);
+
         private static void Postfix(ref List<FactionDef> ___factions)
         {
+            if (___factions == null) return;
             if (Find.Scenario == null || Find.Scenario.name != "先秦")
             {
-                ___factions.RemoveAll(faction => Keep.Contains(faction.defName));
+                ___factions.RemoveAll(faction => faction != null && EasternZhouFactionDefs.Contains(faction.defName));
             }
             else
             {
-                ___factions.RemoveAll(faction => !Keep.Contains(faction.defName));
-
+                ___factions.RemoveAll(faction => faction == null
+                    || (!EasternZhouFactionDefs.Contains(faction.defName)
+                        && !AdditionalVanillaFactionNames.Contains(faction.defName)));
+                foreach (string defName in AdditionalVanillaFactions)
+                {
+                    FactionDef faction = DefDatabase<FactionDef>.GetNamedSilentFail(defName);
+                    if (faction != null && !___factions.Contains(faction)) ___factions.Add(faction);
+                }
             }
         }
     }
