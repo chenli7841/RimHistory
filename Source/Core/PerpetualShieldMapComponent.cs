@@ -9,7 +9,7 @@ namespace RimHistory.Core
     /// <summary>Provides unpowered one-way projectile protection around natural steam geysers.</summary>
     public sealed class PerpetualShieldMapComponent : MapComponent
     {
-        public const float ShieldRadius = 25f;
+        public const float ShieldRadius = 20f;
         private const int CenterRefreshInterval = 2500;
         private readonly List<IntVec3> shieldCenters = new List<IntVec3>();
         private int nextCenterRefreshTick;

@@ -369,7 +369,8 @@ namespace RimHistory.Core
                 if (entry == null || (elementId != "PsychicSerenity" && elementId != "RestfulSanctuary"
                     && elementId != "WildlifeSanctuary" && elementId != "MineralizedForest"
                     && elementId != "RareFaunaHabitat" && elementId != "PerpetualShield"
-                    && elementId != "EternalTornado" && elementId != "MeteorConvergence"))
+                    && elementId != "EternalTornado" && elementId != "MeteorConvergence"
+                    && elementId != "PsychicSanctuary"))
                 {
                     skipped++;
                     continue;
@@ -429,6 +430,11 @@ namespace RimHistory.Core
                 {
                     alreadyApplied = component.IsMeteorConvergenceTile(tileId);
                     component.AddMeteorConvergenceTiles(new[] { tileId });
+                }
+                else if (elementId == "PsychicSanctuary")
+                {
+                    alreadyApplied = component.IsPsychicSanctuaryTile(tileId);
+                    component.AddPsychicSanctuaryTiles(new[] { tileId });
                 }
                 else
                 {

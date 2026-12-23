@@ -61,6 +61,7 @@ namespace RimHistory.Core
             if (worldComponent?.IsPerpetualShieldTile(tileId) == true) specialElements.Add("永久护盾");
             if (worldComponent?.IsEternalTornadoTile(tileId) == true) specialElements.Add("永恒龙卷风");
             if (worldComponent?.IsMeteorConvergenceTile(tileId) == true) specialElements.Add("陨石汇聚");
+            if (worldComponent?.IsPsychicSanctuaryTile(tileId) == true) specialElements.Add("心灵庇护");
             if (specialElements.Count > 0)
                 __result = (__result ?? string.Empty) + "\n特殊地图元素：" + string.Join("、", specialElements);
         }

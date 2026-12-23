@@ -90,6 +90,7 @@ namespace RimHistory.Core
                 int appliedPerpetualShieldTiles = 0;
                 int appliedEternalTornadoTiles = 0;
                 int appliedMeteorConvergenceTiles = 0;
+                int appliedPsychicSanctuaryTiles = 0;
                 HashSet<int> claimedTiles = new HashSet<int>();
                 HashSet<string> unavailableDefs = new HashSet<string>(StringComparer.Ordinal);
                 foreach (XmlNode node in featureNodes)
@@ -178,6 +179,8 @@ namespace RimHistory.Core
                         stableElementId, "EternalTornado");
                     appliedMeteorConvergenceTiles += ApplySpecialMapElementElements(world, memberTiles, entry,
                         stableElementId, "MeteorConvergence");
+                    appliedPsychicSanctuaryTiles += ApplySpecialMapElementElements(world, memberTiles, entry,
+                        stableElementId, "PsychicSanctuary");
                     RecalculateFeatureGeometry(world, feature, memberTiles);
                     restoredFeatures++;
                     restoredTileReferences += memberTiles.Count;
@@ -198,6 +201,7 @@ namespace RimHistory.Core
                     + " tile(s), Perpetual Shield to " + appliedPerpetualShieldTiles
                     + " tile(s), Eternal Tornado to " + appliedEternalTornadoTiles
                     + " tile(s), Meteor Convergence to " + appliedMeteorConvergenceTiles
+                    + " tile(s), Psychic Sanctuary to " + appliedPsychicSanctuaryTiles
                     + " tile(s) from " + path + "; saved terrain colors were ignored.");
                 return restoredFeatures;
             }
@@ -295,7 +299,9 @@ namespace RimHistory.Core
                                         ? component.IsPerpetualShieldTile(tileId)
                                         : elementId == "EternalTornado"
                                             ? component.IsEternalTornadoTile(tileId)
-                                            : component.IsMeteorConvergenceTile(tileId);
+                                            : elementId == "MeteorConvergence"
+                                                ? component.IsMeteorConvergenceTile(tileId)
+                                                : component.IsPsychicSanctuaryTile(tileId);
                 if (!selected || alreadyApplied) continue;
                 if (elementId == "PsychicSerenity") component.AddPsychicSerenityTiles(new[] { tileId });
                 else if (elementId == "RestfulSanctuary") component.AddRestfulSanctuaryTiles(new[] { tileId });
@@ -305,6 +311,7 @@ namespace RimHistory.Core
                 else if (elementId == "PerpetualShield") component.AddPerpetualShieldTiles(new[] { tileId });
                 else if (elementId == "EternalTornado") component.AddEternalTornadoTiles(new[] { tileId });
                 else if (elementId == "MeteorConvergence") component.AddMeteorConvergenceTiles(new[] { tileId });
+                else if (elementId == "PsychicSanctuary") component.AddPsychicSanctuaryTiles(new[] { tileId });
                 else continue;
                 applied++;
             }
