@@ -19,6 +19,7 @@ namespace RimHistory.Core
         private List<int> wildlifeSanctuaryTileIds = new List<int>();
         private List<int> mineralizedForestTileIds = new List<int>();
         private List<int> rareFaunaHabitatTileIds = new List<int>();
+        private List<int> perpetualShieldTileIds = new List<int>();
 
         public EasternZhouLocalTerrainLayoutWorldComponent(World world) : base(world) { }
 
@@ -95,6 +96,18 @@ namespace RimHistory.Core
             foreach (int tileId in tileIds)
                 if (tileId >= 0 && !rareFaunaHabitatTileIds.Contains(tileId))
                     rareFaunaHabitatTileIds.Add(tileId);
+        }
+
+        public bool IsPerpetualShieldTile(int tileId) =>
+            tileId >= 0 && perpetualShieldTileIds?.Contains(tileId) == true;
+
+        public void AddPerpetualShieldTiles(IEnumerable<int> tileIds)
+        {
+            if (tileIds == null) return;
+            if (perpetualShieldTileIds == null) perpetualShieldTileIds = new List<int>();
+            foreach (int tileId in tileIds)
+                if (tileId >= 0 && !perpetualShieldTileIds.Contains(tileId))
+                    perpetualShieldTileIds.Add(tileId);
         }
 
         public void SetClimateOverride(int tileId, bool hasMinimumTemperature, float minimumTemperature,
@@ -254,6 +267,7 @@ namespace RimHistory.Core
             Scribe_Collections.Look(ref wildlifeSanctuaryTileIds, "easternZhouWildlifeSanctuaryTileIds", LookMode.Value);
             Scribe_Collections.Look(ref mineralizedForestTileIds, "easternZhouMineralizedForestTileIds", LookMode.Value);
             Scribe_Collections.Look(ref rareFaunaHabitatTileIds, "easternZhouRareFaunaHabitatTileIds", LookMode.Value);
+            Scribe_Collections.Look(ref perpetualShieldTileIds, "easternZhouPerpetualShieldTileIds", LookMode.Value);
             if (Scribe.mode == LoadSaveMode.PostLoadInit)
             {
                 layouts = layouts ?? new List<EasternZhouLocalTerrainLayout>();
@@ -277,6 +291,9 @@ namespace RimHistory.Core
                     .Distinct().ToList();
                 rareFaunaHabitatTileIds = rareFaunaHabitatTileIds ?? new List<int>();
                 rareFaunaHabitatTileIds = rareFaunaHabitatTileIds.Where(tileId => tileId >= 0)
+                    .Distinct().ToList();
+                perpetualShieldTileIds = perpetualShieldTileIds ?? new List<int>();
+                perpetualShieldTileIds = perpetualShieldTileIds.Where(tileId => tileId >= 0)
                     .Distinct().ToList();
                 mineralizedForestTileIds = mineralizedForestTileIds ?? new List<int>();
                 mineralizedForestTileIds = mineralizedForestTileIds.Where(tileId => tileId >= 0)

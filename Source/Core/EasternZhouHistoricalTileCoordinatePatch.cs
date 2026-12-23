@@ -58,6 +58,7 @@ namespace RimHistory.Core
             if (worldComponent?.IsWildlifeSanctuaryTile(tileId) == true) specialElements.Add("动物圣地");
             if (worldComponent?.IsMineralizedForestTile(tileId) == true) specialElements.Add("矿化森林");
             if (worldComponent?.IsRareFaunaHabitatTile(tileId) == true) specialElements.Add("珍兽栖息地");
+            if (worldComponent?.IsPerpetualShieldTile(tileId) == true) specialElements.Add("永久护盾");
             if (specialElements.Count > 0)
                 __result = (__result ?? string.Empty) + "\n特殊地图元素：" + string.Join("、", specialElements);
         }

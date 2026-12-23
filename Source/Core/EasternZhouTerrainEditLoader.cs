@@ -368,7 +368,7 @@ namespace RimHistory.Core
                 string elementId = entry?.GetAttribute("elementId").Trim();
                 if (entry == null || (elementId != "PsychicSerenity" && elementId != "RestfulSanctuary"
                     && elementId != "WildlifeSanctuary" && elementId != "MineralizedForest"
-                    && elementId != "RareFaunaHabitat"))
+                    && elementId != "RareFaunaHabitat" && elementId != "PerpetualShield"))
                 {
                     skipped++;
                     continue;
@@ -413,6 +413,11 @@ namespace RimHistory.Core
                 {
                     alreadyApplied = component.IsRareFaunaHabitatTile(tileId);
                     component.AddRareFaunaHabitatTiles(new[] { tileId });
+                }
+                else if (elementId == "PerpetualShield")
+                {
+                    alreadyApplied = component.IsPerpetualShieldTile(tileId);
+                    component.AddPerpetualShieldTiles(new[] { tileId });
                 }
                 else
                 {
