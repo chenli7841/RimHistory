@@ -27,7 +27,8 @@ namespace RimHistory.Core
             "EnduringKnowledge",
             "WindDriedLand",
             "ExplosiveLand",
-            "ChargeResonance"
+            "ChargeResonance",
+            "BeastResponse"
         };
 
         public static void Assign(World world, int tileId, string locationId)
@@ -75,6 +76,7 @@ namespace RimHistory.Core
                 case "WindDriedLand": component.AddWindDriedLandTiles(new[] { tileId }); break;
                 case "ExplosiveLand": component.AddExplosiveLandTiles(new[] { tileId }); break;
                 case "ChargeResonance": component.AddChargeResonanceTiles(new[] { tileId }); break;
+                case "BeastResponse": component.AddBeastResponseTiles(new[] { tileId }); break;
             }
         }
 
