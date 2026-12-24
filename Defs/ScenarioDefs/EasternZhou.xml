@@ -28,6 +28,15 @@
         <factionDef>Faction_Royal</factionDef>
       </li>
       <li Class="RimHistory.Core.EasternZhouMapLocation">
+        <defName>HR_Landmark_Huashan</defName>
+        <label>华山</label>
+        <description>华山</description>
+        <longitude>110.09668</longitude>
+        <latitude>34.45072</latitude>
+        <renderAsMapOverlay>true</renderAsMapOverlay>
+        <worldObjectDef>HR_MapMarker_MountainPeak</worldObjectDef>
+      </li>
+      <li Class="RimHistory.Core.EasternZhouMapLocation">
         <defName>HR_Landmark_AnKang</defName>
         <label>安康</label>
         <description>秦国/楚国</description>
