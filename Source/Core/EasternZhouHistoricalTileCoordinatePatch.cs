@@ -76,6 +76,7 @@ namespace RimHistory.Core
             if (worldComponent?.IsExplosiveLandTile(tileId) == true) specialElements.Add("爆裂之地");
             if (worldComponent?.IsChargeResonanceTile(tileId) == true) specialElements.Add("电荷共振之地");
             if (worldComponent?.IsBeastResponseTile(tileId) == true) specialElements.Add("万兽响应之地");
+            if (worldComponent?.IsPlagueLandTile(tileId) == true) specialElements.Add("疫变之地");
             if (specialElements.Count > 0)
                 __result = (__result ?? string.Empty) + "\n特殊地图元素：" + string.Join("、", specialElements);
         }

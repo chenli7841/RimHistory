@@ -33,6 +33,7 @@ namespace RimHistory.Core
         private List<int> explosiveLandTileIds = new List<int>();
         private List<int> chargeResonanceTileIds = new List<int>();
         private List<int> beastResponseTileIds = new List<int>();
+        private List<int> plagueLandTileIds = new List<int>();
 
         public EasternZhouLocalTerrainLayoutWorldComponent(World world) : base(world) { }
 
@@ -273,6 +274,18 @@ namespace RimHistory.Core
                     beastResponseTileIds.Add(tileId);
         }
 
+        public bool IsPlagueLandTile(int tileId) =>
+            tileId >= 0 && plagueLandTileIds?.Contains(tileId) == true;
+
+        public void AddPlagueLandTiles(IEnumerable<int> tileIds)
+        {
+            if (tileIds == null) return;
+            if (plagueLandTileIds == null) plagueLandTileIds = new List<int>();
+            foreach (int tileId in tileIds)
+                if (tileId >= 0 && !plagueLandTileIds.Contains(tileId))
+                    plagueLandTileIds.Add(tileId);
+        }
+
         public void SetClimateOverride(int tileId, bool hasMinimumTemperature, float minimumTemperature,
             bool hasMaximumTemperature, float maximumTemperature)
         {
@@ -456,6 +469,7 @@ namespace RimHistory.Core
             Scribe_Collections.Look(ref explosiveLandTileIds, "easternZhouExplosiveLandTileIds", LookMode.Value);
             Scribe_Collections.Look(ref chargeResonanceTileIds, "easternZhouChargeResonanceTileIds", LookMode.Value);
             Scribe_Collections.Look(ref beastResponseTileIds, "easternZhouBeastResponseTileIds", LookMode.Value);
+            Scribe_Collections.Look(ref plagueLandTileIds, "easternZhouPlagueLandTileIds", LookMode.Value);
             if (Scribe.mode == LoadSaveMode.PostLoadInit)
             {
                 layouts = layouts ?? new List<EasternZhouLocalTerrainLayout>();
@@ -521,6 +535,9 @@ namespace RimHistory.Core
                     .Distinct().ToList();
                 beastResponseTileIds = beastResponseTileIds ?? new List<int>();
                 beastResponseTileIds = beastResponseTileIds.Where(tileId => tileId >= 0)
+                    .Distinct().ToList();
+                plagueLandTileIds = plagueLandTileIds ?? new List<int>();
+                plagueLandTileIds = plagueLandTileIds.Where(tileId => tileId >= 0)
                     .Distinct().ToList();
                 mineralizedForestTileIds = mineralizedForestTileIds ?? new List<int>();
                 mineralizedForestTileIds = mineralizedForestTileIds.Where(tileId => tileId >= 0)
