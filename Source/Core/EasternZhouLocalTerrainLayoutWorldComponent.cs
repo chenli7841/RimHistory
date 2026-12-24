@@ -34,6 +34,7 @@ namespace RimHistory.Core
         private List<int> chargeResonanceTileIds = new List<int>();
         private List<int> beastResponseTileIds = new List<int>();
         private List<int> plagueLandTileIds = new List<int>();
+        private List<int> mechRelicTileIds = new List<int>();
 
         public EasternZhouLocalTerrainLayoutWorldComponent(World world) : base(world) { }
 
@@ -286,6 +287,18 @@ namespace RimHistory.Core
                     plagueLandTileIds.Add(tileId);
         }
 
+        public bool IsMechRelicTile(int tileId) =>
+            tileId >= 0 && mechRelicTileIds?.Contains(tileId) == true;
+
+        public void AddMechRelicTiles(IEnumerable<int> tileIds)
+        {
+            if (tileIds == null) return;
+            if (mechRelicTileIds == null) mechRelicTileIds = new List<int>();
+            foreach (int tileId in tileIds)
+                if (tileId >= 0 && !mechRelicTileIds.Contains(tileId))
+                    mechRelicTileIds.Add(tileId);
+        }
+
         public void SetClimateOverride(int tileId, bool hasMinimumTemperature, float minimumTemperature,
             bool hasMaximumTemperature, float maximumTemperature)
         {
@@ -470,6 +483,7 @@ namespace RimHistory.Core
             Scribe_Collections.Look(ref chargeResonanceTileIds, "easternZhouChargeResonanceTileIds", LookMode.Value);
             Scribe_Collections.Look(ref beastResponseTileIds, "easternZhouBeastResponseTileIds", LookMode.Value);
             Scribe_Collections.Look(ref plagueLandTileIds, "easternZhouPlagueLandTileIds", LookMode.Value);
+            Scribe_Collections.Look(ref mechRelicTileIds, "easternZhouMechRelicTileIds", LookMode.Value);
             if (Scribe.mode == LoadSaveMode.PostLoadInit)
             {
                 layouts = layouts ?? new List<EasternZhouLocalTerrainLayout>();
@@ -538,6 +552,9 @@ namespace RimHistory.Core
                     .Distinct().ToList();
                 plagueLandTileIds = plagueLandTileIds ?? new List<int>();
                 plagueLandTileIds = plagueLandTileIds.Where(tileId => tileId >= 0)
+                    .Distinct().ToList();
+                mechRelicTileIds = mechRelicTileIds ?? new List<int>();
+                mechRelicTileIds = mechRelicTileIds.Where(tileId => tileId >= 0)
                     .Distinct().ToList();
                 mineralizedForestTileIds = mineralizedForestTileIds ?? new List<int>();
                 mineralizedForestTileIds = mineralizedForestTileIds.Where(tileId => tileId >= 0)
