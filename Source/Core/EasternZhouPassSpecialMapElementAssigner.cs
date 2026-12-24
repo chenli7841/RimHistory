@@ -19,7 +19,8 @@ namespace RimHistory.Core
             "PerpetualShield",
             "EternalTornado",
             "MeteorConvergence",
-            "PsychicSanctuary"
+            "PsychicSanctuary",
+            "AbnormalLunarEclipse"
         };
 
         public static void Assign(World world, int tileId, string locationId)
@@ -59,6 +60,7 @@ namespace RimHistory.Core
                 case "EternalTornado": component.AddEternalTornadoTiles(new[] { tileId }); break;
                 case "MeteorConvergence": component.AddMeteorConvergenceTiles(new[] { tileId }); break;
                 case "PsychicSanctuary": component.AddPsychicSanctuaryTiles(new[] { tileId }); break;
+                case "AbnormalLunarEclipse": component.AddAbnormalLunarEclipseTiles(new[] { tileId }); break;
             }
         }
 
