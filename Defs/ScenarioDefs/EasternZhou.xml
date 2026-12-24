@@ -398,6 +398,33 @@
         <factionDef>Empire</factionDef>
       </li>
       <li Class="RimHistory.Core.EasternZhouMapLocation">
+        <defName>HR_City_Yuncheng</defName>
+        <label>运城</label>
+        <description>运城市</description>
+        <longitude>111.00784</longitude>
+        <latitude>35.02774</latitude>
+        <renderAsMapOverlay>true</renderAsMapOverlay>
+        <worldObjectDef>HR_MapMarker_MountainPass</worldObjectDef>
+      </li>
+      <li Class="RimHistory.Core.EasternZhouMapLocation">
+        <defName>HR_City_Luliang</defName>
+        <label>吕梁</label>
+        <description>吕梁市</description>
+        <longitude>111.10875</longitude>
+        <latitude>37.50340</latitude>
+        <renderAsMapOverlay>true</renderAsMapOverlay>
+        <worldObjectDef>HR_MapMarker_MountainPass</worldObjectDef>
+      </li>
+      <li Class="RimHistory.Core.EasternZhouMapLocation">
+        <defName>HR_City_Xinzhou</defName>
+        <label>忻州</label>
+        <description>忻州市</description>
+        <longitude>112.74209</longitude>
+        <latitude>38.39395</latitude>
+        <renderAsMapOverlay>true</renderAsMapOverlay>
+        <worldObjectDef>HR_MapMarker_MountainPass</worldObjectDef>
+      </li>
+      <li Class="RimHistory.Core.EasternZhouMapLocation">
         <defName>HR_City_Tongchuan</defName>
         <label>铜川</label>
         <description>铜川市</description>
