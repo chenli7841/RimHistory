@@ -30,6 +30,7 @@ namespace RimHistory.Core
         private List<int> landOfDevotionTileIds = new List<int>();
         private List<int> enduringKnowledgeTileIds = new List<int>();
         private List<int> windDriedLandTileIds = new List<int>();
+        private List<int> explosiveLandTileIds = new List<int>();
 
         public EasternZhouLocalTerrainLayoutWorldComponent(World world) : base(world) { }
 
@@ -234,6 +235,18 @@ namespace RimHistory.Core
                     windDriedLandTileIds.Add(tileId);
         }
 
+        public bool IsExplosiveLandTile(int tileId) =>
+            tileId >= 0 && explosiveLandTileIds?.Contains(tileId) == true;
+
+        public void AddExplosiveLandTiles(IEnumerable<int> tileIds)
+        {
+            if (tileIds == null) return;
+            if (explosiveLandTileIds == null) explosiveLandTileIds = new List<int>();
+            foreach (int tileId in tileIds)
+                if (tileId >= 0 && !explosiveLandTileIds.Contains(tileId))
+                    explosiveLandTileIds.Add(tileId);
+        }
+
         public void SetClimateOverride(int tileId, bool hasMinimumTemperature, float minimumTemperature,
             bool hasMaximumTemperature, float maximumTemperature)
         {
@@ -414,6 +427,7 @@ namespace RimHistory.Core
             Scribe_Collections.Look(ref landOfDevotionTileIds, "easternZhouLandOfDevotionTileIds", LookMode.Value);
             Scribe_Collections.Look(ref enduringKnowledgeTileIds, "easternZhouEnduringKnowledgeTileIds", LookMode.Value);
             Scribe_Collections.Look(ref windDriedLandTileIds, "easternZhouWindDriedLandTileIds", LookMode.Value);
+            Scribe_Collections.Look(ref explosiveLandTileIds, "easternZhouExplosiveLandTileIds", LookMode.Value);
             if (Scribe.mode == LoadSaveMode.PostLoadInit)
             {
                 layouts = layouts ?? new List<EasternZhouLocalTerrainLayout>();
@@ -470,6 +484,9 @@ namespace RimHistory.Core
                     .Distinct().ToList();
                 windDriedLandTileIds = windDriedLandTileIds ?? new List<int>();
                 windDriedLandTileIds = windDriedLandTileIds.Where(tileId => tileId >= 0)
+                    .Distinct().ToList();
+                explosiveLandTileIds = explosiveLandTileIds ?? new List<int>();
+                explosiveLandTileIds = explosiveLandTileIds.Where(tileId => tileId >= 0)
                     .Distinct().ToList();
                 mineralizedForestTileIds = mineralizedForestTileIds ?? new List<int>();
                 mineralizedForestTileIds = mineralizedForestTileIds.Where(tileId => tileId >= 0)

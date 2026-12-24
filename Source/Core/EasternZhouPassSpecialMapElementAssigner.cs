@@ -25,7 +25,8 @@ namespace RimHistory.Core
             "PeriodicWildlifeRage",
             "LandOfDevotion",
             "EnduringKnowledge",
-            "WindDriedLand"
+            "WindDriedLand",
+            "ExplosiveLand"
         };
 
         public static void Assign(World world, int tileId, string locationId)
@@ -71,6 +72,7 @@ namespace RimHistory.Core
                 case "LandOfDevotion": component.AddLandOfDevotionTiles(new[] { tileId }); break;
                 case "EnduringKnowledge": component.AddEnduringKnowledgeTiles(new[] { tileId }); break;
                 case "WindDriedLand": component.AddWindDriedLandTiles(new[] { tileId }); break;
+                case "ExplosiveLand": component.AddExplosiveLandTiles(new[] { tileId }); break;
             }
         }
 
