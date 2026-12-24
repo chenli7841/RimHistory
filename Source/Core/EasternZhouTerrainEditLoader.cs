@@ -40,11 +40,13 @@ namespace RimHistory.Core
                 XmlNodeList biomeEntries = root.SelectNodes("BiomeOverride");
                 XmlNodeList tileMutatorEntries = root.SelectNodes("TileMutatorOverride");
                 XmlNodeList riverEntries = root.SelectNodes("RiverPath");
+                XmlNodeList roadEntries = root.SelectNodes("RoadPath");
                 XmlNodeList localTerrainEntries = root.SelectNodes("LocalTerrainLayout");
                 if ((entries == null || entries.Count == 0)
                     && (biomeEntries == null || biomeEntries.Count == 0)
                     && (tileMutatorEntries == null || tileMutatorEntries.Count == 0)
                     && (riverEntries == null || riverEntries.Count == 0)
+                    && (roadEntries == null || roadEntries.Count == 0)
                     && (localTerrainEntries == null || localTerrainEntries.Count == 0))
                 {
                     Log.Warning("[RimHistory] Eastern Zhou map edit file contains no supported map entries.");
@@ -95,19 +97,21 @@ namespace RimHistory.Core
                     localTerrainEntries, out int skippedLocalLayouts);
                 int appliedRivers = ApplyRiverPaths(world, settings, projection, tileIndex,
                     riverEntries, out int skippedRivers);
+                int appliedRoads = ApplyRoadPaths(world, settings, projection, tileIndex,
+                    roadEntries, out int skippedRoads);
                 world.pathGrid?.RecalculateAllLayersPathCosts();
                 world.renderer?.SetAllLayersDirty();
 
                 Log.Message("[RimHistory] Applied " + applied + " terrain override(s), "
                     + appliedBiomes + " biome override(s), " + appliedTileMutators
                     + " tile mutator override(s), " + appliedLocalLayouts
-                    + " local tile mountain layout(s), and "
-                    + appliedRivers + " river path(s) from the Eastern Zhou map edit file"
+                    + " local tile mountain layout(s), " + appliedRivers + " river path(s), and "
+                    + appliedRoads + " road path(s) from the Eastern Zhou map edit file"
                     + (skipped + skippedBiomes + skippedTileMutators
-                        + skippedLocalLayouts + skippedRivers == 0 ? "." : "; skipped "
+                        + skippedLocalLayouts + skippedRivers + skippedRoads == 0 ? "." : "; skipped "
                         + skipped + " terrain, " + skippedBiomes + " biome, " + skippedTileMutators
                     + " tile mutator, " + skippedLocalLayouts
-                        + " local layout, and " + skippedRivers + " river entry(s)."));
+                        + " local layout, " + skippedRivers + " river, and " + skippedRoads + " road entry(s)."));
             }
             catch (Exception exception)
             {
@@ -501,7 +505,7 @@ namespace RimHistory.Core
                 }
 
                 if (!valid || waypointTiles.Count < 2
-                    || !TryBuildRiverRoute(world.grid, waypointTiles, out List<int> route))
+                    || !TryBuildTileRoute(world.grid, waypointTiles, out List<int> route))
                 {
                     skipped++;
                     Log.Warning("[RimHistory] Skipped Eastern Zhou river path '" + id
@@ -529,7 +533,89 @@ namespace RimHistory.Core
             return applied;
         }
 
-        private static bool TryBuildRiverRoute(WorldGrid grid, IList<int> waypointTiles, out List<int> route)
+        private static int ApplyRoadPaths(World world, EasternZhouWorldMapSettingsDef settings,
+            AzimuthalEquidistantProjection projection, TileSpatialIndex tileIndex,
+            XmlNodeList entries, out int skipped)
+        {
+            skipped = 0;
+            int applied = 0;
+            world.GetComponent<EasternZhouLocalTerrainLayoutWorldComponent>()?.ClearRoadDisplayNames();
+            foreach (XmlNode node in entries ?? new XmlDocument().ChildNodes)
+            {
+                XmlElement entry = node as XmlElement;
+                if (entry == null) continue;
+                string id = entry.GetAttribute("id");
+                string roadDefName = entry.GetAttribute("roadDefName");
+                string displayName = entry.GetAttribute("displayName").Trim();
+                RoadDef road = DefDatabase<RoadDef>.GetNamedSilentFail(roadDefName);
+                XmlNodeList pointNodes = entry.SelectNodes("Point");
+                if (string.IsNullOrWhiteSpace(id) || road == null || pointNodes == null
+                    || pointNodes.Count < 2 || pointNodes.Count > 512)
+                {
+                    skipped++;
+                    Log.Warning("[RimHistory] Skipped an Eastern Zhou road path with an invalid ID, RoadDef, or waypoint count.");
+                    continue;
+                }
+
+                List<int> waypointTiles = new List<int>();
+                bool valid = true;
+                foreach (XmlNode pointNode in pointNodes)
+                {
+                    XmlElement point = pointNode as XmlElement;
+                    if (point == null
+                        || !double.TryParse(point.GetAttribute("longitude"), NumberStyles.Float, Invariant, out double longitude)
+                        || !double.TryParse(point.GetAttribute("latitude"), NumberStyles.Float, Invariant, out double latitude)
+                        || longitude < -180d || longitude > 180d || latitude < -90d || latitude > 90d)
+                    {
+                        valid = false;
+                        break;
+                    }
+
+                    var projectedPoint = projection.Project(latitude, longitude);
+                    var projected = projection.Unproject(projectedPoint.degreeX * settings.scaleFactor,
+                        projectedPoint.degreeY * settings.scaleFactor);
+                    int tileId = tileIndex.FindNearest(projected.historicalLongitude,
+                        projected.historicalLatitude, out double distance);
+                    if (tileId < 0 || distance > MaximumTileDistanceDegrees)
+                    {
+                        valid = false;
+                        break;
+                    }
+                    if (waypointTiles.Count == 0 || waypointTiles[waypointTiles.Count - 1] != tileId)
+                        waypointTiles.Add(tileId);
+                }
+
+                if (!valid || waypointTiles.Count < 2
+                    || !TryBuildTileRoute(world.grid, waypointTiles, out List<int> route))
+                {
+                    skipped++;
+                    Log.Warning("[RimHistory] Skipped Eastern Zhou road path '" + id
+                        + "': its points could not be projected or connected on this world grid.");
+                    continue;
+                }
+
+                try
+                {
+                    for (int index = 1; index < route.Count; index++)
+                        world.grid.OverlayRoad(new PlanetTile(route[index - 1], world.grid.Surface),
+                            new PlanetTile(route[index], world.grid.Surface), road);
+                    world.GetComponent<EasternZhouLocalTerrainLayoutWorldComponent>()
+                        ?.AddRoadDisplayName(route, displayName);
+                    applied++;
+                    Log.Message("[RimHistory] Applied road path '" + id + "' with " + route.Count
+                        + " world tile(s) using RoadDef '" + road.defName + "'.");
+                }
+                catch (Exception exception)
+                {
+                    skipped++;
+                    Log.Warning("[RimHistory] Could not apply Eastern Zhou road path '" + id + "': "
+                        + exception.GetBaseException().Message);
+                }
+            }
+            return applied;
+        }
+
+        private static bool TryBuildTileRoute(WorldGrid grid, IList<int> waypointTiles, out List<int> route)
         {
             route = new List<int> { waypointTiles[0] };
             HashSet<int> routeTiles = new HashSet<int> { waypointTiles[0] };

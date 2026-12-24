@@ -13,6 +13,7 @@ namespace RimHistory.Core
     {
         private List<EasternZhouLocalTerrainLayout> layouts = new List<EasternZhouLocalTerrainLayout>();
         private List<EasternZhouRiverTileName> riverTileNames = new List<EasternZhouRiverTileName>();
+        private List<EasternZhouRiverTileName> roadTileNames = new List<EasternZhouRiverTileName>();
         private List<EasternZhouTileClimateOverride> climateOverrides = new List<EasternZhouTileClimateOverride>();
         private List<int> psychicSerenityTileIds = new List<int>();
         private List<int> restfulSanctuaryTileIds = new List<int>();
@@ -39,6 +40,12 @@ namespace RimHistory.Core
             .Select(item => item.DisplayName).Distinct(StringComparer.Ordinal).ToList();
 
         public void ClearRiverDisplayNames() => riverTileNames = new List<EasternZhouRiverTileName>();
+
+        public List<string> GetRoadDisplayNames(int tileId) => (roadTileNames ?? new List<EasternZhouRiverTileName>())
+            .Where(item => item != null && item.TileId == tileId && !string.IsNullOrWhiteSpace(item.DisplayName))
+            .Select(item => item.DisplayName).Distinct(StringComparer.Ordinal).ToList();
+
+        public void ClearRoadDisplayNames() => roadTileNames = new List<EasternZhouRiverTileName>();
 
         public EasternZhouTileClimateOverride GetClimateOverride(int tileId) =>
             climateOverrides?.FirstOrDefault(item => item != null && item.TileId == tileId);
@@ -243,6 +250,18 @@ namespace RimHistory.Core
             }
         }
 
+        public void AddRoadDisplayName(IEnumerable<int> tileIds, string displayName)
+        {
+            if (string.IsNullOrWhiteSpace(displayName) || tileIds == null) return;
+            if (roadTileNames == null) roadTileNames = new List<EasternZhouRiverTileName>();
+            foreach (int tileId in tileIds.Distinct())
+            {
+                if (tileId < 0 || roadTileNames.Any(item => item != null && item.TileId == tileId
+                    && string.Equals(item.DisplayName, displayName, StringComparison.Ordinal))) continue;
+                roadTileNames.Add(new EasternZhouRiverTileName { TileId = tileId, DisplayName = displayName });
+            }
+        }
+
         public EasternZhouBattleMarker GetMarkerById(Map map, string markerId)
         {
             if (!TryGetLayout(map, out EasternZhouLocalTerrainLayout layout)
@@ -365,6 +384,7 @@ namespace RimHistory.Core
             base.ExposeData();
             Scribe_Collections.Look(ref layouts, "easternZhouLocalTerrainLayouts", LookMode.Deep);
             Scribe_Collections.Look(ref riverTileNames, "easternZhouRiverTileNames", LookMode.Deep);
+            Scribe_Collections.Look(ref roadTileNames, "easternZhouRoadTileNames", LookMode.Deep);
             Scribe_Collections.Look(ref climateOverrides, "easternZhouTileClimateOverrides", LookMode.Deep);
             Scribe_Collections.Look(ref psychicSerenityTileIds, "easternZhouPsychicSerenityTileIds", LookMode.Value);
             Scribe_Collections.Look(ref restfulSanctuaryTileIds, "easternZhouRestfulSanctuaryTileIds", LookMode.Value);
@@ -386,6 +406,9 @@ namespace RimHistory.Core
                 layouts.RemoveAll(layout => layout == null || layout.TileId < 0 || !layout.IsValid);
                 riverTileNames = riverTileNames ?? new List<EasternZhouRiverTileName>();
                 riverTileNames.RemoveAll(item => item == null || item.TileId < 0
+                    || string.IsNullOrWhiteSpace(item.DisplayName));
+                roadTileNames = roadTileNames ?? new List<EasternZhouRiverTileName>();
+                roadTileNames.RemoveAll(item => item == null || item.TileId < 0
                     || string.IsNullOrWhiteSpace(item.DisplayName));
                 climateOverrides = climateOverrides ?? new List<EasternZhouTileClimateOverride>();
                 climateOverrides.RemoveAll(item => item == null || !item.IsValid);

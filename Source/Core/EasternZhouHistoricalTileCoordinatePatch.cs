@@ -51,6 +51,11 @@ namespace RimHistory.Core
             if (riverNames != null && riverNames.Count > 0)
                 __result = (__result ?? string.Empty) + "\n河流：" + string.Join("、", riverNames);
 
+            var roadNames = Find.World.GetComponent<EasternZhouLocalTerrainLayoutWorldComponent>()
+                ?.GetRoadDisplayNames(tileId);
+            if (roadNames != null && roadNames.Count > 0)
+                __result = (__result ?? string.Empty) + "\n道路：" + string.Join("、", roadNames);
+
             var worldComponent = Find.World.GetComponent<EasternZhouLocalTerrainLayoutWorldComponent>();
             List<string> specialElements = new List<string>();
             if (worldComponent?.IsPsychicSerenityTile(tileId) == true) specialElements.Add("心灵抚慰");

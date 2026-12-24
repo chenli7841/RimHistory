@@ -58,8 +58,8 @@
         <defName>HR_Landmark_Hanzhongeast</defName>
         <label>巴（汉中）</label>
         <description>巴国</description>
-        <longitude>107.36708</longitude>
-        <latitude>33.15916</latitude>
+        <longitude>106.99252</longitude>
+        <latitude>33.07673</latitude>
         <worldObjectDef>HR_MapMarker_Town</worldObjectDef>
         <factionDef>Faction_Locals</factionDef>
       </li>
@@ -370,7 +370,87 @@
         <worldObjectDef>HR_MapMarker_PirateOutpost</worldObjectDef>
         <factionDef>Pirate</factionDef>
       </li>
-
+      <li Class="RimHistory.Core.EasternZhouMapLocation">
+        <defName>HR_Landmark_Jiyuan</defName>
+        <label>济源</label>
+        <description>济源</description>
+        <longitude>112.60</longitude>
+        <latitude>35.09</latitude>
+        <renderAsMapOverlay>true</renderAsMapOverlay>
+        <worldObjectDef>HR_MapMarker_MountainPass</worldObjectDef>
+      </li>
+      <li Class="RimHistory.Core.EasternZhouMapLocation">
+        <defName>HR_Landmark_Quwo</defName>
+        <label>曲沃</label>
+        <description>曲沃（今闻喜县）</description>
+        <longitude>111.22</longitude>
+        <latitude>35.36</latitude>
+        <renderAsMapOverlay>true</renderAsMapOverlay>
+        <worldObjectDef>HR_MapMarker_MountainPass</worldObjectDef>
+      </li>
+      <li Class="RimHistory.Core.EasternZhouMapLocation">
+        <defName>HR_Landmark_Qinyang</defName>
+        <label>野王</label>
+        <description>野王（今沁阳县）</description>
+        <longitude>112.95</longitude>
+        <latitude>35.09</latitude>
+        <renderAsMapOverlay>true</renderAsMapOverlay>
+        <worldObjectDef>HR_MapMarker_MountainPass</worldObjectDef>
+      </li>
+      <li Class="RimHistory.Core.EasternZhouMapLocation">
+        <defName>HR_Landmark_Changping</defName>
+        <label>长平</label>
+        <description>长平之战战场</description>
+        <longitude>112.90</longitude>
+        <latitude>35.93</latitude>
+        <renderAsMapOverlay>true</renderAsMapOverlay>
+        <worldObjectDef>HR_MapMarker_MountainPass</worldObjectDef>
+      </li>
+      <li Class="RimHistory.Core.EasternZhouMapLocation">
+        <defName>HR_Landmark_Huixian</defName>
+        <label>共邑</label>
+        <description>共邑（辉县）</description>
+        <longitude>113.81</longitude>
+        <latitude>35.46</latitude>
+        <renderAsMapOverlay>true</renderAsMapOverlay>
+        <worldObjectDef>HR_MapMarker_MountainPass</worldObjectDef>
+      </li>
+      <li Class="RimHistory.Core.EasternZhouMapLocation">
+        <defName>HR_Landmark_Weixian</defName>
+        <label>代</label>
+        <description>东周代国（北方戎族古国）首都</description>
+        <longitude>114.59</longitude>
+        <latitude>39.84</latitude>
+        <renderAsMapOverlay>true</renderAsMapOverlay>
+        <worldObjectDef>HR_MapMarker_MountainPass</worldObjectDef>
+      </li>
+      <li Class="RimHistory.Core.EasternZhouMapLocation">
+        <defName>HR_Landmark_Laiyuanxian</defName>
+        <label>浊鹿</label>
+        <description>浊鹿（涞源县），太行山交通枢纽</description>
+        <longitude>114.69</longitude>
+        <latitude>39.36</latitude>
+        <renderAsMapOverlay>true</renderAsMapOverlay>
+        <worldObjectDef>HR_MapMarker_MountainPass</worldObjectDef>
+      </li>
+      <li Class="RimHistory.Core.EasternZhouMapLocation">
+        <defName>HR_Landmark_Yixian</defName>
+        <label>武阳</label>
+        <description>武阳（易县），太行山交通枢纽</description>
+        <longitude>115.50</longitude>
+        <latitude>39.35</latitude>
+        <renderAsMapOverlay>true</renderAsMapOverlay>
+        <worldObjectDef>HR_MapMarker_MountainPass</worldObjectDef>
+      </li>
+      <li Class="RimHistory.Core.EasternZhouMapLocation">
+        <defName>HR_Landmark_Huailai</defName>
+        <label>怀来</label>
+        <description>怀来</description>
+        <longitude>115.52</longitude>
+        <latitude>40.41</latitude>
+        <renderAsMapOverlay>true</renderAsMapOverlay>
+        <worldObjectDef>HR_MapMarker_MountainPass</worldObjectDef>
+      </li>
       <li Class="RimHistory.Core.EasternZhouMapLocation">
         <defName>HR_Landmark_Wudangshan</defName>
         <label>武当山</label>
@@ -443,11 +523,47 @@
         <worldObjectDef>HR_MapMarker_MountainPass</worldObjectDef>
       </li>
       <li Class="RimHistory.Core.EasternZhouMapLocation">
+        <defName>HR_Pass_Jingxing</defName>
+        <label>井陉</label>
+        <description>太行第五陉</description>
+        <longitude>114.12253</longitude>
+        <latitude>38.03183</latitude>
+        <renderAsMapOverlay>true</renderAsMapOverlay>
+        <worldObjectDef>HR_MapMarker_MountainPass</worldObjectDef>
+      </li>
+      <li Class="RimHistory.Core.EasternZhouMapLocation">
+        <defName>HR_Pass_Zijingguan</defName>
+        <label>紫荆关</label>
+        <description>太行第六陉</description>
+        <longitude>115.04</longitude>
+        <latitude>39.43</latitude>
+        <renderAsMapOverlay>true</renderAsMapOverlay>
+        <worldObjectDef>HR_MapMarker_MountainPass</worldObjectDef>
+      </li>
+      <li Class="RimHistory.Core.EasternZhouMapLocation">
+        <defName>HR_Pass_Juyongguan</defName>
+        <label>居庸关</label>
+        <description>太行第八陉</description>
+        <longitude>116.07</longitude>
+        <latitude>40.29</latitude>
+        <renderAsMapOverlay>true</renderAsMapOverlay>
+        <worldObjectDef>HR_MapMarker_MountainPass</worldObjectDef>
+      </li>
+      <li Class="RimHistory.Core.EasternZhouMapLocation">
         <defName>HR_Pass_Hanguguan</defName>
         <label>函谷关</label>
         <description>崤函谷道</description>
         <longitude>110.95123</longitude>
         <latitude>34.60408</latitude>
+        <renderAsMapOverlay>true</renderAsMapOverlay>
+        <worldObjectDef>HR_MapMarker_MountainPass</worldObjectDef>
+      </li>
+      <li Class="RimHistory.Core.EasternZhouMapLocation">
+        <defName>HR_Pass_Dasanguan</defName>
+        <label>大散关</label>
+        <description>陈仓道一部分</description>
+        <longitude>107.06</longitude>
+        <latitude>34.23</latitude>
         <renderAsMapOverlay>true</renderAsMapOverlay>
         <worldObjectDef>HR_MapMarker_MountainPass</worldObjectDef>
       </li>
@@ -584,6 +700,33 @@
         <latitude>30.63064</latitude>
         <worldObjectDef>HR_MapMarker_City</worldObjectDef>
         <factionDef>Faction_CivilOutlanderUnion</factionDef>
+      </li>
+      <li Class="RimHistory.Core.EasternZhouMapLocation">
+        <defName>HR_City_Deyang</defName>
+        <label>德阳</label>
+        <description>德阳市</description>
+        <longitude>104.37636</longitude>
+        <latitude>31.12149</latitude>
+        <worldObjectDef>HR_MapMarker_MechanoidsCity</worldObjectDef>
+        <factionDef>Mechanoid</factionDef>
+      </li>
+      <li Class="RimHistory.Core.EasternZhouMapLocation">
+        <defName>HR_City_Guangyuan</defName>
+        <label>广元</label>
+        <description>广元市</description>
+        <longitude>105.81779</longitude>
+        <latitude>32.44839</latitude>
+        <renderAsMapOverlay>true</renderAsMapOverlay>
+        <worldObjectDef>HR_MapMarker_MountainPeak</worldObjectDef>
+      </li>
+      <li Class="RimHistory.Core.EasternZhouMapLocation">
+        <defName>HR_City_Longnan</defName>
+        <label>陇南</label>
+        <description>陇南市</description>
+        <longitude>104.93137</longitude>
+        <latitude>33.39791</latitude>
+        <worldObjectDef>HR_MapMarker_PirateOutpost</worldObjectDef>
+        <factionDef>Pirate</factionDef>
       </li>
       <li Class="RimHistory.Core.EasternZhouMapLocation">
         <defName>HR_City_Chongqing</defName>
