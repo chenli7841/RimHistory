@@ -24,6 +24,7 @@ namespace RimHistory.Core
         private List<int> meteorConvergenceTileIds = new List<int>();
         private List<int> psychicSanctuaryTileIds = new List<int>();
         private List<int> abnormalLunarEclipseTileIds = new List<int>();
+        private List<int> enlightenedLandTileIds = new List<int>();
 
         public EasternZhouLocalTerrainLayoutWorldComponent(World world) : base(world) { }
 
@@ -160,6 +161,18 @@ namespace RimHistory.Core
             foreach (int tileId in tileIds)
                 if (tileId >= 0 && !abnormalLunarEclipseTileIds.Contains(tileId))
                     abnormalLunarEclipseTileIds.Add(tileId);
+        }
+
+        public bool IsEnlightenedLandTile(int tileId) =>
+            tileId >= 0 && enlightenedLandTileIds?.Contains(tileId) == true;
+
+        public void AddEnlightenedLandTiles(IEnumerable<int> tileIds)
+        {
+            if (tileIds == null) return;
+            if (enlightenedLandTileIds == null) enlightenedLandTileIds = new List<int>();
+            foreach (int tileId in tileIds)
+                if (tileId >= 0 && !enlightenedLandTileIds.Contains(tileId))
+                    enlightenedLandTileIds.Add(tileId);
         }
 
         public void SetClimateOverride(int tileId, bool hasMinimumTemperature, float minimumTemperature,
@@ -324,6 +337,7 @@ namespace RimHistory.Core
             Scribe_Collections.Look(ref meteorConvergenceTileIds, "easternZhouMeteorConvergenceTileIds", LookMode.Value);
             Scribe_Collections.Look(ref psychicSanctuaryTileIds, "easternZhouPsychicSanctuaryTileIds", LookMode.Value);
             Scribe_Collections.Look(ref abnormalLunarEclipseTileIds, "easternZhouAbnormalLunarEclipseTileIds", LookMode.Value);
+            Scribe_Collections.Look(ref enlightenedLandTileIds, "easternZhouEnlightenedLandTileIds", LookMode.Value);
             if (Scribe.mode == LoadSaveMode.PostLoadInit)
             {
                 layouts = layouts ?? new List<EasternZhouLocalTerrainLayout>();
@@ -362,6 +376,9 @@ namespace RimHistory.Core
                     .Distinct().ToList();
                 abnormalLunarEclipseTileIds = abnormalLunarEclipseTileIds ?? new List<int>();
                 abnormalLunarEclipseTileIds = abnormalLunarEclipseTileIds.Where(tileId => tileId >= 0)
+                    .Distinct().ToList();
+                enlightenedLandTileIds = enlightenedLandTileIds ?? new List<int>();
+                enlightenedLandTileIds = enlightenedLandTileIds.Where(tileId => tileId >= 0)
                     .Distinct().ToList();
                 mineralizedForestTileIds = mineralizedForestTileIds ?? new List<int>();
                 mineralizedForestTileIds = mineralizedForestTileIds.Where(tileId => tileId >= 0)
