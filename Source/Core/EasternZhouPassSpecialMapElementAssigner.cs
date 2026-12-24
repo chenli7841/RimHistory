@@ -23,7 +23,8 @@ namespace RimHistory.Core
             "AbnormalLunarEclipse",
             "EnlightenedLand",
             "PeriodicWildlifeRage",
-            "LandOfDevotion"
+            "LandOfDevotion",
+            "EnduringKnowledge"
         };
 
         public static void Assign(World world, int tileId, string locationId)
@@ -67,6 +68,7 @@ namespace RimHistory.Core
                 case "EnlightenedLand": component.AddEnlightenedLandTiles(new[] { tileId }); break;
                 case "PeriodicWildlifeRage": component.AddPeriodicWildlifeRageTiles(new[] { tileId }); break;
                 case "LandOfDevotion": component.AddLandOfDevotionTiles(new[] { tileId }); break;
+                case "EnduringKnowledge": component.AddEnduringKnowledgeTiles(new[] { tileId }); break;
             }
         }
 

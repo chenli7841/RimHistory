@@ -27,6 +27,7 @@ namespace RimHistory.Core
         private List<int> enlightenedLandTileIds = new List<int>();
         private List<int> periodicWildlifeRageTileIds = new List<int>();
         private List<int> landOfDevotionTileIds = new List<int>();
+        private List<int> enduringKnowledgeTileIds = new List<int>();
 
         public EasternZhouLocalTerrainLayoutWorldComponent(World world) : base(world) { }
 
@@ -201,6 +202,18 @@ namespace RimHistory.Core
                     landOfDevotionTileIds.Add(tileId);
         }
 
+        public bool IsEnduringKnowledgeTile(int tileId) =>
+            tileId >= 0 && enduringKnowledgeTileIds?.Contains(tileId) == true;
+
+        public void AddEnduringKnowledgeTiles(IEnumerable<int> tileIds)
+        {
+            if (tileIds == null) return;
+            if (enduringKnowledgeTileIds == null) enduringKnowledgeTileIds = new List<int>();
+            foreach (int tileId in tileIds)
+                if (tileId >= 0 && !enduringKnowledgeTileIds.Contains(tileId))
+                    enduringKnowledgeTileIds.Add(tileId);
+        }
+
         public void SetClimateOverride(int tileId, bool hasMinimumTemperature, float minimumTemperature,
             bool hasMaximumTemperature, float maximumTemperature)
         {
@@ -366,6 +379,7 @@ namespace RimHistory.Core
             Scribe_Collections.Look(ref enlightenedLandTileIds, "easternZhouEnlightenedLandTileIds", LookMode.Value);
             Scribe_Collections.Look(ref periodicWildlifeRageTileIds, "easternZhouPeriodicWildlifeRageTileIds", LookMode.Value);
             Scribe_Collections.Look(ref landOfDevotionTileIds, "easternZhouLandOfDevotionTileIds", LookMode.Value);
+            Scribe_Collections.Look(ref enduringKnowledgeTileIds, "easternZhouEnduringKnowledgeTileIds", LookMode.Value);
             if (Scribe.mode == LoadSaveMode.PostLoadInit)
             {
                 layouts = layouts ?? new List<EasternZhouLocalTerrainLayout>();
@@ -413,6 +427,9 @@ namespace RimHistory.Core
                     .Distinct().ToList();
                 landOfDevotionTileIds = landOfDevotionTileIds ?? new List<int>();
                 landOfDevotionTileIds = landOfDevotionTileIds.Where(tileId => tileId >= 0)
+                    .Distinct().ToList();
+                enduringKnowledgeTileIds = enduringKnowledgeTileIds ?? new List<int>();
+                enduringKnowledgeTileIds = enduringKnowledgeTileIds.Where(tileId => tileId >= 0)
                     .Distinct().ToList();
                 mineralizedForestTileIds = mineralizedForestTileIds ?? new List<int>();
                 mineralizedForestTileIds = mineralizedForestTileIds.Where(tileId => tileId >= 0)

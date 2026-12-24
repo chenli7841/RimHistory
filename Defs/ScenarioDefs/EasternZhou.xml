@@ -218,6 +218,105 @@
         <factionDef>Faction_Locals</factionDef>
       </li>
       <li Class="RimHistory.Core.EasternZhouMapLocation">
+        <defName>HR_Landmark_Baoding</defName>
+        <label>保定</label>
+        <description>保定市</description>
+        <longitude>115.44603</longitude>
+        <latitude>38.87245</latitude>
+        <worldObjectDef>HR_MapMarker_EmpireCity</worldObjectDef>
+        <factionDef>Empire</factionDef>
+      </li>
+      <li Class="RimHistory.Core.EasternZhouMapLocation">
+        <defName>HR_Landmark_Shijiazhuang</defName>
+        <label>石家庄</label>
+        <description>石家庄市</description>
+        <longitude>114.54026</longitude>
+        <latitude>38.05631</latitude>
+        <worldObjectDef>HR_MapMarker_Insect</worldObjectDef>
+        <factionDef>Insect</factionDef>
+      </li>
+      <li Class="RimHistory.Core.EasternZhouMapLocation">
+        <defName>HR_Landmark_Hengshui</defName>
+        <label>衡水</label>
+        <description>衡水市</description>
+        <longitude>115.71387</longitude>
+        <latitude>37.73049</latitude>
+        <renderAsMapOverlay>true</renderAsMapOverlay>
+        <worldObjectDef>HR_MapMarker_MountainPeak</worldObjectDef>
+      </li>
+      <li Class="RimHistory.Core.EasternZhouMapLocation">
+        <defName>HR_Landmark_Xingtai</defName>
+        <label>邢台</label>
+        <description>邢台市</description>
+        <longitude>114.46974</longitude>
+        <latitude>37.09541</latitude>
+        <renderAsMapOverlay>true</renderAsMapOverlay>
+        <worldObjectDef>HR_MapMarker_MountainPeak</worldObjectDef>
+      </li>
+      <li Class="RimHistory.Core.EasternZhouMapLocation">
+        <defName>HR_Landmark_Handan</defName>
+        <label>邯郸</label>
+        <description>邯郸市</description>
+        <longitude>114.50559</longitude>
+        <latitude>36.63983</latitude>
+        <worldObjectDef>HR_MapMarker_City</worldObjectDef>
+        <factionDef>Faction_Jin</factionDef>
+      </li>
+      <li Class="RimHistory.Core.EasternZhouMapLocation">
+        <defName>HR_Landmark_yecheng</defName>
+        <label>邺城</label>
+        <description>邺城</description>
+        <longitude>114.41982</longitude>
+        <latitude>36.26333</latitude>
+        <renderAsMapOverlay>true</renderAsMapOverlay>
+        <worldObjectDef>HR_MapMarker_MountainPeak</worldObjectDef>
+      </li>
+      <li Class="RimHistory.Core.EasternZhouMapLocation">
+        <defName>HR_Landmark_anyang</defName>
+        <label>殷都（安阳）</label>
+        <description>商朝晚期都城</description>
+        <longitude>114.33198</longitude>
+        <latitude>36.08086</latitude>
+        <renderAsMapOverlay>true</renderAsMapOverlay>
+        <worldObjectDef>HR_MapMarker_MountainPeak</worldObjectDef>
+      </li>
+      <li Class="RimHistory.Core.EasternZhouMapLocation">
+        <defName>HR_Landmark_hebi</defName>
+        <label>鹤壁</label>
+        <description>鹤壁市</description>
+        <longitude>114.30372</longitude>
+        <latitude>35.76341</latitude>
+        <renderAsMapOverlay>true</renderAsMapOverlay>
+        <worldObjectDef>HR_MapMarker_MountainPeak</worldObjectDef>
+      </li>
+      <li Class="RimHistory.Core.EasternZhouMapLocation">
+        <defName>HR_Landmark_chaoge</defName>
+        <label>朝歌</label>
+        <description>商纣王行政地区</description>
+        <longitude>114.21528</longitude>
+        <latitude>35.58203</latitude>
+        <renderAsMapOverlay>true</renderAsMapOverlay>
+        <worldObjectDef>HR_MapMarker_MountainPeak</worldObjectDef>
+      </li>
+      <li Class="RimHistory.Core.EasternZhouMapLocation">
+        <defName>HR_Landmark_xinxiang</defName>
+        <label>新乡</label>
+        <description>新乡市</description>
+        <longitude>113.91986</longitude>
+        <latitude>35.29872</latitude>
+        <renderAsMapOverlay>true</renderAsMapOverlay>
+        <worldObjectDef>HR_MapMarker_MountainPeak</worldObjectDef>
+      </li>
+      <li Class="RimHistory.Core.EasternZhouMapLocation">
+        <defName>HR_Landmark_kaifeng</defName>
+        <label>大梁（开封）</label>
+        <description>魏国都城</description>
+        <longitude>114.30174</longitude>
+        <latitude>34.80440</latitude>
+        <worldObjectDef>HR_MapMarker_City</worldObjectDef>
+        <factionDef>Faction_Jin</factionDef>
+      </li>
+      <li Class="RimHistory.Core.EasternZhouMapLocation">
         <defName>HR_Landmark_Wudu</defName>
         <label>吴都（苏州）</label>
         <description>未知据点</description>
@@ -421,6 +520,15 @@
         <description>忻州市</description>
         <longitude>112.74209</longitude>
         <latitude>38.39395</latitude>
+        <renderAsMapOverlay>true</renderAsMapOverlay>
+        <worldObjectDef>HR_MapMarker_MountainPass</worldObjectDef>
+      </li>
+      <li Class="RimHistory.Core.EasternZhouMapLocation">
+        <defName>HR_City_ShanxiHengshan</defName>
+        <label>恒山</label>
+        <description>恒山</description>
+        <longitude>113.74441</longitude>
+        <latitude>39.66346</latitude>
         <renderAsMapOverlay>true</renderAsMapOverlay>
         <worldObjectDef>HR_MapMarker_MountainPass</worldObjectDef>
       </li>
