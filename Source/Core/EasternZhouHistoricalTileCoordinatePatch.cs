@@ -74,6 +74,7 @@ namespace RimHistory.Core
             if (worldComponent?.IsEnduringKnowledgeTile(tileId) == true) specialElements.Add("智识长存");
             if (worldComponent?.IsWindDriedLandTile(tileId) == true) specialElements.Add("风干之地");
             if (worldComponent?.IsExplosiveLandTile(tileId) == true) specialElements.Add("爆裂之地");
+            if (worldComponent?.IsChargeResonanceTile(tileId) == true) specialElements.Add("电荷共振之地");
             if (specialElements.Count > 0)
                 __result = (__result ?? string.Empty) + "\n特殊地图元素：" + string.Join("、", specialElements);
         }
