@@ -72,6 +72,7 @@ namespace RimHistory.Core
             if (worldComponent?.IsPeriodicWildlifeRageTile(tileId) == true) specialElements.Add("周期狂暴");
             if (worldComponent?.IsLandOfDevotionTile(tileId) == true) specialElements.Add("长情之地");
             if (worldComponent?.IsEnduringKnowledgeTile(tileId) == true) specialElements.Add("智识长存");
+            if (worldComponent?.IsWindDriedLandTile(tileId) == true) specialElements.Add("风干之地");
             if (specialElements.Count > 0)
                 __result = (__result ?? string.Empty) + "\n特殊地图元素：" + string.Join("、", specialElements);
         }
