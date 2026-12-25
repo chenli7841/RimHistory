@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+  <GameConditionDef>
+    <defName>HR_AbnormalLunarEclipseDarkness</defName>
+    <conditionClass>RimWorld.GameCondition</conditionClass>
+    <label>异常月食</label>
+    <description>夜空被浓重的黑暗笼罩，但不会伤害殖民者。</description>
+    <weatherDef>HR_AbnormalLunarEclipseWeather</weatherDef>
+    <canBePermanent>false</canBePermanent>
+    <natural>false</natural>
+    <allowUnderground>false</allowUnderground>
+  </GameConditionDef>
+</Defs>

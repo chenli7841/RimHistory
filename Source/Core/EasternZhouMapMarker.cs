@@ -7,6 +7,7 @@ namespace RimHistory.Core
     /// <summary>A standalone fallback marker for Eastern Zhou map locations.</summary>
     public sealed class EasternZhouMapMarker : WorldObject
     {
+        private string historicalLocationId;
         private string historicalLabel;
         private string historicalDescription;
         private Color markerColor = Color.white;
@@ -17,13 +18,15 @@ namespace RimHistory.Core
         public override bool HasName => !string.IsNullOrWhiteSpace(historicalLabel) || base.HasName;
         public override Color ExpandingIconColor => hasMarkerColor ? markerColor : base.ExpandingIconColor;
 
-        public void Configure(string label, string description, Color? color)
+        public string HistoricalLocationId => historicalLocationId;
+
+        public void Configure(string locationId, string label, string description, Color? color)
         {
+            historicalLocationId = locationId;
             historicalLabel = label;
             historicalDescription = description;
-            if (!color.HasValue) return;
-            markerColor = color.Value;
-            hasMarkerColor = true;
+            hasMarkerColor = color.HasValue;
+            markerColor = color ?? Color.white;
         }
 
         public override string GetDescription() => string.IsNullOrWhiteSpace(historicalDescription)
@@ -41,6 +44,7 @@ namespace RimHistory.Core
         public override void ExposeData()
         {
             base.ExposeData();
+            Scribe_Values.Look(ref historicalLocationId, "historicalLocationId");
             Scribe_Values.Look(ref historicalLabel, "historicalLabel");
             Scribe_Values.Look(ref historicalDescription, "historicalDescription");
             Scribe_Values.Look(ref markerColor, "markerColor", Color.white);

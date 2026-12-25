@@ -74,10 +74,10 @@ namespace RimHistory.Core
     [HarmonyPatch(typeof(CompUseEffect_Artifact), "DoEffect")]
     internal static class BeastResponseAnimalPulserPatch
     {
-        private static void Postfix(CompUseEffect_Artifact __instance, Pawn user)
+        private static void Postfix(CompUseEffect_Artifact __instance, Pawn usedBy)
         {
-            if (BeastResponseUtility.AppliesTo(user, __instance?.parent))
-                BeastResponseUtility.SpawnAdditionalBeasts(user);
+            if (BeastResponseUtility.AppliesTo(usedBy, __instance?.parent))
+                BeastResponseUtility.SpawnAdditionalBeasts(usedBy);
         }
     }
 }

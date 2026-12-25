@@ -49,6 +49,76 @@ namespace RimHistory.Core
         }
     }
 
+    /// <summary>
+    /// Uses hand-authored geyser cells when present, while leaving the vanilla
+    /// random scatter step untouched on templates without explicit geysers.
+    /// </summary>
+    [HarmonyPatch(typeof(GenStep_ScatterThings), nameof(GenStep_ScatterThings.Generate))]
+    internal static class EasternZhouEditedTileGeyserScatterPatch
+    {
+        private static bool Prefix(GenStep_ScatterThings __instance, Map map)
+        {
+            if (!(__instance is GenStep_ScatterGeysers)) return true;
+            if (map == null || map.IsPocketMap || !map.Tile.Valid || Find.World == null) return true;
+            EasternZhouLocalTerrainLayout layout = Find.World
+                .GetComponent<EasternZhouLocalTerrainLayoutWorldComponent>()?.GetLayout((int)map.Tile);
+            if (layout?.SteamGeyserCells == null || layout.SteamGeyserCells.Count == 0) return true;
+
+            Log.Message("[RimHistory] Skipped random SteamGeyser scatter on Tile "
+                + (int)map.Tile + " because the local tile map defines "
+                + layout.SteamGeyserCells.Count + " geyser position(s).");
+            return false;
+        }
+    }
+
+    /// <summary>Places explicitly authored steam geysers after local terrain finalization.</summary>
+    [HarmonyPatch(typeof(MapGenerator), nameof(MapGenerator.GenerateMap))]
+    internal static class EasternZhouLocalTerrainGeyserPlacementPatch
+    {
+        [HarmonyPriority(Priority.Last)]
+        private static void Postfix(Map __result)
+        {
+            Map map = __result;
+            if (map == null || map.IsPocketMap || !map.Tile.Valid || Find.World == null) return;
+            EasternZhouLocalTerrainLayoutWorldComponent component = Find.World
+                .GetComponent<EasternZhouLocalTerrainLayoutWorldComponent>();
+            EasternZhouLocalTerrainLayout layout = component?.GetLayout((int)map.Tile);
+            if (layout?.SteamGeyserCells == null || layout.SteamGeyserCells.Count == 0) return;
+
+            ThingDef geyserDef = DefDatabase<ThingDef>.GetNamedSilentFail("SteamGeyser");
+            if (geyserDef == null)
+            {
+                Log.Error("[RimHistory] Could not load authored steam geysers on Tile "
+                    + (int)map.Tile + ": ThingDef 'SteamGeyser' is missing.");
+                return;
+            }
+
+            int placed = 0;
+            int skipped = 0;
+            foreach (IntVec3 cell in component.GetSteamGeyserCells(map))
+            {
+                if (!cell.InBounds(map))
+                {
+                    skipped++;
+                    continue;
+                }
+                if (map.thingGrid.ThingsListAt(cell).OfType<Building_SteamGeyser>().Any())
+                    continue;
+
+                // A selected editor cell can overlap generated natural rock.
+                // Vanish removes only blockers at that cell, matching an
+                // explicitly authored placement without relocating it.
+                GenSpawn.Spawn(geyserDef, cell, map, WipeMode.Vanish);
+                if (map.thingGrid.ThingsListAt(cell).OfType<Building_SteamGeyser>().Any())
+                    placed++;
+                else
+                    skipped++;
+            }
+            Log.Message("[RimHistory] Placed " + placed + " editor-defined steam geyser(s) on Tile "
+                + (int)map.Tile + (skipped == 0 ? "." : "; skipped " + skipped + " invalid position(s)."));
+        }
+    }
+
     /// <summary>Sets the native elevation grid before RimWorld places natural rock.</summary>
     [HarmonyPatch(typeof(GenStep_RocksFromGrid), nameof(GenStep_RocksFromGrid.Generate))]
     internal static class EasternZhouLocalTerrainElevationPatch

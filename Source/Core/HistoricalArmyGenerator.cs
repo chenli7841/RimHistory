@@ -126,6 +126,29 @@ namespace RimHistory.Core
                     error = "no safe spawn cell is available near historical character marker '" + marker.Id + "'.";
                     return false;
                 }
+                if (character.spawnAtRearOfArmy)
+                {
+                    HistoricalArmyDef ownArmy = eventDef.armies.First(army => army.armyId == character.armyId);
+                    List<IntVec3> ownArmyCells = spawnCellsByArmy[ownArmy];
+                    List<IntVec3> ownZoneCells = templates.GetZoneCells(map, ownArmy.spawnZoneMarkerId);
+                    List<IntVec3> opposingCells = eventDef.armies
+                        .Where(army => army != null && army.armyId != character.armyId)
+                        .SelectMany(army => templates.GetZoneCells(map, army.spawnZoneMarkerId))
+                        .ToList();
+                    IntVec3 rearCell = FindRearCell(map, ownZoneCells, ownArmyCells, opposingCells,
+                        center, templates, eventDef.observationZoneMarkerId, reservedCells);
+                    if (rearCell.IsValid)
+                    {
+                        int occupiedArmyCell = ownArmyCells.IndexOf(rearCell);
+                        if (occupiedArmyCell >= 0)
+                        {
+                            ownArmyCells[occupiedArmyCell] = cell;
+                            reservedCells.Remove(rearCell);
+                            reservedCells.Add(cell);
+                        }
+                        cell = rearCell;
+                    }
+                }
                 reservedCells.Add(cell);
                 characterCells.Add(character, cell);
             }
@@ -453,6 +476,18 @@ namespace RimHistory.Core
                     && !reservedCells.Contains(cell)
                     && IsSafeSpawnCell(map, cell, templates, observationZoneId))
                 .OrderBy(cell => cell.DistanceToSquared(center))
+                .DefaultIfEmpty(IntVec3.Invalid).First();
+
+        private static IntVec3 FindRearCell(Map map, List<IntVec3> ownZoneCells,
+            List<IntVec3> ownArmyCells, List<IntVec3> opposingCells, IntVec3 markerCell,
+            EasternZhouLocalTerrainLayoutWorldComponent templates, string observationZoneId,
+            HashSet<IntVec3> reservedCells) => (ownZoneCells ?? new List<IntVec3>())
+                .Where(cell => IsSafeSpawnCell(map, cell, templates, observationZoneId)
+                    && (!reservedCells.Contains(cell) || ownArmyCells.Contains(cell)))
+                .OrderByDescending(cell => opposingCells != null && opposingCells.Count > 0
+                    ? opposingCells.Average(opponent => cell.DistanceToSquared(opponent))
+                    : cell.DistanceToSquared(markerCell))
+                .ThenByDescending(cell => cell.DistanceToSquared(markerCell))
                 .DefaultIfEmpty(IntVec3.Invalid).First();
 
         internal static void Shuffle<T>(IList<T> items)

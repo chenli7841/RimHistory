@@ -280,4 +280,31 @@ namespace RimHistory.Core
             return "还剩 " + days + " 天";
         }
     }
+
+    /// <summary>Keep the native tabs interactive while hiding the vanilla quest list.</summary>
+    [HarmonyPatch(typeof(MainTabWindow_Quests), "DoQuestsList")]
+    internal static class HistoricalEventsQuestTabSuppressVanillaListPatch
+    {
+        private static bool Prefix(MainTabWindow_Quests __instance, Rect __0, List<TabRecord> ___tabs)
+        {
+            if (!HistoricalEventsQuestTabsPatch.StateFor(__instance).MainlineSelected) return true;
+
+            // DoQuestsList normally draws the tabs above this section. Match its geometry
+            // so switching back remains possible while the custom page is displayed.
+            Rect tabArea = __0;
+            tabArea.yMin += 32f;
+            tabArea.yMax -= 28f;
+            if (___tabs != null && ___tabs.Count > 0 && tabArea.height > 0f)
+                TabDrawer.DrawTabs(tabArea, ___tabs, 200f);
+            return false;
+        }
+    }
+
+    /// <summary>Prevents the hidden vanilla quest details from drawing or handling input behind the mainline.</summary>
+    [HarmonyPatch(typeof(MainTabWindow_Quests), "DoSelectedQuestInfo")]
+    internal static class HistoricalEventsQuestTabSuppressVanillaDetailsPatch
+    {
+        private static bool Prefix(MainTabWindow_Quests __instance) =>
+            !HistoricalEventsQuestTabsPatch.StateFor(__instance).MainlineSelected;
+    }
 }

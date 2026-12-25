@@ -17,12 +17,14 @@ namespace RimHistory.Core
         private long eventEndTick;
         private bool announcedForTonight;
         private bool eventActive;
+        private WeatherDef weatherBeforeEvent;
 
         public AbnormalLunarEclipseMapComponent(Map map) : base(map) { }
 
         public override void FinalizeInit()
         {
             base.FinalizeInit();
+            if (IsMarked() && !eventActive) ClearStaleDarkness();
             if (IsMarked() && nextMorningCheckTick <= 0)
                 nextMorningCheckTick = FindMorningTick(Find.TickManager?.TicksAbs ?? 0);
         }
@@ -33,13 +35,10 @@ namespace RimHistory.Core
             if (!IsMarked() || Find.TickManager == null) return;
 
             long now = Find.TickManager.TicksAbs;
+            if (!eventActive) ClearStaleDarkness();
             if (eventActive && now >= eventEndTick)
             {
-                eventActive = false;
-                announcedForTonight = false;
-                eventStartTick = 0;
-                eventEndTick = 0;
-                nextMorningCheckTick = now + TicksPerDay;
+                EndDarkness(now);
             }
 
             if (announcedForTonight && !eventActive && now >= eventStartTick)
@@ -61,6 +60,7 @@ namespace RimHistory.Core
             Scribe_Values.Look(ref eventEndTick, "abnormalLunarEclipseEventEndTick", 0L);
             Scribe_Values.Look(ref announcedForTonight, "abnormalLunarEclipseAnnouncedForTonight", false);
             Scribe_Values.Look(ref eventActive, "abnormalLunarEclipseEventActive", false);
+            Scribe_Defs.Look(ref weatherBeforeEvent, "abnormalLunarEclipseWeatherBeforeEvent");
         }
 
         private bool IsMarked()
@@ -83,21 +83,96 @@ namespace RimHistory.Core
 
         private void BeginDarkness(long now)
         {
-            GameConditionDef darknessDef = DefDatabase<GameConditionDef>.GetNamedSilentFail("UnnaturalDarkness");
+            GameConditionDef darknessDef = DefDatabase<GameConditionDef>.GetNamedSilentFail(
+                "HR_AbnormalLunarEclipseDarkness");
             if (darknessDef == null)
             {
                 Log.Warning("[RimHistory] Could not start the abnormal lunar eclipse on Tile " + (int)map.Tile
-                    + " because the Anomaly UnnaturalDarkness condition is unavailable.");
+                    + " because GameConditionDef 'HR_AbnormalLunarEclipseDarkness' is unavailable.");
                 eventActive = true;
                 eventEndTick = now + (24 - EventStartHour + MorningHour) * TicksPerHour;
                 return;
             }
 
             int duration = (int)(eventEndTick - now);
+            weatherBeforeEvent = map.weatherManager?.CurWeatherPerceived;
+            if (IsAbnormalLunarEclipseWeather(weatherBeforeEvent))
+                weatherBeforeEvent = WeatherDefOf.Clear;
             GameCondition condition = GameConditionMaker.MakeCondition(darknessDef, duration);
             map.gameConditionManager.RegisterCondition(condition);
+            if (darknessDef.weatherDef != null && map.weatherManager != null)
+            {
+                // Registering the condition normally selects its forced weather
+                // on the next weather-manager update. Transition explicitly as
+                // well so the visual darkness begins at the scheduled hour.
+                map.weatherManager.TransitionTo(darknessDef.weatherDef);
+                map.weatherManager.ResetSkyTargetLerpCache();
+            }
+            else
+            {
+                Log.Warning("[RimHistory] The abnormal lunar eclipse condition has no weather definition on Tile "
+                    + (int)map.Tile + ".");
+            }
             eventActive = true;
-            Log.Message("[RimHistory] Began an abnormal lunar eclipse on Tile " + (int)map.Tile + ".");
+            Log.Message("[RimHistory] Began an abnormal lunar eclipse on Tile " + (int)map.Tile
+                + " with weather " + darknessDef.weatherDef?.defName + ".");
+        }
+
+        private void EndDarkness(long now)
+        {
+            GameConditionDef darknessDef = DefDatabase<GameConditionDef>.GetNamedSilentFail(
+                "HR_AbnormalLunarEclipseDarkness");
+            GameCondition activeCondition = darknessDef == null
+                ? null : map.gameConditionManager?.GetActiveCondition(darknessDef);
+            activeCondition?.End();
+
+            WeatherDef restoreWeather = weatherBeforeEvent ?? WeatherDefOf.Clear;
+            if (IsAbnormalLunarEclipseWeather(restoreWeather))
+                restoreWeather = WeatherDefOf.Clear;
+            if (map.weatherManager != null && restoreWeather != null)
+            {
+                map.weatherManager.TransitionTo(restoreWeather);
+                map.weatherManager.ResetSkyTargetLerpCache();
+            }
+
+            eventActive = false;
+            announcedForTonight = false;
+            eventStartTick = 0;
+            eventEndTick = 0;
+            weatherBeforeEvent = null;
+            nextMorningCheckTick = now + TicksPerDay;
+            Log.Message("[RimHistory] Ended the abnormal lunar eclipse on Tile "
+                + (map.Tile.Valid ? (int)map.Tile : -1) + " and restored weather "
+                + restoreWeather?.defName + ".");
+        }
+
+        private static bool IsAbnormalLunarEclipseWeather(WeatherDef weather) =>
+            weather != null && weather.defName == "HR_AbnormalLunarEclipseWeather";
+
+        private void ClearStaleDarkness()
+        {
+            bool changed = false;
+            GameConditionDef darknessDef = DefDatabase<GameConditionDef>.GetNamedSilentFail(
+                "HR_AbnormalLunarEclipseDarkness");
+            GameCondition activeCondition = darknessDef == null
+                ? null : map.gameConditionManager?.GetActiveCondition(darknessDef);
+            if (activeCondition != null)
+            {
+                activeCondition.End();
+                changed = true;
+            }
+            if (IsAbnormalLunarEclipseWeather(map.weatherManager?.CurWeatherPerceived))
+            {
+                map.weatherManager.TransitionTo(WeatherDefOf.Clear);
+                changed = true;
+            }
+            if (changed)
+            {
+                map.weatherManager?.ResetSkyTargetLerpCache();
+                weatherBeforeEvent = null;
+                Log.Warning("[RimHistory] Removed stale abnormal lunar eclipse condition/weather on Tile "
+                    + (map.Tile.Valid ? (int)map.Tile : -1) + ".");
+            }
         }
 
         private long FindMorningTick(long fromTick)

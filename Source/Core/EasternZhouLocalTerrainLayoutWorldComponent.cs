@@ -407,6 +407,30 @@ namespace RimHistory.Core
             return marker.Cells?.Any(item => item.x == templateX && item.z == templateZ) == true;
         }
 
+        public List<IntVec3> GetSteamGeyserCells(Map map)
+        {
+            if (!TryGetLayout(map, out EasternZhouLocalTerrainLayout layout)
+                || layout.SteamGeyserCells == null || !map.Size.IsValid)
+                return new List<IntVec3>();
+
+            var result = new HashSet<IntVec3>();
+            foreach (IntVec3 templateCell in layout.SteamGeyserCells)
+            {
+                if (templateCell.x < 0 || templateCell.x >= layout.GridWidth
+                    || templateCell.z < 0 || templateCell.z >= layout.GridHeight) continue;
+                int xStart = FirstMappedCell(templateCell.x, map.Size.x, layout.GridWidth);
+                int xEnd = FirstMappedCell(templateCell.x + 1, map.Size.x, layout.GridWidth);
+                int zStart = FirstMappedCell(templateCell.z, map.Size.z, layout.GridHeight);
+                int zEnd = FirstMappedCell(templateCell.z + 1, map.Size.z, layout.GridHeight);
+                int x = xEnd > xStart ? xStart + (xEnd - xStart - 1) / 2
+                    : Mathf.Clamp((int)((templateCell.x + 0.5f) * map.Size.x / layout.GridWidth), 0, map.Size.x - 1);
+                int z = zEnd > zStart ? zStart + (zEnd - zStart - 1) / 2
+                    : Mathf.Clamp((int)((templateCell.z + 0.5f) * map.Size.z / layout.GridHeight), 0, map.Size.z - 1);
+                result.Add(new IntVec3(x, 0, z));
+            }
+            return result.OrderBy(cell => cell.z).ThenBy(cell => cell.x).ToList();
+        }
+
         /// <summary>Logs an error when an event asks for a marker that is missing or has the wrong type.</summary>
         public EasternZhouBattleMarker GetRequiredMarker(Map map, string markerId,
             string expectedType = null, string expectedShape = null)
@@ -426,7 +450,7 @@ namespace RimHistory.Core
         }
 
         public void SetLayout(int tileId, string cells, int gridWidth, int gridHeight,
-            List<EasternZhouBattleMarker> markers = null)
+            List<EasternZhouBattleMarker> markers = null, List<IntVec3> steamGeyserCells = null)
         {
             if (tileId < 0 || !EasternZhouLocalTerrainLayout.IsValidGrid(gridWidth, gridHeight)
                 || (cells != null && !EasternZhouLocalTerrainLayout.IsValidData(cells, gridWidth, gridHeight))) return;
@@ -435,14 +459,18 @@ namespace RimHistory.Core
             string terrainCells = cells ?? new string('0', gridWidth * gridHeight);
             List<EasternZhouBattleMarker> validMarkers = (markers ?? new List<EasternZhouBattleMarker>())
                 .Where(marker => marker != null && marker.IsValid(gridWidth, gridHeight)).ToList();
-            if (terrainCells.Any(cell => cell != '0') || validMarkers.Count > 0)
+            List<IntVec3> validGeyserCells = (steamGeyserCells ?? new List<IntVec3>())
+                .Where(cell => cell.x >= 0 && cell.x < gridWidth && cell.z >= 0 && cell.z < gridHeight)
+                .Distinct().ToList();
+            if (terrainCells.Any(cell => cell != '0') || validMarkers.Count > 0 || validGeyserCells.Count > 0)
                 layouts.Add(new EasternZhouLocalTerrainLayout
                 {
                     TileId = tileId,
                     GridWidth = gridWidth,
                     GridHeight = gridHeight,
                     Cells = terrainCells,
-                    Markers = validMarkers
+                    Markers = validMarkers,
+                    SteamGeyserCells = validGeyserCells
                 });
         }
 
@@ -608,6 +636,7 @@ namespace RimHistory.Core
         public int GridHeight = CurrentGridHeight;
         public string Cells = new string('0', CurrentGridWidth * CurrentGridHeight);
         public List<EasternZhouBattleMarker> Markers = new List<EasternZhouBattleMarker>();
+        public List<IntVec3> SteamGeyserCells = new List<IntVec3>();
 
         public bool HasOverrides => IsValid && Cells.Any(cell => cell != '0');
 
@@ -628,6 +657,7 @@ namespace RimHistory.Core
             Scribe_Values.Look(ref GridHeight, "gridHeight", CurrentGridHeight);
             Scribe_Values.Look(ref Cells, "cells");
             Scribe_Collections.Look(ref Markers, "battleMarkers", LookMode.Deep);
+            Scribe_Collections.Look(ref SteamGeyserCells, "steamGeyserCells", LookMode.Value);
             if (Scribe.mode == LoadSaveMode.PostLoadInit)
             {
                 // Older saves used 32×32 masks and did not serialize dimensions.
@@ -640,6 +670,9 @@ namespace RimHistory.Core
                 if (Cells == null) Cells = new string('0', GridWidth * GridHeight);
                 Markers = Markers ?? new List<EasternZhouBattleMarker>();
                 Markers.RemoveAll(marker => marker == null || !marker.IsValid(GridWidth, GridHeight));
+                SteamGeyserCells = SteamGeyserCells ?? new List<IntVec3>();
+                SteamGeyserCells = SteamGeyserCells.Where(cell => cell.x >= 0 && cell.x < GridWidth
+                    && cell.z >= 0 && cell.z < GridHeight).Distinct().ToList();
             }
         }
 

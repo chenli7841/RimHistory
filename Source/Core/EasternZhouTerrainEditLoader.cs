@@ -160,6 +160,13 @@ namespace RimHistory.Core
 
                 List<EasternZhouBattleMarker> markers = ParseBattleMarkers(entry, width, height,
                     out int skippedInEntry);
+                List<IntVec3> geyserCells = ParseSteamGeysers(entry, width, height,
+                    out int skippedGeysersInEntry);
+                geyserCells.AddRange(markers
+                    .Where(marker => string.Equals(marker.Type, "SteamGeyser", StringComparison.OrdinalIgnoreCase)
+                        || string.Equals(marker.Type, "Geyser", StringComparison.OrdinalIgnoreCase))
+                    .SelectMany(marker => marker.Cells));
+                geyserCells = geyserCells.Distinct().ToList();
                 skippedMarkers += skippedInEntry;
                 var point = projection.Project(latitude, longitude);
                 var projected = projection.Unproject(
@@ -175,14 +182,17 @@ namespace RimHistory.Core
                     continue;
                 }
 
-                component.SetLayout(tileId, cells, width, height, markers);
+                component.SetLayout(tileId, cells, width, height, markers, geyserCells);
                 appliedMarkers += markers.Count;
                 Log.Message("[RimHistory] Loaded local terrain layout for Tile " + tileId + " ("
                     + width + "x" + height + "): clear=" + (cells ?? string.Empty).Count(cell => cell == '2')
                     + ", mountain=" + (cells ?? string.Empty).Count(cell => cell == '1')
                     + ", deep-water=" + (cells ?? string.Empty).Count(cell => cell == '3')
                     + ", river=" + (cells ?? string.Empty).Count(cell => cell == '4')
-                    + ", battle markers=" + markers.Count + ".");
+                    + ", battle markers=" + markers.Count + ", steam geysers=" + geyserCells.Count + ".");
+                if (skippedGeysersInEntry > 0)
+                    Log.Warning("[RimHistory] Skipped " + skippedGeysersInEntry
+                        + " invalid steam geyser cell(s) in the local tile map for Tile " + tileId + ".");
                 applied++;
             }
             if (skippedMarkers > 0)
@@ -190,6 +200,54 @@ namespace RimHistory.Core
                     + " invalid BattleMarker definition(s) in the Eastern Zhou map edit file.");
             Log.Message("[RimHistory] Loaded " + appliedMarkers + " battle marker(s) with local tile map templates.");
             return applied;
+        }
+
+        private static List<IntVec3> ParseSteamGeysers(XmlElement layout, int gridWidth,
+            int gridHeight, out int skipped)
+        {
+            skipped = 0;
+            var cells = new List<IntVec3>();
+            var seen = new HashSet<IntVec3>();
+            if (layout == null) return cells;
+
+            // The editor can export either individual SteamGeyser/Geyser nodes,
+            // or a SteamGeysers/Geysers container with Cell (or li) children.
+            foreach (XmlNode node in layout.ChildNodes)
+            {
+                XmlElement element = node as XmlElement;
+                if (element == null) continue;
+                bool isSingle = element.Name == "SteamGeyser" || element.Name == "Geyser"
+                    || element.Name == "SteamGeyserCell";
+                bool isContainer = element.Name == "SteamGeysers" || element.Name == "Geysers"
+                    || element.Name == "SteamGeyserCells" || element.Name == "SteamGeyserPositions";
+                if (!isSingle && !isContainer) continue;
+
+                if (isSingle && (element.HasAttribute("x") || element.HasAttribute("z")))
+                {
+                    AddGeyserCell(element, gridWidth, gridHeight, cells, seen, ref skipped);
+                    continue;
+                }
+
+                XmlNodeList children = element.SelectNodes("Cell | li | SteamGeyser | Geyser");
+                foreach (XmlNode child in children ?? new XmlDocument().ChildNodes)
+                    AddGeyserCell(child as XmlElement, gridWidth, gridHeight, cells, seen, ref skipped);
+            }
+            return cells;
+        }
+
+        private static void AddGeyserCell(XmlElement element, int gridWidth, int gridHeight,
+            List<IntVec3> cells, HashSet<IntVec3> seen, ref int skipped)
+        {
+            if (element == null
+                || !int.TryParse(element.GetAttribute("x"), NumberStyles.Integer, Invariant, out int x)
+                || !int.TryParse(element.GetAttribute("z"), NumberStyles.Integer, Invariant, out int z)
+                || x < 0 || x >= gridWidth || z < 0 || z >= gridHeight)
+            {
+                skipped++;
+                return;
+            }
+            IntVec3 cell = new IntVec3(x, 0, z);
+            if (seen.Add(cell)) cells.Add(cell);
         }
 
         private static List<EasternZhouBattleMarker> ParseBattleMarkers(XmlElement layout,

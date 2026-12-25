@@ -204,6 +204,7 @@
     <factionDef>Faction_Royal</factionDef>
     <pawnKindDef>HR_EZ_HistoricalRuler</pawnKindDef>
     <spawnMarkerId>lishan_king_zhou</spawnMarkerId>
+    <spawnAtRearOfArmy>true</spawnAtRearOfArmy>
     <equipment>
       <li><thingDef>MeleeWeapon_Gladius</thingDef><stuffDef>HR_HistoricalBronze</stuffDef><slot>Weapon</slot></li>
       <li><thingDef>Apparel_PlateArmor</thingDef><stuffDef>HR_HistoricalBronze</stuffDef><slot>Apparel</slot></li>

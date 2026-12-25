@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+  <WeatherDef>
+    <defName>HR_AbnormalLunarEclipseWeather</defName>
+    <label>异常月食</label>
+    <description>月光被吞没，夜色异常深沉。</description>
+    <isBad>true</isBad>
+    <canOccurAsRandomForcedEvent>false</canOccurAsRandomForcedEvent>
+    <favorability>VeryBad</favorability>
+    <perceivePriority>3</perceivePriority>
+    <skyColorsDay>
+      <sky>(0.025, 0.025, 0.035)</sky>
+      <shadow>(0.18, 0.18, 0.20)</shadow>
+      <overlay>(0.025, 0.025, 0.035)</overlay>
+      <saturation>0.15</saturation>
+    </skyColorsDay>
+    <skyColorsDusk>
+      <sky>(0.018, 0.018, 0.025)</sky>
+      <shadow>(0.14, 0.14, 0.16)</shadow>
+      <overlay>(0.018, 0.018, 0.025)</overlay>
+      <saturation>0.12</saturation>
+    </skyColorsDusk>
+    <skyColorsNightEdge>
+      <sky>(0.008, 0.008, 0.012)</sky>
+      <shadow>(0.10, 0.10, 0.12)</shadow>
+      <overlay>(0.008, 0.008, 0.012)</overlay>
+      <saturation>0.08</saturation>
+    </skyColorsNightEdge>
+    <skyColorsNightMid>
+      <sky>(0.004, 0.004, 0.008)</sky>
+      <shadow>(0.08, 0.08, 0.10)</shadow>
+      <overlay>(0.004, 0.004, 0.008)</overlay>
+      <saturation>0.05</saturation>
+    </skyColorsNightMid>
+  </WeatherDef>
+</Defs>

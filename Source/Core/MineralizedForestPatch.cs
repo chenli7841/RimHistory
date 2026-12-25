@@ -16,7 +16,7 @@ namespace RimHistory.Core
             __state = null;
             if (__instance == null || by?.Faction == null || !by.Faction.IsPlayer
                 || plantDestructionMode != PlantDestructionMode.Chop
-                || __instance.def?.plant?.IsTree != true || __instance.Growth < 1f
+                || __instance.def?.plant?.IsTree != true
                 || __instance.Map == null || __instance.PositionHeld == IntVec3.Invalid)
                 return;
 
@@ -36,12 +36,10 @@ namespace RimHistory.Core
             int roll = Rand.Range(0, 100);
             ThingDef mineral;
             float outputRatio;
-            if (roll < 60) { mineral = Resource("Steel"); outputRatio = 1f / 4f; }
-            else if (roll < 75) { mineral = Resource("Plasteel"); outputRatio = 1f / 8f; }
-            else if (roll < 85) { mineral = Resource("Uranium"); outputRatio = 1f / 8f; }
-            else if (roll < 92) { mineral = Resource("Silver"); outputRatio = 1f / 4f; }
-            else if (roll < 97) { mineral = Resource("Gold"); outputRatio = 1f / 15f; }
-            else { mineral = Resource("Jade"); outputRatio = 1f / 10f; }
+            if (roll < 45) { mineral = Resource("Steel"); outputRatio = 1f / 4f; }
+            else if (roll < 85) { mineral = Resource("Plasteel"); outputRatio = 1f / 4f; }
+            else if (roll < 95) { mineral = Resource("Uranium"); outputRatio = 1f / 6f; }
+            else { mineral = Resource("Gold"); outputRatio = 1f / 8f; }
 
             if (mineral == null) return;
             int count = Math.Max(1, (int)Math.Round(__state.WoodYield * outputRatio,

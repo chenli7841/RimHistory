@@ -121,6 +121,7 @@ namespace RimHistory.Core
         public FactionDef factionDef;
         public PawnKindDef pawnKindDef;
         public string spawnMarkerId;
+        public bool spawnAtRearOfArmy;
         public List<HistoricalSkillEntry> skills = new List<HistoricalSkillEntry>();
         public List<HistoricalTraitEntry> traits = new List<HistoricalTraitEntry>();
         public List<HistoricalGearEntry> equipment = new List<HistoricalGearEntry>();
