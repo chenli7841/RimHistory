@@ -176,6 +176,37 @@ namespace RimHistory.Core
                 + playback.remainingHoldTime.ToString("0.0") + "s.");
         }
 
+        [DebugAction("HCE", "Inspect historical dialogue pause state")]
+        public static void InspectDialoguePauseState()
+        {
+            HistoricalCinematicInstance instance = HistoricalCinematicManager.Current?.ActiveDialogueInstance;
+            HistoricalDialoguePlayback playback = instance?.dialoguePlayback;
+            if (playback == null) { Log.Message("[RimHistory] No active dialogue pause state."); return; }
+            Log.Message("[RimHistory] DialogueInstance=" + System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(playback)
+                + " CinematicInstance=" + instance.eventId + " dialogue=" + playback.dialogueDefName
+                + " mode=" + playback.PlaybackMode + " readingLine=" + (playback.currentLineIndex + 1)
+                + " highestReached=" + (playback.highestReachedLineIndex + 1)
+                + " highestCompleted=" + (playback.highestCompletedLineIndex + 1)
+                + " speed=" + playback.readingSpeedMultiplier.ToString("0.##") + "x"
+                + " gameSpeed=" + (Find.TickManager?.CurTimeSpeed.ToString() ?? "unavailable")
+                + " previousSpeed=" + playback.previousTimeSpeed + " pauseRequested=" + playback.pauseRequested
+                + " pauseOwned=" + playback.pauseOwnedByDialogue + " wasAlreadyPaused=" + playback.wasPausedBeforeDialogue
+                + " autoAdvancePaused=" + playback.autoAdvancePaused + " completed=" + playback.dialogueCompleted + ".");
+        }
+
+        [DebugAction("HCE", "Release historical dialogue pause")]
+        public static void ReleaseHistoricalDialoguePause()
+        {
+            HistoricalDialoguePlayback playback = HistoricalCinematicManager.Current?.ActiveDialogueInstance?.dialoguePlayback;
+            if (playback == null)
+            {
+                Log.Message("[RimHistory] No historical dialogue currently owns or requests a pause.");
+                return;
+            }
+            HistoricalDialoguePauseController.EmergencyRelease(playback);
+            Log.Warning("[RimHistory] Released the historical dialogue pause and switched the active dialogue to continuous playback.");
+        }
+
         [DebugAction("HCE", "Advance dialogue line")]
         public static void AdvanceDialogueLine() =>
             HistoricalCinematicManager.Current?.ActiveDialogueInstance?.dialoguePlayback?.RevealOrAdvance();

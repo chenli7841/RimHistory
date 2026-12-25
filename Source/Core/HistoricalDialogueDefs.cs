@@ -13,6 +13,13 @@ namespace RimHistory.Core
         public bool allowSkip = true;
         public bool showPortrait = true;
         public bool showSpeechBubble;
+        public string playbackMode;
+        public bool pauseGame = true;
+        public bool allowPreviousPage = true;
+        public bool allowPlaybackModeSwitch = true;
+        public bool allowReadingSpeedChange = true;
+        public bool restorePreviousTimeSpeed = true;
+        public bool refocusCameraWhenReviewing;
 
         public override IEnumerable<string> ConfigErrors()
         {

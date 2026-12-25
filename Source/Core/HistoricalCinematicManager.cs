@@ -245,6 +245,7 @@ namespace RimHistory.Core
                 isDialoguePreview = true,
                 dialoguePlayback = HistoricalDialoguePlayback.FromDef(def)
             };
+            ConfigureDialoguePlayback(preview, preview.dialoguePlayback, null);
             HistoricalCinematicInstance source = instances?.LastOrDefault(item => item.map == preview.map
                 && item.actors?.Any(actor => actor.actorId == "RoyalEnvoy" || actor.actorId == "CoalitionEnvoy") == true);
             if (source != null)
@@ -260,8 +261,28 @@ namespace RimHistory.Core
             preview.dialoguePlayback.ignoreMissingSpeakers = true;
             instances = instances ?? new List<HistoricalCinematicInstance>();
             instances.Add(preview);
+            HistoricalDialoguePauseController.Sync(preview, preview.dialoguePlayback);
             HistoricalDialogueController.NotifyStarted(preview.eventId, preview.dialoguePlayback);
             return true;
+        }
+
+        internal void ChangeDialoguePlaybackMode(HistoricalCinematicInstance instance,
+            HistoricalDialoguePlayback playback, HistoricalDialoguePlaybackMode mode)
+        {
+            if (playback == null || !playback.allowPlaybackModeSwitch) return;
+            playback.SetPlaybackMode(mode);
+            if (RimHistoryMod.CurrentSettings?.RememberDialoguePlaybackMode == true)
+                RimHistoryMod.CurrentSettings.DefaultDialoguePlaybackMode = mode.ToString();
+            HistoricalDialoguePauseController.Sync(instance, playback);
+        }
+
+        internal void ChangeDialogueReadingSpeed(float speed)
+        {
+            HistoricalDialoguePlayback playback = ActiveDialogueInstance?.dialoguePlayback;
+            if (playback == null || !playback.allowReadingSpeedChange) return;
+            playback.SetReadingSpeed(speed);
+            if (RimHistoryMod.CurrentSettings?.RememberDialogueReadingSpeed == true)
+                RimHistoryMod.CurrentSettings.DefaultDialogueReadingSpeed = playback.readingSpeedMultiplier;
         }
 
         public void ToggleSpeechBubbles() => speechBubblesEnabled = !speechBubblesEnabled;
@@ -529,21 +550,31 @@ namespace RimHistory.Core
         public override void GameComponentUpdate()
         {
             base.GameComponentUpdate();
-            bool gamePaused = Find.TickManager?.Paused == true;
             float frameSeconds = Time.unscaledDeltaTime;
+            bool gamePaused = Find.TickManager?.Paused == true || Find.TickManager?.ForcePaused == true;
             foreach (HistoricalCinematicInstance instance in (instances ?? new List<HistoricalCinematicInstance>())
                 .Where(item => item.state == HistoricalCinematicState.Running && item.dialoguePlayback != null
                     && !item.dialoguePlayback.dialogueCompleted).ToList())
             {
+                if (instance.map == null || instance.map.Disposed)
+                {
+                    AbortForEvent(instance.eventId, "the dialogue map is no longer available");
+                    continue;
+                }
+                HistoricalDialoguePauseController.Sync(instance, instance.dialoguePlayback);
+                if (instance.map != Find.CurrentMap) continue;
                 if (!instance.dialoguePlayback.ignoreMissingSpeakers) SkipMissingRequiredSpeakers(instance);
-                if (!gamePaused) instance.dialoguePlayback?.Update(frameSeconds);
+                instance.dialoguePlayback?.Update(frameSeconds);
                 if (instance.isDialoguePreview && instance.dialoguePlayback?.dialogueCompleted == true)
-                    instance.state = HistoricalCinematicState.Completed;
+                    ProcessCompletedDialogue(instance, false);
+                else if (instance.dialoguePlayback?.dialogueCompleted == true)
+                    ProcessCompletedDialogue(instance, true);
             }
             foreach (HistoricalCinematicInstance instance in (instances ?? new List<HistoricalCinematicInstance>())
                 .Where(item => item.state == HistoricalCinematicState.Running).ToList())
             {
-                HistoricalCinematicPresentation.Update(instance, frameSeconds, gamePaused);
+                bool presentationPaused = gamePaused && instance.dialoguePlayback == null;
+                HistoricalCinematicPresentation.Update(instance, frameSeconds, presentationPaused);
                 if (instance.isPreview && instance.presentation.titleDuration > 0f
                     && HistoricalCinematicPresentation.TitleComplete(instance))
                     instance.presentation.title = null;
@@ -557,6 +588,24 @@ namespace RimHistory.Core
                 }
             }
             EnsureDialogueWindow();
+        }
+
+        private void ProcessCompletedDialogue(HistoricalCinematicInstance instance, bool enterNextStage)
+        {
+            HistoricalDialoguePlayback playback = instance?.dialoguePlayback;
+            if (instance == null || playback == null || !playback.dialogueCompleted) return;
+            HistoricalDialoguePauseController.Release(playback);
+            instance.dialoguePlayback = null;
+            if (instance.isDialoguePreview)
+            {
+                instance.state = HistoricalCinematicState.Completed;
+                return;
+            }
+            HistoricalCinematicDef def = DefDatabase<HistoricalCinematicDef>.GetNamedSilentFail(instance.cinematicDefName);
+            if (def?.stages == null) return;
+            Advance(instance, def);
+            if (enterNextStage && instance.state == HistoricalCinematicState.Running)
+                TickInstance(instance);
         }
 
         public HistoricalCinematicInstance ActiveDialogueInstance => (instances ?? new List<HistoricalCinematicInstance>())
@@ -615,10 +664,12 @@ namespace RimHistory.Core
             }
         }
 
-        private static void StartDialogue(HistoricalCinematicInstance instance, HistoricalDialoguePlayback playback)
+        private static void StartDialogue(HistoricalCinematicInstance instance, HistoricalDialoguePlayback playback,
+            HistoricalCinematicStage stage)
         {
             playback.ownerEventId = instance.eventId;
             instance.dialoguePlayback = playback;
+            ConfigureDialoguePlayback(instance, playback, stage);
             if (playback.LineCount <= 0)
             {
                 playback.dialogueCompleted = true;
@@ -626,7 +677,51 @@ namespace RimHistory.Core
                 Log.Warning("[RimHistory] Empty dialogue was skipped for event '" + instance.eventId + "'.");
                 return;
             }
+            HistoricalDialoguePauseController.Sync(instance, playback);
             HistoricalDialogueController.NotifyStarted(instance.eventId, playback);
+        }
+
+        private static void ConfigureDialoguePlayback(HistoricalCinematicInstance instance,
+            HistoricalDialoguePlayback playback, HistoricalCinematicStage stage)
+        {
+            if (playback == null) return;
+            RimHistorySettings settings = RimHistoryMod.CurrentSettings;
+            string configuredMode = !string.IsNullOrWhiteSpace(stage?.playbackMode)
+                ? stage.playbackMode : playback.playbackMode;
+            if (!Enum.TryParse(configuredMode, out HistoricalDialoguePlaybackMode mode))
+                mode = Enum.TryParse(settings?.DefaultDialoguePlaybackMode, out HistoricalDialoguePlaybackMode configuredDefault)
+                    ? configuredDefault : HistoricalDialoguePlaybackMode.ManualReading;
+            bool shouldPause = stage?.type != "ShowNarration"
+                && (stage?.pauseGame ?? playback.Definition?.pauseGame ?? true);
+            if (!shouldPause && stage?.type != "ShowNarration")
+            {
+                if (mode != HistoricalDialoguePlaybackMode.ContinuousPlayback)
+                    Log.Warning("[RimHistory] Dialogue '" + (playback.dialogueDefName ?? playback.ownerEventId)
+                        + "' disables pauseGame. It will use non-blocking continuous playback.");
+                mode = HistoricalDialoguePlaybackMode.ContinuousPlayback;
+            }
+            playback.SetPlaybackMode(mode);
+            playback.readingSpeedMultiplier = HistoricalDialoguePlayback.NormalizeReadingSpeed(
+                settings?.DefaultDialogueReadingSpeed ?? 1f);
+            playback.allowPreviousPage = (stage?.allowPreviousPage ?? playback.allowPreviousPage)
+                && (settings?.AllowDialoguePreviousPage != false);
+            playback.allowPlaybackModeSwitch = stage?.allowPlaybackModeSwitch ?? playback.allowPlaybackModeSwitch;
+            playback.allowReadingSpeedChange = stage?.allowReadingSpeedChange ?? playback.allowReadingSpeedChange;
+            playback.restorePreviousTimeSpeed = stage?.restorePreviousTimeSpeed ?? playback.restorePreviousTimeSpeed;
+            playback.refocusCameraWhenReviewing = stage?.refocusCameraWhenReviewing == true
+                || settings?.RefocusCameraWhenReviewingDialogue == true;
+            playback.blockingDialogue = shouldPause;
+            if (!shouldPause)
+            {
+                playback.allowPreviousPage = false;
+                playback.allowPlaybackModeSwitch = false;
+                playback.allowReadingSpeedChange = false;
+                playback.allowSkip = false;
+            }
+            playback.pauseRequested = false;
+            playback.pauseContextActive = false;
+            playback.pauseOwnedByDialogue = false;
+            playback.pauseRestorePending = false;
         }
 
         private void TickInstance(HistoricalCinematicInstance instance)
@@ -639,6 +734,12 @@ namespace RimHistory.Core
             }
             HistoricalCinematicStage stage = def.stages[instance.currentStageIndex];
             if (stage == null) { Fail(instance, "current stage is null"); return; }
+            if ((stage.type == "Dialogue" || stage.type == "ShowNarration")
+                && instance.dialoguePlayback?.dialogueCompleted == true)
+            {
+                ProcessCompletedDialogue(instance, false);
+                return;
+            }
             instance.currentStageId = stage.stageId;
             if (!instance.stageEntered)
             {
@@ -648,6 +749,9 @@ namespace RimHistory.Core
             else if (stage.type == "MoveToCell" || stage.type == "MoveActorsToCells" || stage.type == "ReturnActorsToGroups"
                 || stage.type == "MoveGroupsToAreas")
                 EnsureMovementJobs(instance, stage);
+            if ((stage.type == "Dialogue" || stage.type == "ShowNarration")
+                && instance.dialoguePlayback != null)
+                return;
             if (StageComplete(instance, stage)) Advance(instance, def);
             else if (stage.timeoutTicks > 0 && instance.stageElapsedTicks >= stage.timeoutTicks)
             {
@@ -701,15 +805,15 @@ namespace RimHistory.Core
                     if (dialogue == null)
                     {
                         Log.Error("[RimHistory] HCE dialogue definition '" + stage.dialogueDef + "' was not found.");
-                        StartDialogue(instance, HistoricalDialoguePlayback.Narration("", "", 0));
+                        StartDialogue(instance, HistoricalDialoguePlayback.Narration("", "", 0), stage);
                         return true;
                     }
-                    StartDialogue(instance, HistoricalDialoguePlayback.FromDef(dialogue));
+                    StartDialogue(instance, HistoricalDialoguePlayback.FromDef(dialogue), stage);
                     return true;
                 case "ShowNarration":
                     string narration = !string.IsNullOrWhiteSpace(stage.textKey)
                         ? stage.textKey.Translate().ToString() : stage.text;
-                    StartDialogue(instance, HistoricalDialoguePlayback.Narration(stage.title, narration, stage.durationTicks));
+                    StartDialogue(instance, HistoricalDialoguePlayback.Narration(stage.title, narration, stage.durationTicks), stage);
                     return true;
                 case "ShowSpeechBubble":
                     string bubbleText = !string.IsNullOrWhiteSpace(stage.speechBubbleText)
@@ -1057,6 +1161,8 @@ namespace RimHistory.Core
         private static void Release(HistoricalCinematicInstance instance,
             List<string> excludedGroupIds = null, List<string> excludedActorIds = null)
         {
+            if (instance == null) return;
+            HistoricalDialoguePauseController.Release(instance?.dialoguePlayback);
             if (instance.dialoguePlayback != null && !instance.dialoguePlayback.dialogueCompleted)
             {
                 instance.dialoguePlayback.dialogueCompleted = true;
@@ -1114,7 +1220,8 @@ namespace RimHistory.Core
             HistoricalCinematicDef cinematic = DefDatabase<HistoricalCinematicDef>.GetNamedSilentFail(instance.cinematicDefName);
             HistoricalCinematicStage currentStage = cinematic?.stages != null && instance.currentStageIndex >= 0
                 && instance.currentStageIndex < cinematic.stages.Count ? cinematic.stages[instance.currentStageIndex] : null;
-            if (currentStage?.autoFocusSpeaker == true && RimHistoryMod.CurrentSettings?.AutoFocusDialogueSpeaker != false
+            if (instance.dialoguePlayback?.blockingDialogue == true
+                && currentStage?.autoFocusSpeaker == true && RimHistoryMod.CurrentSettings?.AutoFocusDialogueSpeaker != false
                 && !string.IsNullOrWhiteSpace(line?.speakerActorId)
                 && instance.presentation.autoCameraEnabled
                 && instance.presentation.lastDialogueSpeakerId != line.speakerActorId)
@@ -1132,6 +1239,22 @@ namespace RimHistory.Core
             if (!string.IsNullOrWhiteSpace(bubble)
                 && GetActorPawn(instance, line.speakerActorId) != null)
                 ShowSpeechBubbleForActor(instance, line.speakerActorId, bubble, line.durationTicks);
+        }
+
+        internal void RefocusDialogueSpeaker(HistoricalCinematicInstance instance, HistoricalDialoguePlayback playback)
+        {
+            if (instance == null || playback?.refocusCameraWhenReviewing != true
+                || !instance.presentation.autoCameraEnabled || RimHistoryMod.CurrentSettings?.EnableCinematicCamera == false)
+                return;
+            string actorId = playback.CurrentLine?.speakerActorId;
+            Pawn speaker = GetActorPawn(instance, actorId);
+            if (speaker == null) return;
+            HistoricalCinematicDef cinematic = DefDatabase<HistoricalCinematicDef>.GetNamedSilentFail(instance.cinematicDefName);
+            HistoricalCinematicStage stage = cinematic?.stages != null && instance.currentStageIndex >= 0
+                && instance.currentStageIndex < cinematic.stages.Count ? cinematic.stages[instance.currentStageIndex] : null;
+            HistoricalCinematicPresentation.StartCameraTransition(instance, speaker.Position,
+                HistoricalCinematicPresentation.ZoomSize(stage?.speakerZoomPreset ?? "Medium"),
+                stage?.cameraTransitionSeconds ?? 1f, actorId);
         }
 
         private void ShowSpeechBubbleForActor(HistoricalCinematicInstance instance, string actorId,

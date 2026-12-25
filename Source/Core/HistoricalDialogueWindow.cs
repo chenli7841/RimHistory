@@ -9,7 +9,7 @@ namespace RimHistory.Core
     /// <summary>A small non-modal subtitle panel. It only covers its own on-screen rectangle.</summary>
     internal sealed class HistoricalDialogueWindow : Window
     {
-        private const float PanelHeight = 220f;
+        private const float PanelHeight = 266f;
         private readonly string eventId;
         private bool minimized;
         private Pawn cachedPawn;
@@ -117,23 +117,59 @@ namespace RimHistory.Core
             }
 
             Rect body = new Rect(contentX, textTop, panel.width - contentX - 16f,
-                Mathf.Max(32f, panel.height - textTop - 42f));
+                Mathf.Max(32f, panel.height - textTop - 88f));
             GUI.BeginGroup(body);
             Widgets.Label(new Rect(0f, 0f, body.width, body.height), playback.RevealedText());
             GUI.EndGroup();
 
-            float bottomY = panel.height - 34f;
-            Widgets.Label(new Rect(14f, bottomY + 3f, 70f, 24f), (playback.currentLineIndex + 1) + " / " + playback.LineCount);
-            float buttonX = 92f;
-            if (Widgets.ButtonText(new Rect(buttonX, bottomY, 108f, 28f), playback.autoAdvance ? "自动播放：开" : "自动播放：关"))
-                playback.ToggleAutoAdvance();
-            buttonX += 116f;
-            if (Widgets.ButtonText(new Rect(buttonX, bottomY, 74f, 28f), playback.dialoguePaused ? "继续播放" : "暂停"))
-                playback.TogglePause();
-            buttonX += 82f;
-            if (playback.allowSkip && Widgets.ButtonText(new Rect(buttonX, bottomY, 60f, 28f), "跳过")) playback.Skip();
-            if (Widgets.ButtonText(new Rect(panel.width - 112f, bottomY, 98f, 28f), "继续 ▸"))
+            if (playback.blockingDialogue)
+            {
+            float pageY = panel.height - 64f;
+            float settingsY = panel.height - 32f;
+            if (playback.allowPreviousPage && Widgets.ButtonText(new Rect(14f, pageY, 84f, 27f),
+                "◂ 上一页", true, playback.currentLineIndex > 0)
+                && playback.currentLineIndex > 0)
+            {
+                if (playback.PreviousLine())
+                    HistoricalCinematicManager.Current?.RefocusDialogueSpeaker(instance, playback);
+            }
+            Widgets.Label(new Rect(106f, pageY + 3f, 80f, 24f), (playback.currentLineIndex + 1) + " / " + playback.LineCount);
+            if (Widgets.ButtonText(new Rect(190f, pageY, 84f, 27f), "下一页 ▸")) playback.RevealOrAdvance();
+            float rightX = panel.width - 14f;
+            bool endManualDialogue = playback.PlaybackMode == HistoricalDialoguePlaybackMode.ManualReading
+                && playback.currentLineIndex >= playback.LineCount - 1
+                && playback.revealedCharacterCount >= HistoricalDialoguePlayback.VisibleCharacterCount(playback.CurrentText);
+            if (Widgets.ButtonText(new Rect(rightX - 114f, pageY, 114f, 27f),
+                endManualDialogue ? "结束对话" : "继续演出 ▸"))
                 playback.RevealOrAdvance();
+            rightX -= 122f;
+            if (playback.allowSkip && Widgets.ButtonText(new Rect(rightX - 66f, pageY, 66f, 27f), "跳过")) playback.Skip();
+
+            if (playback.allowPlaybackModeSwitch && Widgets.ButtonText(new Rect(14f, settingsY, 142f, 27f),
+                "模式：" + ModeLabel(playback.PlaybackMode) + " ▾"))
+            {
+                HistoricalDialoguePlaybackMode next = (HistoricalDialoguePlaybackMode)(((int)playback.PlaybackMode + 1) % 3);
+                HistoricalCinematicManager.Current?.ChangeDialoguePlaybackMode(instance, playback, next);
+            }
+            if (playback.PlaybackMode != HistoricalDialoguePlaybackMode.ManualReading
+                && Widgets.ButtonText(new Rect(164f, settingsY, 128f, 27f),
+                    playback.autoAdvancePaused ? "自动翻页：暂停" : "自动翻页：开启"))
+                playback.ToggleAutoAdvancePaused();
+            if (playback.allowReadingSpeedChange)
+            {
+                float speedX = playback.PlaybackMode == HistoricalDialoguePlaybackMode.ManualReading ? 164f : 300f;
+                if (Widgets.ButtonText(new Rect(speedX, settingsY, 100f, 27f), "速度 "
+                    + playback.readingSpeedMultiplier.ToString("0.##") + "×"))
+                {
+                    float[] speeds = { 0.5f, 0.75f, 1f, 1.5f, 2f };
+                    int current = Array.FindIndex(speeds, speed => Mathf.Abs(speed - playback.readingSpeedMultiplier) < 0.01f);
+                    HistoricalCinematicManager.Current?.ChangeDialogueReadingSpeed(speeds[(current + 1) % speeds.Length]);
+                }
+            }
+            float pauseX = panel.width - 112f;
+            if (Widgets.ButtonText(new Rect(pauseX, settingsY, 98f, 27f), playback.dialoguePaused ? "继续阅读" : "暂停阅读"))
+                playback.TogglePause();
+            }
             if (Widgets.ButtonText(new Rect(panel.width - 28f, 4f, 22f, 22f), "—")) minimized = true;
         }
 
@@ -149,5 +185,12 @@ namespace RimHistory.Core
 
         private static string Header(HistoricalDialoguePlayback playback) =>
             playback.Definition?.label ?? playback.inlineTitle ?? "历史旁白";
+
+        private static string ModeLabel(HistoricalDialoguePlaybackMode mode) => mode switch
+        {
+            HistoricalDialoguePlaybackMode.AutoReading => "自动阅读",
+            HistoricalDialoguePlaybackMode.ContinuousPlayback => "连续演出",
+            _ => "手动阅读"
+        };
     }
 }

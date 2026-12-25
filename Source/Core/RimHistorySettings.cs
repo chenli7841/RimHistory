@@ -1,5 +1,6 @@
 using UnityEngine;
 using Verse;
+using RimHistory.Core;
 
 namespace RimHistory
 {
@@ -55,6 +56,12 @@ namespace RimHistory
         public bool EnableCinematicMusic = true;
         public float CinematicSoundVolume = 1f;
         public float CinematicMusicVolume = 0.7f;
+        public string DefaultDialoguePlaybackMode = "ManualReading";
+        public float DefaultDialogueReadingSpeed = 1f;
+        public bool AllowDialoguePreviousPage = true;
+        public bool RememberDialoguePlaybackMode = true;
+        public bool RememberDialogueReadingSpeed = true;
+        public bool RefocusCameraWhenReviewingDialogue = false;
 
         public override void ExposeData()
         {
@@ -106,6 +113,12 @@ namespace RimHistory
             Scribe_Values.Look(ref EnableCinematicMusic, "EnableCinematicMusic", true);
             Scribe_Values.Look(ref CinematicSoundVolume, "CinematicSoundVolume", 1f);
             Scribe_Values.Look(ref CinematicMusicVolume, "CinematicMusicVolume", 0.7f);
+            Scribe_Values.Look(ref DefaultDialoguePlaybackMode, "DefaultDialoguePlaybackMode", "ManualReading");
+            Scribe_Values.Look(ref DefaultDialogueReadingSpeed, "DefaultDialogueReadingSpeed", 1f);
+            Scribe_Values.Look(ref AllowDialoguePreviousPage, "AllowDialoguePreviousPage", true);
+            Scribe_Values.Look(ref RememberDialoguePlaybackMode, "RememberDialoguePlaybackMode", true);
+            Scribe_Values.Look(ref RememberDialogueReadingSpeed, "RememberDialogueReadingSpeed", true);
+            Scribe_Values.Look(ref RefocusCameraWhenReviewingDialogue, "RefocusCameraWhenReviewingDialogue", false);
             if (Scribe.mode == LoadSaveMode.PostLoadInit)
             {
                 SettlementAreaMultiplier = Mathf.Clamp(SettlementAreaMultiplier, 0.25f, 3f);
@@ -117,6 +130,9 @@ namespace RimHistory
                 SettlementRecoverySpeedMultiplier = Mathf.Clamp(SettlementRecoverySpeedMultiplier, 0f, 3f);
                 CinematicMusicVolume = Mathf.Clamp01(CinematicMusicVolume);
                 CinematicSoundVolume = Mathf.Clamp01(CinematicSoundVolume);
+                DefaultDialogueReadingSpeed = HistoricalDialoguePlayback.NormalizeReadingSpeed(DefaultDialogueReadingSpeed);
+                if (!System.Enum.TryParse(DefaultDialoguePlaybackMode, out HistoricalDialoguePlaybackMode _))
+                    DefaultDialoguePlaybackMode = "ManualReading";
             }
             base.ExposeData();
         }
@@ -182,6 +198,17 @@ namespace RimHistory
             MinimumPreferredCorridorWidth = Mathf.RoundToInt(listing.Slider(MinimumPreferredCorridorWidth, 1, 32));
             listing.GapLine();
             listing.Label("历史演出视听表现");
+            listing.Label("历史对话阅读控制");
+            Rect modeRect = listing.GetRect(30f);
+            if (Widgets.ButtonText(modeRect, "默认阅读模式：" + DialogueModeLabel(DefaultDialoguePlaybackMode) + "（点击切换）"))
+                DefaultDialoguePlaybackMode = NextDialogueMode(DefaultDialoguePlaybackMode).ToString();
+            listing.Label("默认阅读速度：" + DefaultDialogueReadingSpeed.ToString("0.##") + "×");
+            DefaultDialogueReadingSpeed = HistoricalDialoguePlayback.NormalizeReadingSpeed(
+                listing.Slider(DefaultDialogueReadingSpeed, 0.5f, 2f));
+            listing.CheckboxLabeled("允许回顾上一页对白", ref AllowDialoguePreviousPage);
+            listing.CheckboxLabeled("记住最近使用的阅读模式", ref RememberDialoguePlaybackMode);
+            listing.CheckboxLabeled("记住最近使用的阅读速度", ref RememberDialogueReadingSpeed);
+            listing.CheckboxLabeled("回顾对白时重新聚焦镜头", ref RefocusCameraWhenReviewingDialogue);
             listing.CheckboxLabeled("启用演出自动镜头", ref EnableCinematicCamera);
             listing.CheckboxLabeled("对白时自动聚焦说话者", ref AutoFocusDialogueSpeaker);
             listing.CheckboxLabeled("启用历史事件标题", ref EnableCinematicTitles);
@@ -196,5 +223,20 @@ namespace RimHistory
             listing.End();
             Widgets.EndScrollView();
         }
+
+        private static HistoricalDialoguePlaybackMode NextDialogueMode(string mode)
+        {
+            HistoricalDialoguePlaybackMode current = System.Enum.TryParse(mode, out HistoricalDialoguePlaybackMode parsed)
+                ? parsed : HistoricalDialoguePlaybackMode.ManualReading;
+            return (HistoricalDialoguePlaybackMode)(((int)current + 1) % 3);
+        }
+
+        private static string DialogueModeLabel(string mode) =>
+            System.Enum.TryParse(mode, out HistoricalDialoguePlaybackMode parsed) ? parsed switch
+            {
+                HistoricalDialoguePlaybackMode.AutoReading => "自动阅读",
+                HistoricalDialoguePlaybackMode.ContinuousPlayback => "连续演出",
+                _ => "手动阅读"
+            } : "手动阅读";
     }
 }

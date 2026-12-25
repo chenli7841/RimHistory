@@ -41,6 +41,13 @@ namespace RimHistory.Core
         public int durationTicks;
         public int timeoutTicks = 3600;
         public string dialogueDef;
+        public string playbackMode;
+        public bool? pauseGame;
+        public bool allowPreviousPage = true;
+        public bool allowPlaybackModeSwitch = true;
+        public bool allowReadingSpeedChange = true;
+        public bool restorePreviousTimeSpeed = true;
+        public bool refocusCameraWhenReviewing;
         public string text;
         public string title;
         public string textKey;

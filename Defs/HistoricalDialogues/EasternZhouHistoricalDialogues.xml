@@ -1,6 +1,6 @@
 <Defs>
   <RimHistory.Core.HistoricalDialogueDef>
-    <defName>HCE_Lishan_PrologueNarration</defName>
+    <defName>HCE_Lishan_PrologueNarration</defName><playbackMode>ManualReading</playbackMode>
     <label>西周的黄昏</label>
     <contentType>HistoricalNarration</contentType>
     <sourceNote>本事件依据历史记载改编，部分场景及人物对白为文学演绎。</sourceNote>
@@ -14,7 +14,7 @@
   </RimHistory.Core.HistoricalDialogueDef>
 
   <RimHistory.Core.HistoricalDialogueDef>
-    <defName>HCE_Lishan_ArmyArrivalNarration</defName>
+    <defName>HCE_Lishan_ArmyArrivalNarration</defName><playbackMode>ContinuousPlayback</playbackMode>
     <label>大军抵达</label><contentType>HistoricalNarration</contentType>
     <sourceNote>两军在地图上的集结方式属于演出设计。</sourceNote>
     <autoAdvance>true</autoAdvance><allowSkip>true</allowSkip><showPortrait>false</showPortrait>
@@ -22,7 +22,7 @@
   </RimHistory.Core.HistoricalDialogueDef>
 
   <RimHistory.Core.HistoricalDialogueDef>
-    <defName>HCE_Lishan_PreBattleDialogue</defName>
+    <defName>HCE_Lishan_PreBattleDialogue</defName><playbackMode>ManualReading</playbackMode>
     <label>骊山之变：战前交涉 · 文学演绎</label>
     <contentType>DramaticReconstruction</contentType>
     <sourceNote>使者身份为演出角色。以下对白是文学演绎，并非史书记载的原话。</sourceNote>
@@ -39,7 +39,7 @@
   </RimHistory.Core.HistoricalDialogueDef>
 
   <RimHistory.Core.HistoricalDialogueDef>
-    <defName>HCE_Lishan_AfterDialogueNarration</defName>
+    <defName>HCE_Lishan_AfterDialogueNarration</defName><playbackMode>ContinuousPlayback</playbackMode>
     <label>战争前夕</label><contentType>HistoricalNarration</contentType>
     <sourceNote>战前交涉为文学演绎。</sourceNote>
     <autoAdvance>true</autoAdvance><allowSkip>true</allowSkip><showPortrait>false</showPortrait>
@@ -47,14 +47,14 @@
   </RimHistory.Core.HistoricalDialogueDef>
 
   <RimHistory.Core.HistoricalDialogueDef>
-    <defName>HCE_Lishan_BattleDeclaration</defName>
+    <defName>HCE_Lishan_BattleDeclaration</defName><playbackMode>ManualReading</playbackMode>
     <label>战争前夕</label><contentType>HistoricalNarration</contentType>
     <autoAdvance>true</autoAdvance><allowSkip>true</allowSkip><showPortrait>false</showPortrait>
     <lines><li><lineId>battle-declaration-1</lineId><text>公元前771年，西周王朝迎来了它最后的危机。</text><durationTicks>180</durationTicks><showPortrait>false</showPortrait></li></lines>
   </RimHistory.Core.HistoricalDialogueDef>
 
   <RimHistory.Core.HistoricalDialogueDef>
-    <defName>HCE_Lishan_EpilogueNarration</defName>
+    <defName>HCE_Lishan_EpilogueNarration</defName><playbackMode>ManualReading</playbackMode>
     <label>西周覆灭</label><contentType>HistoricalNarration</contentType>
     <sourceNote>战斗是历史事件的象征性再现。历史结果由既有历史事件系统记录。</sourceNote>
     <autoAdvance>true</autoAdvance><allowSkip>true</allowSkip><showPortrait>false</showPortrait>
@@ -67,9 +67,10 @@
   </RimHistory.Core.HistoricalDialogueDef>
 
   <RimHistory.Core.HistoricalDialogueDef>
-    <defName>HCE_Lishan_WitnessNarration</defName>
+    <defName>HCE_Lishan_WitnessNarration</defName><playbackMode>ManualReading</playbackMode>
     <label>历史的见证</label><contentType>HistoricalNarration</contentType>
     <autoAdvance>true</autoAdvance><allowSkip>true</allowSkip><showPortrait>false</showPortrait>
     <lines><li><lineId>witness-1</lineId><text>你们亲眼见证了西周王朝的终结。对于这片土地上的人们，一个新的时代即将开始。</text><durationTicks>240</durationTicks><showPortrait>false</showPortrait></li></lines>
   </RimHistory.Core.HistoricalDialogueDef>
 </Defs>
+
