@@ -27,6 +27,8 @@ namespace RimHistory.Core
         public bool observationRestrictionActive;
         public bool observationGateClosed;
         public bool combatantsGenerated;
+        public bool battlePhasesEligible;
+        public HistoricalBattlePhaseRuntime battlePhase = new HistoricalBattlePhaseRuntime();
         public long lastBattleControllerTick = -1;
         public int targetTileId = -1;
         public List<Faction> historicalArmyFactions = new List<Faction>();
@@ -59,6 +61,8 @@ namespace RimHistory.Core
             Scribe_Values.Look(ref observationRestrictionActive, "observationRestrictionActive", false);
             Scribe_Values.Look(ref observationGateClosed, "observationGateClosed", false);
             Scribe_Values.Look(ref combatantsGenerated, "combatantsGenerated", false);
+            Scribe_Values.Look(ref battlePhasesEligible, "battlePhasesEligible", false);
+            Scribe_Deep.Look(ref battlePhase, "battlePhase");
             Scribe_Values.Look(ref lastBattleControllerTick, "lastBattleControllerTick", -1L);
             Scribe_Values.Look(ref targetTileId, "targetTileId", -1);
             Scribe_Collections.Look(ref historicalArmyFactions, "historicalArmyFactions", LookMode.Reference);
@@ -83,6 +87,7 @@ namespace RimHistory.Core
                 historicalCharacterOutcomes.RemoveAll(outcome => outcome == null
                     || string.IsNullOrWhiteSpace(outcome.uniqueId));
                 battleReport = battleReport ?? new HistoricalBattleReport();
+                battlePhase = battlePhase ?? new HistoricalBattlePhaseRuntime();
             }
         }
     }
@@ -97,6 +102,7 @@ namespace RimHistory.Core
         public long lastReinforcementAttemptTick = -1;
         public bool reinforcementMarkerWarningLogged;
         public List<Pawn> members = new List<Pawn>();
+        public List<Pawn> reserveMembers = new List<Pawn>();
 
         public void ExposeData()
         {
@@ -108,11 +114,51 @@ namespace RimHistory.Core
             Scribe_Values.Look(ref lastReinforcementAttemptTick, "lastReinforcementAttemptTick", -1L);
             Scribe_Values.Look(ref reinforcementMarkerWarningLogged, "reinforcementMarkerWarningLogged", false);
             Scribe_Collections.Look(ref members, "members", LookMode.Reference);
+            Scribe_Collections.Look(ref reserveMembers, "reserveMembers", LookMode.Reference);
             if (Scribe.mode == LoadSaveMode.PostLoadInit)
             {
                 members = members ?? new List<Pawn>();
+                reserveMembers = reserveMembers ?? new List<Pawn>();
                 members.RemoveAll(pawn => pawn == null);
+                reserveMembers.RemoveAll(pawn => pawn == null);
             }
+        }
+    }
+
+    public enum HistoricalBattlePhase
+    {
+        NotStarted,
+        MainBattle,
+        RoyalArmyWeakening,
+        BodyguardsEngaged,
+        CommanderExposed,
+        BattleFinished,
+        Aborted
+    }
+
+    public sealed class HistoricalBattlePhaseRuntime : IExposable
+    {
+        public HistoricalBattlePhase phase = HistoricalBattlePhase.NotStarted;
+        public long combatStartTick = -1;
+        public long lastCheckTick = -1;
+        public int initialMainCount;
+        public int initialRoyalCount;
+        public bool weakeningNarrationPlayed;
+        public bool bodyguardsNarrationPlayed;
+        public bool commanderNarrationPlayed;
+        public bool deathNarrationPlayed;
+
+        public void ExposeData()
+        {
+            Scribe_Values.Look(ref phase, "phase", HistoricalBattlePhase.NotStarted);
+            Scribe_Values.Look(ref combatStartTick, "combatStartTick", -1L);
+            Scribe_Values.Look(ref lastCheckTick, "lastCheckTick", -1L);
+            Scribe_Values.Look(ref initialMainCount, "initialMainCount", 0);
+            Scribe_Values.Look(ref initialRoyalCount, "initialRoyalCount", 0);
+            Scribe_Values.Look(ref weakeningNarrationPlayed, "weakeningNarrationPlayed", false);
+            Scribe_Values.Look(ref bodyguardsNarrationPlayed, "bodyguardsNarrationPlayed", false);
+            Scribe_Values.Look(ref commanderNarrationPlayed, "commanderNarrationPlayed", false);
+            Scribe_Values.Look(ref deathNarrationPlayed, "deathNarrationPlayed", false);
         }
     }
 
@@ -303,7 +349,10 @@ namespace RimHistory.Core
                         && instance.combatantsGenerated)
                     {
                         if (HistoricalCinematicManager.Current?.IsRunning(instance.eventId) != true)
+                        {
+                            HistoricalBattlePhaseController.Tick(instance, def, now);
                             HistoricalBattleController.Tick(instance, def, now);
+                        }
                     }
                 }
                 else if (instance.state == HistoricalEventState.Resolving)

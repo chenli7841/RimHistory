@@ -71,11 +71,12 @@ namespace RimHistory.Core
                 ?? new List<HistoricalCharacterRuntime>()).Where(record => record?.pawn != null)
                 .Select(record => record.pawn).ToList();
             List<Pawn> soldiers = (runtime.members ?? new List<Pawn>()).Where(pawn => pawn != null
-                && !historicalCharacters.Contains(pawn) && IsActiveOnMap(pawn, map)).ToList();
+                && !historicalCharacters.Contains(pawn) && !HistoricalBattlePhaseController.IsHeldPawn(pawn)
+                && IsActiveOnMap(pawn, map)).ToList();
             AttachToAssaultLord(runtime.faction, soldiers, map, canTimeoutOrFlee: true);
 
             foreach (Pawn character in historicalCharacters.Where(pawn => runtime.members?.Contains(pawn) == true
-                && IsActiveOnMap(pawn, map)))
+                && !HistoricalBattlePhaseController.IsHeldPawn(pawn) && IsActiveOnMap(pawn, map)))
                 AttachToAssaultLord(character.Faction, new List<Pawn> { character }, map,
                     canTimeoutOrFlee: false);
         }
@@ -215,6 +216,7 @@ namespace RimHistory.Core
             HistoricalCharacterRuntime character = instance?.historicalCharacters?
                 .FirstOrDefault(record => record?.pawn == pawn);
             if (character == null) return;
+            HistoricalBattlePhaseController.NotifyCommanderDeath(instance, instance.Definition, character.uniqueId);
 
             DamageInfo? damage = args?.OfType<DamageInfo>().Select(info => (DamageInfo?)info).FirstOrDefault();
             if (damage.HasValue)

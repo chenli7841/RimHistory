@@ -69,6 +69,8 @@ namespace RimHistory.Core
         public float volumeMultiplier = 1f;
         public bool holdOnArrival = true;
         public bool releaseAll;
+        public List<string> excludedGroupIds = new List<string>();
+        public List<string> excludedActorIds = new List<string>();
         public List<string> actorIds = new List<string>();
         public List<HistoricalCinematicMoveOrder> orders = new List<HistoricalCinematicMoveOrder>();
     }
@@ -76,6 +78,8 @@ namespace RimHistory.Core
     public sealed class HistoricalCinematicMoveOrder
     {
         public string groupId;
+        public string pointMarkerId;
+        public int radiusCells;
         public string areaMarkerId;
         public string actorId;
         public string targetMarker;

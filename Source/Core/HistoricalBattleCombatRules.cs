@@ -81,6 +81,8 @@ namespace RimHistory.Core
         private static bool OpposingHistoricalArmyPair(Thing a, Thing b)
         {
             if (a == null || b == null || a.Map == null || a.Map != b.Map) return false;
+            if (b is Pawn protectedTarget && HistoricalBattlePhaseController.IsProtectedTargetForFaction(protectedTarget, a.Faction)) return false;
+            if (a is Pawn reverseProtectedTarget && HistoricalBattlePhaseController.IsProtectedTargetForFaction(reverseProtectedTarget, b.Faction)) return false;
             HistoricalEventInstance instance = GetActiveBattle(a.Map);
             return instance != null && IsHistoricalAttacker(a, a.Map) && IsHistoricalAttacker(b, b.Map)
                 && IsRegisteredArmy(instance, a.Faction) && IsRegisteredArmy(instance, b.Faction)
@@ -90,6 +92,7 @@ namespace RimHistory.Core
         private static bool OpposingHistoricalFaction(Thing target, Faction faction)
         {
             if (!(target is Pawn pawn) || faction == null || pawn.Map == null) return false;
+            if (HistoricalBattlePhaseController.IsProtectedTargetForFaction(pawn, faction)) return false;
             HistoricalEventInstance instance = GetActiveBattle(pawn.Map);
             return instance != null && pawn.Faction != faction
                 && IsRegisteredArmy(instance, pawn.Faction) && IsRegisteredArmy(instance, faction);
@@ -167,6 +170,16 @@ namespace RimHistory.Core
         {
             private static void Postfix(Thing a, Thing b, ref bool __result)
             {
+                if (b is Pawn protectedTarget && HistoricalBattlePhaseController.IsProtectedTargetForFaction(protectedTarget, a?.Faction))
+                {
+                    __result = false;
+                    return;
+                }
+                if (a is Pawn reverseProtected && HistoricalBattlePhaseController.IsProtectedTargetForFaction(reverseProtected, b?.Faction))
+                {
+                    __result = false;
+                    return;
+                }
                 if (!__result && HostileTargetPair(a, b)) __result = true;
             }
         }
@@ -187,6 +200,12 @@ namespace RimHistory.Core
         {
             private static void Postfix(IAttackTarget target, Faction faction, ref bool __result)
             {
+                if (target?.Thing is Pawn protectedPawn
+                    && HistoricalBattlePhaseController.IsProtectedTargetForFaction(protectedPawn, faction))
+                {
+                    __result = false;
+                    return;
+                }
                 if (!__result && target != null && CanTargetPlayerBuilding(target.Thing, faction))
                     __result = true;
                 if (!__result && target != null && OpposingHistoricalFaction(target.Thing, faction))

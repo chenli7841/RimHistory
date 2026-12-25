@@ -16,6 +16,8 @@ namespace RimHistory.Core
         public string exitZoneMarkerId;
         public string cinematicLeaderActorId;
         public string cinematicEnvoyActorId;
+        public string mainBattleGroupId;
+        public string reserveBattleGroupId;
         public List<HistoricalArmyPawnGroup> pawnGroups = new List<HistoricalArmyPawnGroup>();
         public bool reinforcementsEnabled;
         public string reinforcementSpawnZoneMarkerId;
@@ -79,6 +81,7 @@ namespace RimHistory.Core
     public sealed class HistoricalReinforcementGroup
     {
         public PawnKindDef pawnKindDef;
+        public string profileDef;
         public int weight;
         public List<HistoricalGearEntry> equipment = new List<HistoricalGearEntry>();
     }
@@ -86,9 +89,48 @@ namespace RimHistory.Core
     public sealed class HistoricalArmyPawnGroup
     {
         public string roleId;
+        public string battleGroupId;
+        public string profileDef;
         public PawnKindDef pawnKindDef;
         public int count;
         public List<HistoricalGearEntry> equipment = new List<HistoricalGearEntry>();
+    }
+
+    /// <summary>One-time vanilla pawn skill, trait, and equipment-quality configuration.</summary>
+    public sealed class HistoricalSoldierProfileDef : Def
+    {
+        public int meleeMin;
+        public int meleeMax = 20;
+        public int shootingMin;
+        public int shootingMax = 20;
+        public List<HistoricalTraitEntry> forcedTraits = new List<HistoricalTraitEntry>();
+        public List<HistoricalTraitEntry> randomTraits = new List<HistoricalTraitEntry>();
+        public List<TraitDef> clearTraits = new List<TraitDef>();
+        public List<TraitDef> forbiddenTraits = new List<TraitDef>();
+        public int randomTraitCountMin;
+        public int randomTraitCountMax;
+        public QualityCategory weaponQualityMin = QualityCategory.Normal;
+        public QualityCategory weaponQualityMax = QualityCategory.Normal;
+        public QualityCategory armorQualityMin = QualityCategory.Normal;
+        public QualityCategory armorQualityMax = QualityCategory.Normal;
+        public float bodyArmorChance = 1f;
+        public float helmetChance = 1f;
+
+        public override IEnumerable<string> ConfigErrors()
+        {
+            foreach (string error in base.ConfigErrors()) yield return error;
+            if (meleeMin < 0 || meleeMax > 20 || meleeMax < meleeMin) yield return "Invalid melee skill range.";
+            if (shootingMin < 0 || shootingMax > 20 || shootingMax < shootingMin) yield return "Invalid shooting skill range.";
+            if (randomTraitCountMin < 0 || randomTraitCountMax < randomTraitCountMin
+                || randomTraitCountMax > (randomTraits?.Count ?? 0)) yield return "Invalid random trait count range.";
+            if (bodyArmorChance < 0f || bodyArmorChance > 1f) yield return "bodyArmorChance must be in [0,1].";
+            if (helmetChance < 0f || helmetChance > 1f) yield return "helmetChance must be in [0,1].";
+            if (weaponQualityMax < weaponQualityMin || armorQualityMax < armorQualityMin)
+                yield return "Equipment quality ranges must be ordered.";
+            foreach (HistoricalTraitEntry trait in (forcedTraits ?? new List<HistoricalTraitEntry>())
+                .Concat(randomTraits ?? new List<HistoricalTraitEntry>()))
+                if (trait?.traitDef == null) yield return "Profile trait entries require traitDef.";
+        }
     }
 
     /// <summary>Loadout entry applied after PawnGenerator creates an unequipped pawn.</summary>

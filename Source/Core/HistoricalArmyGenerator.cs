@@ -10,6 +10,7 @@ namespace RimHistory.Core
     /// <summary>Creates the configured live-event roster once and stores pawn references on the event instance.</summary>
     internal static class HistoricalArmyGenerator
     {
+        private static readonly HashSet<string> MissingQualityWarnings = new HashSet<string>();
         public static bool TryGenerate(HistoricalEventInstance instance, HistoricalEventDef eventDef,
             out string error)
         {
@@ -187,9 +188,12 @@ namespace RimHistory.Core
                         for (int i = 0; i < group.count; i++)
                         {
                             Pawn pawn = GeneratePawn(group.pawnKindDef, faction, map, null, null, null,
-                                group.equipment);
+                                group.equipment, ResolveProfile(group.profileDef));
                             Spawn(pawn, cells[cellIndex++], map);
                             runtime.members.Add(pawn);
+                            if (!string.IsNullOrWhiteSpace(army.reserveBattleGroupId)
+                                && group.battleGroupId == army.reserveBattleGroupId)
+                                runtime.reserveMembers.Add(pawn);
                             spawnedPawns.Add(pawn);
                             if (group.roleId == "Commander") commanderByArmy[army.armyId] = pawn;
                         }
@@ -238,6 +242,9 @@ namespace RimHistory.Core
                     if (army.faction != null) RegisterFaction(instance, army.faction);
                     foreach (Pawn pawn in army.members) RegisterPawn(instance, pawn);
                 }
+                instance.battlePhasesEligible = DefDatabase<HistoricalBattlePhaseDef>.AllDefsListForReading
+                    .Any(phase => phase.eventId == eventDef.defName);
+                instance.battlePhase = new HistoricalBattlePhaseRuntime();
                 instance.combatantsGenerated = true;
                 Log.Message("[RimHistory] Generated " + spawnedPawns.Count + " historical combatant(s) for event '"
                     + eventDef.defName + "' on Tile " + instance.targetTileId + ".");
@@ -312,7 +319,8 @@ namespace RimHistory.Core
         }
 
         internal static Pawn GeneratePawn(PawnKindDef pawnKind, Faction faction, Map map,
-            float? age, Gender? gender, string name, List<HistoricalGearEntry> equipment)
+            float? age, Gender? gender, string name, List<HistoricalGearEntry> equipment,
+            HistoricalSoldierProfileDef profile = null)
         {
             PawnGenerationRequest request = new PawnGenerationRequest(pawnKind, faction,
                 PawnGenerationContext.NonPlayer, map.Tile,
@@ -327,9 +335,69 @@ namespace RimHistory.Core
             Pawn pawn = PawnGenerator.GeneratePawn(request);
             if (pawn == null) throw new InvalidOperationException("PawnGenerator returned no pawn for " + pawnKind.defName + ".");
             if (!string.IsNullOrWhiteSpace(name)) pawn.Name = new NameSingle(name, false);
-            ApplyEquipment(pawn, equipment);
+            if (profile != null) ApplyProfile(pawn, profile);
+            ApplyEquipment(pawn, equipment, profile);
             return pawn;
         }
+
+        private static HistoricalSoldierProfileDef ResolveProfile(string defName)
+        {
+            if (string.IsNullOrWhiteSpace(defName)) return null;
+            HistoricalSoldierProfileDef profile = DefDatabase<HistoricalSoldierProfileDef>.GetNamedSilentFail(defName);
+            if (profile == null) Log.Warning("[RimHistory] Historical soldier profile '" + defName + "' was not found. Default pawn generation will be used.");
+            return profile;
+        }
+
+        private static void ApplyProfile(Pawn pawn, HistoricalSoldierProfileDef profile)
+        {
+            if (pawn?.skills != null)
+            {
+                pawn.skills.GetSkill(SkillDefOf.Melee).Level = Rand.Range(profile.meleeMin, profile.meleeMax + 1);
+                pawn.skills.GetSkill(SkillDefOf.Shooting).Level = Rand.Range(profile.shootingMin, profile.shootingMax + 1);
+            }
+            if (pawn?.story?.traits == null) return;
+            TraitDef wimp = DefDatabase<TraitDef>.GetNamedSilentFail("Wimp");
+            List<TraitDef> forbidden = (profile.forbiddenTraits ?? new List<TraitDef>()).ToList();
+            if (wimp != null && !forbidden.Contains(wimp)) forbidden.Add(wimp);
+            foreach (Trait existing in pawn.story.traits.allTraits.ToList())
+                if (forbidden.Contains(existing.def) || (profile.clearTraits ?? new List<TraitDef>()).Contains(existing.def))
+                    pawn.story.traits.RemoveTrait(existing);
+            List<Trait> forced = (profile.forcedTraits ?? new List<HistoricalTraitEntry>())
+                .Where(entry => entry?.traitDef != null)
+                .Select(entry => new Trait(entry.traitDef, entry.degree, true)).ToList();
+            foreach (Trait trait in forced) RemoveConflictingTraits(pawn, trait.def);
+            foreach (Trait trait in forced)
+                if (!pawn.story.traits.allTraits.Any(existing => existing.def == trait.def))
+                    pawn.story.traits.GainTrait(trait, false);
+
+            List<HistoricalTraitEntry> candidates = (profile.randomTraits ?? new List<HistoricalTraitEntry>())
+                .Where(entry => entry?.traitDef != null
+                    && !(profile.forbiddenTraits ?? new List<TraitDef>()).Contains(entry.traitDef)
+                    && !pawn.story.traits.allTraits.Any(existing => existing.def == entry.traitDef)
+                    && !forced.Any(existing => TraitsConflict(existing.def, entry.traitDef)))
+                .OrderBy(_ => Rand.Value).ToList();
+            int wanted = profile.randomTraitCountMax <= profile.randomTraitCountMin
+                ? profile.randomTraitCountMin : Rand.Range(profile.randomTraitCountMin, profile.randomTraitCountMax + 1);
+            int added = 0;
+            foreach (HistoricalTraitEntry entry in candidates)
+            {
+                if (added >= wanted) break;
+                if (pawn.story.traits.allTraits.Any(existing => TraitsConflict(existing.def, entry.traitDef))) continue;
+                pawn.story.traits.GainTrait(new Trait(entry.traitDef, entry.degree, true), false);
+                added++;
+            }
+        }
+
+        private static void RemoveConflictingTraits(Pawn pawn, TraitDef traitDef)
+        {
+            foreach (Trait existing in pawn.story.traits.allTraits.ToList())
+                if (existing.def == traitDef || TraitsConflict(existing.def, traitDef))
+                    pawn.story.traits.RemoveTrait(existing);
+        }
+
+        private static bool TraitsConflict(TraitDef first, TraitDef second) => first != null && second != null
+            && ((first.conflictingTraits != null && first.conflictingTraits.Contains(second))
+                || (second.conflictingTraits != null && second.conflictingTraits.Contains(first)));
 
         private static void ApplyBiography(Pawn pawn, HistoricalCharacterDef character)
         {
@@ -412,7 +480,7 @@ namespace RimHistory.Core
                     for (int i = 0; i < allocations[groupIndex]; i++)
                     {
                         Pawn pawn = GeneratePawn(group.pawnKindDef, runtime.faction, map,
-                            null, null, null, group.equipment);
+                            null, null, null, group.equipment, ResolveProfile(group.profileDef));
                         batch.Add(pawn);
                         Spawn(pawn, cells[cellIndex++], map);
                     }
@@ -433,7 +501,8 @@ namespace RimHistory.Core
             }
         }
 
-        internal static void ApplyEquipment(Pawn pawn, List<HistoricalGearEntry> equipment)
+        internal static void ApplyEquipment(Pawn pawn, List<HistoricalGearEntry> equipment,
+            HistoricalSoldierProfileDef profile = null)
         {
             foreach (HistoricalGearEntry entry in equipment ?? new List<HistoricalGearEntry>())
             {
@@ -442,6 +511,24 @@ namespace RimHistory.Core
                 if (stuff == null && entry.thingDef.MadeFromStuff)
                     stuff = GenStuff.DefaultStuffFor(entry.thingDef);
                 Thing thing = ThingMaker.MakeThing(entry.thingDef, stuff);
+                bool isHelmet = entry.slot == "Apparel" && entry.thingDef.apparel?.bodyPartGroups?
+                    .Any(group => group?.defName?.IndexOf("Head", StringComparison.OrdinalIgnoreCase) >= 0) == true;
+                if (profile != null && entry.slot == "Apparel"
+                    && Rand.Value > (isHelmet ? profile.helmetChance : profile.bodyArmorChance))
+                {
+                    thing.Destroy(DestroyMode.Vanish);
+                    continue;
+                }
+                CompQuality quality = thing.TryGetComp<CompQuality>();
+                if (profile != null && quality != null)
+                {
+                    QualityCategory min = entry.slot == "Weapon" ? profile.weaponQualityMin : profile.armorQualityMin;
+                    QualityCategory max = entry.slot == "Weapon" ? profile.weaponQualityMax : profile.armorQualityMax;
+                    quality.SetQuality((QualityCategory)Rand.Range((int)min, (int)max + 1), ArtGenerationContext.Outsider);
+                }
+                else if (profile != null && MissingQualityWarnings.Add(entry.thingDef.defName))
+                    Log.Warning("[RimHistory] Historical gear '" + entry.thingDef.defName
+                        + "' has no CompQuality. Its original quality behavior was kept.");
                 if (entry.slot == "Weapon")
                 {
                     if (!(thing is ThingWithComps weapon) || pawn.equipment == null)

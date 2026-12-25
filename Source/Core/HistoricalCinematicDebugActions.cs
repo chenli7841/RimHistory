@@ -1,5 +1,6 @@
 using System.Linq;
 using LudeonTK;
+using RimWorld;
 using Verse;
 using Verse.Sound;
 
@@ -7,6 +8,88 @@ namespace RimHistory.Core
 {
     public static class HistoricalCinematicDebugActions
     {
+        private static HistoricalEventInstance ActiveBattle => Find.CurrentMap?.Tile.Valid == true
+            ? HistoricalEventManager.Current?.GetLiveEventForTile((int)Find.CurrentMap.Tile) : null;
+
+        [DebugAction("HCE", "Inspect historical battle phase")]
+        public static void InspectBattlePhase() => Log.Message("[RimHistory] "
+            + HistoricalBattlePhaseController.Inspect(ActiveBattle));
+
+        [DebugAction("HCE", "Release royal bodyguards")]
+        public static void ReleaseRoyalBodyguards()
+        {
+            if (!HistoricalBattlePhaseController.ReleaseReserveFromDevMode(ActiveBattle))
+                Log.Warning("[RimHistory] No active HCE-005 reserve could be released.");
+        }
+
+        [DebugAction("HCE", "Release protected commander")]
+        public static void ReleaseProtectedCommander()
+        {
+            if (!HistoricalBattlePhaseController.ReleaseCommanderFromDevMode(ActiveBattle))
+                Log.Warning("[RimHistory] No active HCE-005 commander could be released.");
+        }
+
+        [DebugAction("HCE", "Reset historical battle control")]
+        public static void ResetHistoricalBattleControl()
+        {
+            if (!HistoricalBattlePhaseController.ResetFromDevMode(ActiveBattle))
+                Log.Warning("[RimHistory] No active HCE-005 battle control was reset.");
+        }
+
+        [DebugAction("HCE", "Trigger battle phase narration preview")]
+        public static void TriggerBattlePhaseNarration()
+        {
+            if (!HistoricalBattlePhaseController.TriggerNarrationFromDevMode(ActiveBattle, "BodyguardsEngaged"))
+                Log.Warning("[RimHistory] No battle phase narration is configured for preview.");
+        }
+
+        [DebugAction("HCE", "Spawn Royal Huben profile preview")]
+        public static void SpawnRoyalHubenProfilePreview()
+        {
+            Map map = Find.CurrentMap;
+            HistoricalArmyDef armyDef = DefDatabase<HistoricalArmyDef>.AllDefsListForReading
+                .FirstOrDefault(def => def.eventId == "HE_LishanBattle" && def.armyId == "lishan_zhou");
+            HistoricalArmyPawnGroup group = armyDef?.pawnGroups?.FirstOrDefault(item => item?.profileDef == "RoyalHubenElite");
+            Faction faction = Find.FactionManager?.AllFactionsListForReading
+                .FirstOrDefault(item => item?.def == armyDef?.factionDef);
+            if (map == null || group?.pawnKindDef == null || faction == null)
+            {
+                Log.Warning("[RimHistory] Royal Huben preview needs a loaded map and existing Royal faction.");
+                return;
+            }
+            IntVec3 origin = Find.Selector?.SingleSelectedThing?.Position ?? map.Center;
+            IntVec3 cell = map.AllCells.Where(candidate => candidate.InBounds(map) && candidate.Standable(map)
+                    && candidate.GetEdifice(map) == null && candidate.GetFirstThing<Pawn>(map) == null)
+                .OrderBy(candidate => candidate.DistanceToSquared(origin)).FirstOrDefault();
+            if (!cell.IsValid) { Log.Warning("[RimHistory] No cell is available for the profile preview pawn."); return; }
+            try
+            {
+                Pawn pawn = HistoricalArmyGenerator.GeneratePawn(group.pawnKindDef, faction, map,
+                    null, null, null, group.equipment, DefDatabase<HistoricalSoldierProfileDef>.GetNamedSilentFail(group.profileDef));
+                GenSpawn.Spawn(pawn, cell, map);
+                Log.Message("[RimHistory] Spawned an unregistered Royal Huben profile preview at " + cell + ". Remove it after inspection.");
+            }
+            catch (System.Exception exception)
+            {
+                Log.Warning("[RimHistory] Profile preview failed: " + exception.GetBaseException().Message);
+            }
+        }
+
+        [DebugAction("HCE", "Inspect selected pawn profile")]
+        public static void InspectSelectedPawnProfile()
+        {
+            Pawn pawn = Find.Selector?.SingleSelectedThing as Pawn;
+            if (pawn == null) { Log.Message("[RimHistory] Select a pawn to inspect its generated skills, traits, and gear quality."); return; }
+            string traits = pawn.story?.traits?.allTraits == null ? "none"
+                : string.Join(", ", pawn.story.traits.allTraits.Select(trait => trait.Label));
+            string gear = string.Join(", ", pawn.equipment?.AllEquipmentListForReading
+                .Concat(pawn.apparel?.WornApparel ?? Enumerable.Empty<Apparel>())
+                .Select(thing => thing.LabelShort + "=" + (thing.TryGetComp<CompQuality>()?.Quality.ToString() ?? "no quality"))
+                ?? Enumerable.Empty<string>());
+            Log.Message("[RimHistory] " + pawn.LabelShort + " Melee=" + pawn.skills?.GetSkill(SkillDefOf.Melee)?.Level
+                + " Shooting=" + pawn.skills?.GetSkill(SkillDefOf.Shooting)?.Level + " traits=" + traits + " gear=" + gear);
+        }
+
         [DebugAction("HCE", "Preview Lishan historical dialogue")]
         public static void PreviewLishanDialogue()
         {

@@ -23,6 +23,7 @@ namespace RimHistory.Core
     {
         public string actorId;
         public string groupId;
+        public string roleGroupId;
         public Pawn pawn;
         public IntVec3 homeCell = IntVec3.Invalid;
         public IntVec3 targetCell = IntVec3.Invalid;
@@ -34,6 +35,7 @@ namespace RimHistory.Core
         {
             Scribe_Values.Look(ref actorId, "actorId");
             Scribe_Values.Look(ref groupId, "groupId");
+            Scribe_Values.Look(ref roleGroupId, "roleGroupId");
             Scribe_References.Look(ref pawn, "pawn");
             Scribe_Values.Look(ref homeCell, "homeCell");
             Scribe_Values.Look(ref targetCell, "targetCell");
@@ -468,9 +470,9 @@ namespace RimHistory.Core
             Log.Warning("[RimHistory] HCE actors released by Dev Mode for event '" + instance.eventId + "'.");
         }
 
-        public static bool IsControlled(Pawn pawn) => pawn != null && Current?.instances?.Any(instance =>
-            instance.state == HistoricalCinematicState.Running
-            && instance.actors?.Any(actor => actor.controlled && actor.pawn == pawn) == true) == true;
+        public static bool IsControlled(Pawn pawn) => pawn != null && (HistoricalBattlePhaseController.IsHeldPawn(pawn)
+            || Current?.instances?.Any(instance => instance.state == HistoricalCinematicState.Running
+                && instance.actors?.Any(actor => actor.controlled && actor.pawn == pawn) == true) == true);
 
         public void AbortForEvent(string eventId, string reason)
         {
@@ -780,7 +782,7 @@ namespace RimHistory.Core
                         if (returning.homeCell.IsValid) SetDestination(returning, returning.homeCell, instance.map);
                     return true;
                 case "ReleaseAI":
-                    Release(instance);
+                    Release(instance, stage.excludedGroupIds, stage.excludedActorIds);
                     HistoricalCinematicPresentation.Cleanup(instance);
                     instance.state = HistoricalCinematicState.Completed;
                     Log.Message("[RimHistory] HCE for event '" + instance.eventId + "' completed and released its actors.");
@@ -847,7 +849,7 @@ namespace RimHistory.Core
         }
 
         private static IEnumerable<HistoricalCinematicActor> ActorsInGroup(HistoricalCinematicInstance instance, string groupId) =>
-            instance.actors.Where(actor => actor.groupId == groupId);
+            instance.actors.Where(actor => actor.groupId == groupId || actor.roleGroupId == groupId);
 
         private static void EnsureMovementJobs(HistoricalCinematicInstance instance, HistoricalCinematicStage stage)
         {
@@ -877,7 +879,13 @@ namespace RimHistory.Core
                 .GetComponent<EasternZhouLocalTerrainLayoutWorldComponent>();
             if (templates == null || order == null) return;
             List<IntVec3> cells;
-            if (!string.IsNullOrWhiteSpace(order.areaMarkerId))
+            if (!string.IsNullOrWhiteSpace(order.pointMarkerId)
+                && templates.TryGetPointCell(instance.map, order.pointMarkerId, out IntVec3 point))
+            {
+                int radius = Math.Max(0, order.radiusCells);
+                cells = instance.map.AllCells.Where(cell => cell.DistanceToSquared(point) <= radius * radius).ToList();
+            }
+            else if (!string.IsNullOrWhiteSpace(order.areaMarkerId))
                 cells = templates.GetZoneCells(instance.map, order.areaMarkerId);
             else if (order.minX >= 0 && order.maxX >= order.minX && order.minZ >= 0 && order.maxZ >= order.minZ
                 && templates.TryMapTemplateCell(instance.map, new IntVec3(order.minX, 0, order.minZ), out IntVec3 min)
@@ -1032,7 +1040,8 @@ namespace RimHistory.Core
                 + ". The original battle flow will continue.");
         }
 
-        private static void Release(HistoricalCinematicInstance instance)
+        private static void Release(HistoricalCinematicInstance instance,
+            List<string> excludedGroupIds = null, List<string> excludedActorIds = null)
         {
             if (instance.dialoguePlayback != null && !instance.dialoguePlayback.dialogueCompleted)
             {
@@ -1043,6 +1052,14 @@ namespace RimHistory.Core
             foreach (HistoricalCinematicActor actor in instance.actors ?? new List<HistoricalCinematicActor>())
             {
                 if (actor == null) continue;
+                if (excludedActorIds?.Contains(actor.actorId) == true
+                    || excludedGroupIds?.Contains(actor.groupId) == true
+                    || excludedGroupIds?.Contains(actor.roleGroupId) == true)
+                {
+                    actor.controlled = true;
+                    actor.holding = true;
+                    continue;
+                }
                 if (actor.pawn != null && !actor.pawn.Destroyed && actor.pawn.jobs?.curJob?.def == JobDefOf.Goto)
                 {
                     actor.pawn.jobs.StopAll(false, true);
@@ -1139,10 +1156,14 @@ namespace RimHistory.Core
                     HistoricalCharacterDef characterDef = eventDef.historicalCharacters?.FirstOrDefault(def =>
                         historicalEvent.historicalCharacters?.Any(record => record.uniqueId == def.uniqueId && record.pawn == pawn) == true);
                     if (!string.IsNullOrEmpty(characterDef?.cinematicActorId)) actorId = characterDef.cinematicActorId;
+                    string roleGroupId = historicalPawns.Contains(pawn) ? characterDef?.cinematicActorId
+                        : army.reserveMembers?.Contains(pawn) == true ? armyDef?.reserveBattleGroupId
+                        : armyDef?.mainBattleGroupId;
                     cinematic.actors.Add(new HistoricalCinematicActor
                     {
                         actorId = actorId,
                         groupId = army.armyId,
+                        roleGroupId = roleGroupId,
                         pawn = pawn,
                         homeCell = pawn.Position,
                         targetCell = IntVec3.Invalid,

@@ -69,15 +69,21 @@ namespace RimHistory.Core
 
         private static void DrawMainline(Rect inRect, HistoricalEventsQuestTabState state)
         {
-            Rect content = inRect;
-            content.yMin += 36f;
-            content = content.ContractedBy(8f);
+            // Cover the vanilla quest controls first, including the lower-left button
+            // area that sits outside the two custom panels. Keep the native tab strip
+            // exposed and align the content panels directly below it.
+            Rect content = new Rect(inRect.x - 2f, inRect.y + 34f,
+                inRect.width + 4f, inRect.height - 30f);
             if (content.width < 240f || content.height < 120f) return;
 
-            float leftWidth = Mathf.Clamp(content.width * 0.39f, 250f, content.width * 0.48f);
+            Rect cover = new Rect(inRect.x - 10f, content.y,
+                inRect.width + 14f, content.height);
+            Widgets.DrawBoxSolid(cover, new Color(0.08f, 0.09f, 0.10f, 1f));
+
+            float leftWidth = Mathf.Clamp(content.width * 0.36f, 250f, content.width * 0.44f);
             Rect listRect = new Rect(content.x, content.y, leftWidth, content.height);
-            Rect detailRect = new Rect(listRect.xMax + 8f, content.y,
-                Mathf.Max(0f, content.xMax - listRect.xMax - 8f), content.height);
+            Rect detailRect = new Rect(listRect.xMax + 24f, content.y,
+                Mathf.Max(0f, content.xMax - listRect.xMax - 24f), content.height);
             Widgets.DrawMenuSection(listRect);
             Widgets.DrawMenuSection(detailRect);
 

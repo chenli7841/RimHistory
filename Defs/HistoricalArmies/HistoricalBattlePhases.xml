@@ -1,0 +1,23 @@
+<Defs>
+  <RimHistory.Core.HistoricalBattlePhaseDef>
+    <defName>HR_Lishan_BattlePhases</defName>
+    <label>骊山之战阶段控制</label>
+    <eventId>HE_LishanBattle</eventId>
+    <royalArmyId>lishan_zhou</royalArmyId>
+    <enemyArmyId>lishan_quanrong</enemyArmyId>
+    <commanderUniqueId>historical.you.wang</commanderUniqueId>
+    <reserveGroupId>RoyalBodyguards</reserveGroupId>
+    <commandPointMarkerId>lishan_king_zhou</commandPointMarkerId>
+    <commandRadiusCells>5</commandRadiusCells>
+    <weakeningRatio>0.50</weakeningRatio>
+    <reserveReleaseRatio>0.20</reserveReleaseRatio>
+    <commanderReleaseRatio>0.10</commanderReleaseRatio>
+    <bodyguardMaxReserveTicks>10800</bodyguardMaxReserveTicks>
+    <commanderMaxProtectedTicks>18000</commanderMaxProtectedTicks>
+    <battleStartedText>两军终于兵戎相见。</battleStartedText>
+    <weakeningText>周王室的军队逐渐陷入困境。</weakeningText>
+    <bodyguardsText>王室最后的卫士投入战斗。</bodyguardsText>
+    <commanderExposedText>周王室已近溃散，周幽王失去了最后的庇护。</commanderExposedText>
+    <commanderDeathText>周幽王倒下了，王室的命运已然发生转折。</commanderDeathText>
+  </RimHistory.Core.HistoricalBattlePhaseDef>
+</Defs>

@@ -1,0 +1,273 @@
+using RimWorld;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Verse;
+
+namespace RimHistory.Core
+{
+    /// <summary>Low-frequency, event-scoped reserve and protected-commander controls.</summary>
+    public sealed class HistoricalBattlePhaseDef : Def
+    {
+        public string eventId;
+        public string royalArmyId;
+        public string enemyArmyId;
+        public string commanderUniqueId;
+        public string reserveGroupId;
+        public string commandPointMarkerId;
+        public int commandRadiusCells = 5;
+        public float weakeningRatio = 0.50f;
+        public float reserveReleaseRatio = 0.20f;
+        public float commanderReleaseRatio = 0.10f;
+        public int bodyguardMaxReserveTicks = 10800;
+        public int commanderMaxProtectedTicks = 18000;
+        public string battleStartedText;
+        public string weakeningText;
+        public string bodyguardsText;
+        public string commanderExposedText;
+        public string commanderDeathText;
+
+        public override IEnumerable<string> ConfigErrors()
+        {
+            foreach (string error in base.ConfigErrors()) yield return error;
+            if (!string.IsNullOrWhiteSpace(eventId)
+                && DefDatabase<HistoricalEventDef>.GetNamedSilentFail(eventId) == null) yield return "eventId must reference a HistoricalEventDef.";
+            if (string.IsNullOrWhiteSpace(royalArmyId) || string.IsNullOrWhiteSpace(enemyArmyId)) yield return "Royal and enemy army IDs are required.";
+            if (string.IsNullOrWhiteSpace(commanderUniqueId)) yield return "commanderUniqueId is required.";
+            if (string.IsNullOrWhiteSpace(reserveGroupId)) yield return "reserveGroupId is required.";
+            if (weakeningRatio < 0f || weakeningRatio > 1f || reserveReleaseRatio < 0f || reserveReleaseRatio > 1f
+                || commanderReleaseRatio < 0f || commanderReleaseRatio > 1f) yield return "Battle ratios must be between 0 and 1.";
+            if (bodyguardMaxReserveTicks < 1 || commanderMaxProtectedTicks < 1) yield return "Protection timeouts must be positive.";
+            if (commandRadiusCells < 0) yield return "commandRadiusCells cannot be negative.";
+        }
+    }
+
+    internal static class HistoricalBattlePhaseController
+    {
+        private const int CheckIntervalTicks = 60;
+
+        public static void Tick(HistoricalEventInstance instance, HistoricalEventDef eventDef, long now)
+        {
+            if (instance == null || eventDef == null || !instance.battlePhasesEligible
+                || instance.state != HistoricalEventState.Active || !instance.combatantsGenerated) return;
+            HistoricalBattlePhaseDef config = DefDatabase<HistoricalBattlePhaseDef>.AllDefsListForReading
+                .FirstOrDefault(def => def.eventId == eventDef.defName);
+            if (config == null) return;
+            HistoricalBattlePhaseRuntime state = instance.battlePhase ?? (instance.battlePhase = new HistoricalBattlePhaseRuntime());
+            if (state.phase == HistoricalBattlePhase.BattleFinished || state.phase == HistoricalBattlePhase.Aborted) return;
+            if (state.lastCheckTick >= 0 && now - state.lastCheckTick < CheckIntervalTicks) return;
+            state.lastCheckTick = now;
+
+            HistoricalArmyRuntime royal = instance.armies?.FirstOrDefault(army => army?.armyId == config.royalArmyId);
+            HistoricalArmyRuntime enemy = instance.armies?.FirstOrDefault(army => army?.armyId == config.enemyArmyId);
+            if (royal == null || enemy == null) return;
+            Pawn commander = instance.historicalCharacters?.FirstOrDefault(character =>
+                character?.uniqueId == config.commanderUniqueId)?.pawn;
+            if (state.phase == HistoricalBattlePhase.NotStarted)
+            {
+                state.combatStartTick = now;
+                state.initialMainCount = MainMembers(instance, royal).Count(IsEffective);
+                state.initialRoyalCount = RoyalMembers(instance, royal).Count(IsEffective);
+                state.phase = HistoricalBattlePhase.MainBattle;
+                Show(config.battleStartedText);
+                ClearProtectedTargets(instance, royal, commander, config);
+            }
+
+            if (enemy.members == null || !enemy.members.Any(IsEffective))
+            {
+                state.phase = HistoricalBattlePhase.BattleFinished;
+                return;
+            }
+            if (commander == null || commander.Destroyed || commander.Dead || !commander.Spawned)
+            {
+                state.phase = HistoricalBattlePhase.BattleFinished;
+                return;
+            }
+
+            float mainRatio = state.initialMainCount <= 0 ? 0f
+                : (float)MainMembers(instance, royal).Count(IsEffective) / state.initialMainCount;
+            float totalRatio = state.initialRoyalCount <= 0 ? 0f
+                : (float)RoyalMembers(instance, royal).Count(IsEffective) / state.initialRoyalCount;
+            int elapsed = state.combatStartTick < 0 ? 0 : (int)Math.Min(int.MaxValue, now - state.combatStartTick);
+
+            if (state.phase == HistoricalBattlePhase.MainBattle && mainRatio <= config.weakeningRatio)
+            {
+                state.phase = HistoricalBattlePhase.RoyalArmyWeakening;
+                state.weakeningNarrationPlayed = true;
+                Show(config.weakeningText);
+            }
+            if ((state.phase == HistoricalBattlePhase.MainBattle || state.phase == HistoricalBattlePhase.RoyalArmyWeakening)
+                && (mainRatio <= config.reserveReleaseRatio || elapsed >= config.bodyguardMaxReserveTicks
+                    || royal.reserveMembers == null || !royal.reserveMembers.Any(IsEffective)))
+            {
+                state.phase = HistoricalBattlePhase.BodyguardsEngaged;
+                state.bodyguardsNarrationPlayed = true;
+                ClearProtectedTargets(instance, royal, commander, config);
+                Show(config.bodyguardsText);
+            }
+            if (state.phase != HistoricalBattlePhase.CommanderExposed
+                && (totalRatio <= config.commanderReleaseRatio || elapsed >= config.commanderMaxProtectedTicks))
+            {
+                state.phase = HistoricalBattlePhase.CommanderExposed;
+                state.commanderNarrationPlayed = true;
+                ClearProtectedTargets(instance, royal, commander, config);
+                Show(config.commanderExposedText);
+            }
+        }
+
+        private static List<Pawn> MainMembers(HistoricalEventInstance instance, HistoricalArmyRuntime army)
+        {
+            HashSet<Pawn> characters = new HashSet<Pawn>((instance.historicalCharacters ?? new List<HistoricalCharacterRuntime>())
+                .Where(record => record?.pawn != null).Select(record => record.pawn));
+            return (army.members ?? new List<Pawn>()).Where(pawn => pawn != null && !characters.Contains(pawn)
+                && !(army.reserveMembers?.Contains(pawn) == true)).ToList();
+        }
+
+        private static List<Pawn> RoyalMembers(HistoricalEventInstance instance, HistoricalArmyRuntime army)
+        {
+            HashSet<Pawn> characters = new HashSet<Pawn>((instance.historicalCharacters ?? new List<HistoricalCharacterRuntime>())
+                .Where(record => record?.pawn != null).Select(record => record.pawn));
+            return (army.members ?? new List<Pawn>()).Where(pawn => pawn != null && !characters.Contains(pawn)).ToList();
+        }
+
+        private static bool IsEffective(Pawn pawn) => pawn != null && pawn.Spawned && !pawn.Dead
+            && !pawn.Destroyed && !pawn.Downed
+            && !(pawn.mindState?.mentalStateHandler?.CurStateDef?.defName?
+                .IndexOf("Flee", StringComparison.OrdinalIgnoreCase) >= 0);
+
+        public static bool IsHeldPawn(Pawn pawn)
+        {
+            if (pawn?.Map == null || pawn.Map.IsPocketMap || !pawn.Map.Tile.Valid) return false;
+            HistoricalEventInstance instance = HistoricalEventManager.Current?.GetLiveEventForTile((int)pawn.Map.Tile);
+            HistoricalBattlePhaseDef config = instance?.Definition == null ? null
+                : DefDatabase<HistoricalBattlePhaseDef>.AllDefsListForReading.FirstOrDefault(def => def.eventId == instance.eventId);
+            if (instance == null || config == null || !instance.battlePhasesEligible
+                || instance.battlePhase == null || instance.battlePhase.combatStartTick < 0) return false;
+            HistoricalArmyRuntime royal = instance.armies?.FirstOrDefault(army => army?.armyId == config.royalArmyId);
+            if (royal == null) return false;
+            if (royal.reserveMembers?.Contains(pawn) == true
+                && instance.battlePhase.phase != HistoricalBattlePhase.BodyguardsEngaged
+                && instance.battlePhase.phase != HistoricalBattlePhase.CommanderExposed
+                && instance.battlePhase.phase != HistoricalBattlePhase.BattleFinished
+                && (Find.TickManager?.TicksGame ?? 0) - instance.battlePhase.combatStartTick < config.bodyguardMaxReserveTicks)
+                return true;
+            bool isCommander = instance.historicalCharacters?.Any(character => character?.uniqueId == config.commanderUniqueId
+                && character.pawn == pawn) == true;
+            return isCommander && instance.battlePhase.phase != HistoricalBattlePhase.CommanderExposed
+                && instance.battlePhase.phase != HistoricalBattlePhase.BattleFinished
+                && (Find.TickManager?.TicksGame ?? 0) - instance.battlePhase.combatStartTick < config.commanderMaxProtectedTicks;
+        }
+
+        public static bool IsProtectedTargetForFaction(Pawn target, Faction attackingFaction)
+        {
+            if (target?.Map == null || attackingFaction == null || !IsHeldPawn(target)) return false;
+            HistoricalEventInstance instance = HistoricalEventManager.Current?.GetLiveEventForTile((int)target.Map.Tile);
+            HistoricalBattlePhaseDef config = instance?.Definition == null ? null
+                : DefDatabase<HistoricalBattlePhaseDef>.AllDefsListForReading.FirstOrDefault(def => def.eventId == instance.eventId);
+            return instance?.armies?.FirstOrDefault(army => army?.armyId == config?.enemyArmyId)?.faction == attackingFaction;
+        }
+
+        public static void NotifyCommanderDeath(HistoricalEventInstance instance, HistoricalEventDef eventDef,
+            string historicalCharacterId)
+        {
+            if (instance?.battlePhase == null || !instance.battlePhasesEligible || eventDef == null) return;
+            HistoricalBattlePhaseDef config = DefDatabase<HistoricalBattlePhaseDef>.AllDefsListForReading
+                .FirstOrDefault(def => def.eventId == eventDef.defName);
+            if (config == null || config.commanderUniqueId != historicalCharacterId
+                || instance.battlePhase.deathNarrationPlayed) return;
+            instance.battlePhase.deathNarrationPlayed = true;
+            instance.battlePhase.phase = HistoricalBattlePhase.BattleFinished;
+            Show(config.commanderDeathText);
+        }
+
+        public static bool ReleaseReserveFromDevMode(HistoricalEventInstance instance)
+        {
+            if (!TryResolve(instance, out HistoricalBattlePhaseDef config, out HistoricalArmyRuntime royal, out Pawn commander)) return false;
+            if ((int)instance.battlePhase.phase < (int)HistoricalBattlePhase.BodyguardsEngaged)
+                instance.battlePhase.phase = HistoricalBattlePhase.BodyguardsEngaged;
+            ClearProtectedTargets(instance, royal, commander, config);
+            return true;
+        }
+
+        public static bool ReleaseCommanderFromDevMode(HistoricalEventInstance instance)
+        {
+            if (!TryResolve(instance, out HistoricalBattlePhaseDef config, out HistoricalArmyRuntime royal, out Pawn commander)) return false;
+            instance.battlePhase.phase = HistoricalBattlePhase.CommanderExposed;
+            ClearProtectedTargets(instance, royal, commander, config);
+            return true;
+        }
+
+        public static bool ResetFromDevMode(HistoricalEventInstance instance)
+        {
+            if (instance?.battlePhase == null) return false;
+            instance.battlePhase.phase = HistoricalBattlePhase.Aborted;
+            return true;
+        }
+
+        public static bool TriggerNarrationFromDevMode(HistoricalEventInstance instance, string trigger)
+        {
+            if (!TryResolve(instance, out HistoricalBattlePhaseDef config, out _, out _)) return false;
+            string text = trigger == "MainBattle" ? config.battleStartedText
+                : trigger == "RoyalArmyWeakening" ? config.weakeningText
+                : trigger == "BodyguardsEngaged" ? config.bodyguardsText
+                : trigger == "CommanderExposed" ? config.commanderExposedText
+                : trigger == "CommanderDeath" ? config.commanderDeathText : null;
+            if (string.IsNullOrWhiteSpace(text)) return false;
+            Show(text);
+            return true;
+        }
+
+        public static string Inspect(HistoricalEventInstance instance)
+        {
+            if (!TryResolve(instance, out HistoricalBattlePhaseDef config, out HistoricalArmyRuntime royal, out Pawn commander))
+                return "No configured live HCE-005 battle on this tile.";
+            HistoricalBattlePhaseRuntime state = instance.battlePhase;
+            int main = MainMembers(instance, royal).Count(IsEffective);
+            int total = RoyalMembers(instance, royal).Count(IsEffective);
+            int guards = (royal.reserveMembers ?? new List<Pawn>()).Count(IsEffective);
+            float mainRatio = state.initialMainCount > 0 ? (float)main / state.initialMainCount : 0f;
+            float totalRatio = state.initialRoyalCount > 0 ? (float)total / state.initialRoyalCount : 0f;
+            return "Phase=" + state.phase + "; main=" + main + "/" + state.initialMainCount
+                + " (" + mainRatio.ToString("0%") + "); guards=" + guards + "/"
+                + (royal.reserveMembers?.Count ?? 0) + "; totalRoyal=" + total + "/" + state.initialRoyalCount
+                + " (" + totalRatio.ToString("0%") + "); commander=" + (commander?.LabelShort ?? "missing")
+                + "; held=" + IsHeldPawn(commander);
+        }
+
+        private static bool TryResolve(HistoricalEventInstance instance, out HistoricalBattlePhaseDef config,
+            out HistoricalArmyRuntime royal, out Pawn commander)
+        {
+            config = instance?.Definition == null ? null
+                : DefDatabase<HistoricalBattlePhaseDef>.AllDefsListForReading.FirstOrDefault(def => def.eventId == instance.eventId);
+            string royalArmyId = config?.royalArmyId;
+            string commanderId = config?.commanderUniqueId;
+            royal = instance?.armies?.FirstOrDefault(army => army?.armyId == royalArmyId);
+            commander = instance?.historicalCharacters?.FirstOrDefault(character => character?.uniqueId == commanderId)?.pawn;
+            return instance != null && config != null && royal != null && instance.battlePhase != null;
+        }
+
+        private static void ClearProtectedTargets(HistoricalEventInstance instance, HistoricalArmyRuntime royal,
+            Pawn commander, HistoricalBattlePhaseDef config)
+        {
+            Map map = commander?.Map ?? royal.members?.FirstOrDefault(member => member?.Map != null)?.Map;
+            if (map == null) return;
+            IEnumerable<Pawn> targets = (royal.reserveMembers ?? new List<Pawn>()).Where(IsHeldPawn)
+                .Concat(commander != null && IsHeldPawn(commander) ? new[] { commander } : Array.Empty<Pawn>())
+                .Distinct();
+            foreach (Pawn attacker in (instance.armies ?? new List<HistoricalArmyRuntime>())
+                .Where(army => army?.armyId == config.enemyArmyId).SelectMany(army => army.members ?? new List<Pawn>()))
+            {
+                Pawn target = targets.FirstOrDefault(candidate => attacker?.jobs?.curJob != null
+                    && attacker.jobs.curJob.targetA.Thing == candidate);
+                if (target == null) continue;
+                attacker.jobs.StopAll(false, true);
+                attacker.pather?.StopDead();
+            }
+        }
+
+        private static void Show(string text)
+        {
+            if (!string.IsNullOrWhiteSpace(text)) Messages.Message(text, MessageTypeDefOf.NeutralEvent, false);
+        }
+    }
+}

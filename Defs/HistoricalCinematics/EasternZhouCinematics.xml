@@ -15,8 +15,9 @@
       <li>
         <stageId>both-armies-assemble</stageId><type>MoveGroupsToAreas</type><timeoutTicks>3600</timeoutTicks>
         <orders>
-          <li><groupId>lishan_zhou</groupId><areaMarkerId>lishan_army_init_zhou</areaMarkerId></li>
-          <li><groupId>lishan_quanrong</groupId><areaMarkerId>lishan_army_init_quanrong</areaMarkerId></li>
+          <li><groupId>RoyalMainArmy</groupId><areaMarkerId>lishan_army_init_zhou</areaMarkerId></li>
+          <li><groupId>RoyalBodyguards</groupId><pointMarkerId>lishan_king_zhou</pointMarkerId><radiusCells>5</radiusCells></li>
+          <li><groupId>CoalitionArmy</groupId><areaMarkerId>lishan_army_init_quanrong</areaMarkerId></li>
         </orders>
       </li>
       <li><stageId>army-arrival-wide-shot</stageId><type>CameraFrameMarkers</type><markerIds><li>lishan_army_init_zhou</li><li>lishan_army_init_quanrong</li></markerIds><zoomPreset>Overview</zoomPreset><paddingCells>10</paddingCells><transitionSeconds>2.5</transitionSeconds></li>
@@ -51,7 +52,7 @@
       <li><stageId>battle-declaration</stageId><type>Dialogue</type><dialogueDef>HCE_Lishan_BattleDeclaration</dialogueDef></li>
       <li><stageId>battle-ceremonial-pause</stageId><type>Wait</type><durationTicks>150</durationTicks></li>
       <li><stageId>camera-release-before-battle</stageId><type>CameraRelease</type></li>
-      <li><stageId>release-to-battle</stageId><type>ReleaseAI</type><releaseAll>true</releaseAll></li>
+      <li><stageId>release-to-battle</stageId><type>ReleaseAI</type><releaseAll>true</releaseAll><excludedGroupIds><li>RoyalBodyguards</li></excludedGroupIds><excludedActorIds><li>KingYou</li></excludedActorIds></li>
     </stages>
   </RimHistory.Core.HistoricalCinematicDef>
 

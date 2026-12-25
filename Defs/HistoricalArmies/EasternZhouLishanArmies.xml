@@ -75,33 +75,62 @@
     <exitZoneMarkerId>lishan_army_leave_zhou</exitZoneMarkerId>
     <cinematicLeaderActorId>RoyalLeader</cinematicLeaderActorId>
     <cinematicEnvoyActorId>RoyalEnvoy</cinematicEnvoyActorId>
+    <mainBattleGroupId>RoyalMainArmy</mainBattleGroupId>
+    <reserveBattleGroupId>RoyalBodyguards</reserveBattleGroupId>
     <pawnGroups>
       <li>
+        <profileDef>HR_Soldier_Recruit</profileDef>
         <pawnKindDef>HR_EZ_CommonInfantry</pawnKindDef>
-        <count>30</count>
+        <count>5</count>
         <equipment>
           <li><thingDef>MeleeWeapon_Spear</thingDef><stuffDef>HR_HistoricalBronze</stuffDef><slot>Weapon</slot></li>
           <li><thingDef>Apparel_WarVeil</thingDef><slot>Apparel</slot></li>
+          <li><thingDef>Apparel_PlateArmor</thingDef><stuffDef>HR_HistoricalBronze</stuffDef><slot>Apparel</slot></li>
         </equipment>
       </li>
       <li>
+        <profileDef>HR_Soldier_Regular</profileDef>
+        <pawnKindDef>HR_EZ_CommonInfantry</pawnKindDef>
+        <count>25</count>
+        <equipment>
+          <li><thingDef>MeleeWeapon_Spear</thingDef><stuffDef>HR_HistoricalBronze</stuffDef><slot>Weapon</slot></li>
+          <li><thingDef>Apparel_WarVeil</thingDef><slot>Apparel</slot></li>
+          <li><thingDef>Apparel_PlateArmor</thingDef><stuffDef>HR_HistoricalBronze</stuffDef><slot>Apparel</slot></li>
+        </equipment>
+      </li>
+      <li>
+        <profileDef>HR_Soldier_ArcherVeteran</profileDef>
         <pawnKindDef>HR_EZ_Archer</pawnKindDef>
         <count>15</count>
         <equipment>
           <li><thingDef>Bow_Short</thingDef><slot>Weapon</slot></li>
           <li><thingDef>Apparel_TribalHeaddress</thingDef><slot>Apparel</slot></li>
+          <li><thingDef>Apparel_PlateArmor</thingDef><stuffDef>HR_HistoricalBronze</stuffDef><slot>Apparel</slot></li>
         </equipment>
       </li>
       <li>
+        <profileDef>HR_Soldier_Elite</profileDef>
         <pawnKindDef>HR_EZ_EliteInfantry</pawnKindDef>
-        <count>13</count>
+        <count>3</count>
         <equipment>
           <li><thingDef>MeleeWeapon_Gladius</thingDef><stuffDef>HR_HistoricalBronze</stuffDef><slot>Weapon</slot></li>
           <li><thingDef>Apparel_PlateArmor</thingDef><stuffDef>HR_HistoricalBronze</stuffDef><slot>Apparel</slot></li>
         </equipment>
       </li>
       <li>
+        <battleGroupId>RoyalBodyguards</battleGroupId>
+        <profileDef>RoyalHubenElite</profileDef>
+        <pawnKindDef>HR_EZ_EliteInfantry</pawnKindDef>
+        <count>10</count>
+        <equipment>
+          <li><thingDef>MeleeWeapon_Gladius</thingDef><stuffDef>HR_HistoricalBronze</stuffDef><slot>Weapon</slot></li>
+          <li><thingDef>Apparel_PlateArmor</thingDef><stuffDef>HR_HistoricalBronze</stuffDef><slot>Apparel</slot></li>
+          <li><thingDef>Apparel_TribalHeaddress</thingDef><slot>Apparel</slot></li>
+        </equipment>
+      </li>
+      <li>
         <roleId>Commander</roleId>
+        <profileDef>HR_Soldier_Veteran</profileDef>
         <pawnKindDef>HR_EZ_Commander</pawnKindDef>
         <count>1</count>
         <equipment>
@@ -124,26 +153,51 @@
     <exitZoneMarkerId>lishan_army_leave_quanrong</exitZoneMarkerId>
     <cinematicLeaderActorId>CoalitionLeader</cinematicLeaderActorId>
     <cinematicEnvoyActorId>CoalitionEnvoy</cinematicEnvoyActorId>
+    <mainBattleGroupId>CoalitionArmy</mainBattleGroupId>
     <pawnGroups>
       <li>
+        <profileDef>HR_Rong_Recruit</profileDef>
         <pawnKindDef>HR_EZ_CommonInfantry</pawnKindDef>
-        <count>35</count>
+        <count>5</count>
         <equipment>
           <li><thingDef>MeleeWeapon_Spear</thingDef><stuffDef>HR_HistoricalBronze</stuffDef><slot>Weapon</slot></li>
           <li><thingDef>Apparel_WarVeil</thingDef><slot>Apparel</slot></li>
+          <li><thingDef>Apparel_PlateArmor</thingDef><stuffDef>HR_HistoricalBronze</stuffDef><slot>Apparel</slot></li>
         </equipment>
       </li>
       <li>
+        <profileDef>HR_Rong_Regular</profileDef>
+        <pawnKindDef>HR_EZ_CommonInfantry</pawnKindDef>
+        <count>30</count>
+        <equipment>
+          <li><thingDef>MeleeWeapon_Spear</thingDef><stuffDef>HR_HistoricalBronze</stuffDef><slot>Weapon</slot></li>
+          <li><thingDef>Apparel_WarVeil</thingDef><slot>Apparel</slot></li>
+          <li><thingDef>Apparel_PlateArmor</thingDef><stuffDef>HR_HistoricalBronze</stuffDef><slot>Apparel</slot></li>
+        </equipment>
+      </li>
+      <li>
+        <profileDef>HR_Rong_Veteran</profileDef>
         <pawnKindDef>HR_EZ_Archer</pawnKindDef>
         <count>15</count>
         <equipment>
           <li><thingDef>Bow_Short</thingDef><slot>Weapon</slot></li>
           <li><thingDef>Apparel_TribalHeaddress</thingDef><slot>Apparel</slot></li>
+          <li><thingDef>Apparel_PlateArmor</thingDef><stuffDef>HR_HistoricalBronze</stuffDef><slot>Apparel</slot></li>
         </equipment>
       </li>
       <li>
+        <profileDef>HR_Rong_Elite</profileDef>
         <pawnKindDef>HR_EZ_EliteInfantry</pawnKindDef>
-        <count>9</count>
+        <count>7</count>
+        <equipment>
+          <li><thingDef>MeleeWeapon_Gladius</thingDef><stuffDef>HR_HistoricalBronze</stuffDef><slot>Weapon</slot></li>
+          <li><thingDef>Apparel_PlateArmor</thingDef><stuffDef>HR_HistoricalBronze</stuffDef><slot>Apparel</slot></li>
+        </equipment>
+      </li>
+      <li>
+        <profileDef>RongEliteWarrior</profileDef>
+        <pawnKindDef>HR_EZ_EliteInfantry</pawnKindDef>
+        <count>2</count>
         <equipment>
           <li><thingDef>MeleeWeapon_Gladius</thingDef><stuffDef>HR_HistoricalBronze</stuffDef><slot>Weapon</slot></li>
           <li><thingDef>Apparel_PlateArmor</thingDef><stuffDef>HR_HistoricalBronze</stuffDef><slot>Apparel</slot></li>
@@ -151,6 +205,7 @@
       </li>
       <li>
         <roleId>Commander</roleId>
+        <profileDef>HR_Rong_Veteran</profileDef>
         <pawnKindDef>HR_EZ_Commander</pawnKindDef>
         <count>1</count>
         <equipment>
@@ -170,22 +225,27 @@
     <maximumActiveCombatants>60</maximumActiveCombatants>
     <reinforcementPawnGroups>
       <li>
+        <profileDef>HR_Rong_Regular</profileDef>
         <pawnKindDef>HR_EZ_CommonInfantry</pawnKindDef>
         <weight>35</weight>
         <equipment>
           <li><thingDef>MeleeWeapon_Spear</thingDef><stuffDef>HR_HistoricalBronze</stuffDef><slot>Weapon</slot></li>
           <li><thingDef>Apparel_WarVeil</thingDef><slot>Apparel</slot></li>
+          <li><thingDef>Apparel_PlateArmor</thingDef><stuffDef>HR_HistoricalBronze</stuffDef><slot>Apparel</slot></li>
         </equipment>
       </li>
       <li>
+        <profileDef>HR_Rong_Veteran</profileDef>
         <pawnKindDef>HR_EZ_Archer</pawnKindDef>
         <weight>15</weight>
         <equipment>
           <li><thingDef>Bow_Short</thingDef><slot>Weapon</slot></li>
           <li><thingDef>Apparel_TribalHeaddress</thingDef><slot>Apparel</slot></li>
+          <li><thingDef>Apparel_PlateArmor</thingDef><stuffDef>HR_HistoricalBronze</stuffDef><slot>Apparel</slot></li>
         </equipment>
       </li>
       <li>
+        <profileDef>HR_Rong_Elite</profileDef>
         <pawnKindDef>HR_EZ_EliteInfantry</pawnKindDef>
         <weight>9</weight>
         <equipment>
@@ -208,8 +268,8 @@
     <factionDef>Faction_Royal</factionDef>
     <pawnKindDef>HR_EZ_HistoricalRuler</pawnKindDef>
     <spawnMarkerId>lishan_king_zhou</spawnMarkerId>
-    <cinematicActorId>RoyalLeader</cinematicActorId>
-    <spawnAtRearOfArmy>true</spawnAtRearOfArmy>
+    <cinematicActorId>KingYou</cinematicActorId>
+    <spawnAtRearOfArmy>false</spawnAtRearOfArmy>
     <equipment>
       <li><thingDef>MeleeWeapon_Gladius</thingDef><stuffDef>HR_HistoricalBronze</stuffDef><slot>Weapon</slot></li>
       <li><thingDef>Apparel_PlateArmor</thingDef><stuffDef>HR_HistoricalBronze</stuffDef><slot>Apparel</slot></li>
