@@ -36,7 +36,14 @@
       </li>
       <li><stageId>zhou-leader-faces-coalition</stageId><type>FaceActor</type><actorId>RoyalLeader</actorId><targetActorId>CoalitionLeader</targetActorId></li>
       <li><stageId>coalition-leader-faces-zhou</stageId><type>FaceActor</type><actorId>CoalitionLeader</actorId><targetActorId>RoyalLeader</targetActorId></li>
-      <li><stageId>pre-battle-dialogue</stageId><type>Dialogue</type><dialogueDef>HCE_Lishan_PreBattleDialogue</dialogueDef></li>
+      <li>
+        <stageId>pre-battle-dialogue</stageId>
+        <type>Dialogue</type>
+        <dialogueDef>HCE_Lishan_PreBattleDialogue</dialogueDef>
+        <autoFocusSpeaker>true</autoFocusSpeaker>
+        <speakerZoomPreset>Medium</speakerZoomPreset>
+        <cameraTransitionSeconds>1</cameraTransitionSeconds>
+      </li>
       <li>
         <stageId>leaders-return</stageId>
         <type>ReturnActorsToGroups</type>

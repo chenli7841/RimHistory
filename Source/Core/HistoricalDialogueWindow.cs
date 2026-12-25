@@ -9,7 +9,7 @@ namespace RimHistory.Core
     /// <summary>A small non-modal subtitle panel. It only covers its own on-screen rectangle.</summary>
     internal sealed class HistoricalDialogueWindow : Window
     {
-        private const float PanelHeight = 172f;
+        private const float PanelHeight = 220f;
         private readonly string eventId;
         private bool minimized;
         private Pawn cachedPawn;
@@ -118,7 +118,9 @@ namespace RimHistory.Core
 
             Rect body = new Rect(contentX, textTop, panel.width - contentX - 16f,
                 Mathf.Max(32f, panel.height - textTop - 42f));
-            Widgets.Label(body, playback.RevealedText());
+            GUI.BeginGroup(body);
+            Widgets.Label(new Rect(0f, 0f, body.width, body.height), playback.RevealedText());
+            GUI.EndGroup();
 
             float bottomY = panel.height - 34f;
             Widgets.Label(new Rect(14f, bottomY + 3f, 70f, 24f), (playback.currentLineIndex + 1) + " / " + playback.LineCount);

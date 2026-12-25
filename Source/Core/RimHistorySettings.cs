@@ -5,6 +5,7 @@ namespace RimHistory
 {
     public sealed class RimHistorySettings : ModSettings
     {
+        private Vector2 settingsScrollPosition;
         public bool EnableDebugLogging = false;
         public bool EnableDynamicPopulationSettlements = true;
         public float SettlementAreaMultiplier = 1f;
@@ -45,6 +46,15 @@ namespace RimHistory
         public bool EnableSettlementCourtyards = true;
         public bool EnableIrregularSettlementRegions = true;
         public bool ForceFullSettlementEnclosure = false;
+        public bool EnableCinematicCamera = true;
+        public bool AutoFocusDialogueSpeaker = true;
+        public bool EnableCinematicTitles = true;
+        public bool EnableCinematicFades = true;
+        public bool EnableCinematicLetterbox = false;
+        public bool EnableCinematicSoundEffects = true;
+        public bool EnableCinematicMusic = true;
+        public float CinematicSoundVolume = 1f;
+        public float CinematicMusicVolume = 0.7f;
 
         public override void ExposeData()
         {
@@ -87,6 +97,15 @@ namespace RimHistory
             Scribe_Values.Look(ref EnableSettlementCourtyards, "EnableSettlementCourtyards", true);
             Scribe_Values.Look(ref EnableIrregularSettlementRegions, "EnableIrregularSettlementRegions", true);
             Scribe_Values.Look(ref ForceFullSettlementEnclosure, "ForceFullSettlementEnclosure", false);
+            Scribe_Values.Look(ref EnableCinematicCamera, "EnableCinematicCamera", true);
+            Scribe_Values.Look(ref AutoFocusDialogueSpeaker, "AutoFocusDialogueSpeaker", true);
+            Scribe_Values.Look(ref EnableCinematicTitles, "EnableCinematicTitles", true);
+            Scribe_Values.Look(ref EnableCinematicFades, "EnableCinematicFades", true);
+            Scribe_Values.Look(ref EnableCinematicLetterbox, "EnableCinematicLetterbox", false);
+            Scribe_Values.Look(ref EnableCinematicSoundEffects, "EnableCinematicSoundEffects", true);
+            Scribe_Values.Look(ref EnableCinematicMusic, "EnableCinematicMusic", true);
+            Scribe_Values.Look(ref CinematicSoundVolume, "CinematicSoundVolume", 1f);
+            Scribe_Values.Look(ref CinematicMusicVolume, "CinematicMusicVolume", 0.7f);
             if (Scribe.mode == LoadSaveMode.PostLoadInit)
             {
                 SettlementAreaMultiplier = Mathf.Clamp(SettlementAreaMultiplier, 0.25f, 3f);
@@ -96,14 +115,18 @@ namespace RimHistory
                 MinimumMainComponentRetention = Mathf.Clamp(MinimumMainComponentRetention, 0.1f, 1f);
                 MinimumPreferredCorridorWidth = Mathf.Clamp(MinimumPreferredCorridorWidth, 1, 32);
                 SettlementRecoverySpeedMultiplier = Mathf.Clamp(SettlementRecoverySpeedMultiplier, 0f, 3f);
+                CinematicMusicVolume = Mathf.Clamp01(CinematicMusicVolume);
+                CinematicSoundVolume = Mathf.Clamp01(CinematicSoundVolume);
             }
             base.ExposeData();
         }
 
         public void DoWindowContents(Rect inRect)
         {
+            Rect viewRect = new Rect(0f, 0f, inRect.width - 18f, inRect.height + 1600f);
+            Widgets.BeginScrollView(inRect, ref settingsScrollPosition, viewRect);
             Listing_Standard listing = new Listing_Standard();
-            listing.Begin(inRect);
+            listing.Begin(viewRect);
             listing.CheckboxLabeled("Enable debug logging", ref EnableDebugLogging);
             listing.GapLine();
             listing.Label("民间聚落");
@@ -157,7 +180,21 @@ namespace RimHistory
             MinimumMainComponentRetention = listing.Slider(MinimumMainComponentRetention, 0.1f, 1f);
             listing.Label("偏好最小通道宽度：" + MinimumPreferredCorridorWidth + " 格");
             MinimumPreferredCorridorWidth = Mathf.RoundToInt(listing.Slider(MinimumPreferredCorridorWidth, 1, 32));
+            listing.GapLine();
+            listing.Label("历史演出视听表现");
+            listing.CheckboxLabeled("启用演出自动镜头", ref EnableCinematicCamera);
+            listing.CheckboxLabeled("对白时自动聚焦说话者", ref AutoFocusDialogueSpeaker);
+            listing.CheckboxLabeled("启用历史事件标题", ref EnableCinematicTitles);
+            listing.CheckboxLabeled("启用画面淡入淡出", ref EnableCinematicFades);
+            listing.CheckboxLabeled("启用电影式黑边", ref EnableCinematicLetterbox);
+            listing.CheckboxLabeled("启用历史演出音效", ref EnableCinematicSoundEffects);
+            listing.CheckboxLabeled("启用历史演出音乐", ref EnableCinematicMusic);
+            listing.Label("历史演出音效音量：" + CinematicSoundVolume.ToString("P0"));
+            CinematicSoundVolume = listing.Slider(CinematicSoundVolume, 0f, 1f);
+            listing.Label("历史演出音乐音量：" + CinematicMusicVolume.ToString("P0"));
+            CinematicMusicVolume = listing.Slider(CinematicMusicVolume, 0f, 1f);
             listing.End();
+            Widgets.EndScrollView();
         }
     }
 }

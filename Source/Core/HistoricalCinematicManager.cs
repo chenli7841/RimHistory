@@ -56,10 +56,12 @@ namespace RimHistory.Core
         public int lastStageCheckTick = -1;
         public bool isPreview;
         public bool isDialoguePreview;
+        public bool isPresentationPreview;
         public List<HistoricalCinematicActor> actors = new List<HistoricalCinematicActor>();
         public List<Pawn> previewPawns = new List<Pawn>();
         public List<Faction> previewFactions = new List<Faction>();
         public HistoricalDialoguePlayback dialoguePlayback;
+        public HistoricalCinematicPresentationState presentation = new HistoricalCinematicPresentationState();
 
         public void ExposeData()
         {
@@ -76,16 +78,19 @@ namespace RimHistory.Core
             Scribe_Values.Look(ref lastStageCheckTick, "lastStageCheckTick", -1);
             Scribe_Values.Look(ref isPreview, "isPreview", false);
             Scribe_Values.Look(ref isDialoguePreview, "isDialoguePreview", false);
+            Scribe_Values.Look(ref isPresentationPreview, "isPresentationPreview", false);
             Scribe_Collections.Look(ref actors, "actors", LookMode.Deep);
             Scribe_Collections.Look(ref previewPawns, "previewPawns", LookMode.Reference);
             Scribe_Collections.Look(ref previewFactions, "previewFactions", LookMode.Reference);
             Scribe_Deep.Look(ref dialoguePlayback, "dialoguePlayback");
+            Scribe_Deep.Look(ref presentation, "presentation");
             if (Scribe.mode == LoadSaveMode.PostLoadInit)
             {
                 actors = actors ?? new List<HistoricalCinematicActor>();
                 actors.RemoveAll(actor => actor == null || string.IsNullOrWhiteSpace(actor.actorId));
                 previewPawns = previewPawns ?? new List<Pawn>();
                 previewFactions = previewFactions ?? new List<Faction>();
+                presentation = presentation ?? new HistoricalCinematicPresentationState();
                 previewPawns.RemoveAll(pawn => pawn == null);
                 previewFactions.RemoveAll(faction => faction == null);
             }
@@ -159,7 +164,11 @@ namespace RimHistory.Core
                 targetTileId = historicalEvent.targetTileId,
                 map = map,
                 state = HistoricalCinematicState.Initializing,
-                lastGameTick = Find.TickManager?.TicksGame ?? 0
+                lastGameTick = Find.TickManager?.TicksGame ?? 0,
+                presentation = new HistoricalCinematicPresentationState
+                {
+                    autoCameraEnabled = RimHistoryMod.CurrentSettings?.EnableCinematicCamera != false
+                }
             };
             RegisterActors(instance, historicalEvent, eventDef);
             if (instance.actors.Count == 0)
@@ -302,6 +311,10 @@ namespace RimHistory.Core
                 map = Find.CurrentMap,
                 targetTileId = Find.CurrentMap?.Tile.Valid == true ? (int)Find.CurrentMap.Tile : -1,
                 state = HistoricalCinematicState.Running,
+                presentation = new HistoricalCinematicPresentationState
+                {
+                    autoCameraEnabled = RimHistoryMod.CurrentSettings?.EnableCinematicCamera != false
+                },
                 isDialoguePreview = true,
                 dialoguePlayback = HistoricalDialoguePlayback.FromDef(def)
             };
@@ -313,6 +326,149 @@ namespace RimHistory.Core
         }
 
         public void ToggleSpeechBubbles() => speechBubblesEnabled = !speechBubblesEnabled;
+
+        public bool TryStartPresentationPreview(out string error)
+        {
+            error = null;
+            Map map = Find.CurrentMap;
+            if (map == null) { error = "open a local map first."; return false; }
+            if (ActiveInstances.Any(item => item.isPresentationPreview))
+            { error = "a presentation preview is already active."; return false; }
+            HistoricalCinematicInstance preview = new HistoricalCinematicInstance
+            {
+                eventId = "presentation-preview:" + (Find.TickManager?.TicksGame ?? 0),
+                map = map,
+                targetTileId = map.Tile.Valid ? (int)map.Tile : -1,
+                state = HistoricalCinematicState.Running,
+                isPresentationPreview = true,
+                presentation = new HistoricalCinematicPresentationState
+                {
+                    autoCameraEnabled = RimHistoryMod.CurrentSettings?.EnableCinematicCamera != false,
+                    letterboxEnabled = RimHistoryMod.CurrentSettings?.EnableCinematicLetterbox == true
+                }
+            };
+            instances = instances ?? new List<HistoricalCinematicInstance>();
+            instances.Add(preview);
+            HistoricalCinematicPresentation.ShowTitle(preview, new HistoricalCinematicStage
+            {
+                title = "历史演出预览",
+                subtitle = "镜头、标题与画面覆盖层",
+                dateText = "公元前771年",
+                locationText = "骊山",
+                durationSeconds = 6f,
+                fadeInSeconds = 0.8f,
+                fadeOutSeconds = 0.8f,
+                letterboxEnabled = true
+            });
+            IntVec3 center = new IntVec3(map.Size.x / 2, 0, map.Size.z / 2);
+            HistoricalCinematicPresentation.StartCameraTransition(preview, center, 36f, 1.2f);
+            if (RimHistoryMod.CurrentSettings?.EnableCinematicSoundEffects != false)
+                HistoricalCinematicPresentation.PlaySound(preview,
+                    new HistoricalCinematicStage { soundDef = "MechanoidsWakeUp", playMode = "Camera" },
+                    RimHistoryMod.CurrentSettings?.CinematicSoundVolume ?? 1f);
+            return true;
+        }
+
+        public void ResetPresentation()
+        {
+            foreach (HistoricalCinematicInstance instance in (instances ?? new List<HistoricalCinematicInstance>())
+                .Where(item => item.state == HistoricalCinematicState.Running).ToList())
+            {
+                HistoricalCinematicPresentation.Cleanup(instance);
+                instance.presentation.titleElapsed = instance.presentation.titleDuration;
+                if (instance.isPresentationPreview) instance.state = HistoricalCinematicState.Completed;
+            }
+        }
+
+        public bool TryStartMusicPreview(out string error)
+        {
+            error = null;
+            Map map = Find.CurrentMap;
+            SongDef song = DefDatabase<SongDef>.GetNamedSilentFail("EntrySong");
+            if (map == null || song == null) { error = map == null ? "open a local map first." : "vanilla SongDef EntrySong was not found."; return false; }
+            HistoricalCinematicInstance preview = new HistoricalCinematicInstance
+            {
+                eventId = "music-preview:" + (Find.TickManager?.TicksGame ?? 0),
+                map = map,
+                targetTileId = map.Tile.Valid ? (int)map.Tile : -1,
+                state = HistoricalCinematicState.Running,
+                isPresentationPreview = true,
+                presentation = new HistoricalCinematicPresentationState
+                {
+                    autoCameraEnabled = false,
+                    title = "背景音乐预览",
+                    subtitle = "使用原版 EntrySong 测试音乐控制",
+                    titleDuration = 25f,
+                    titleFadeIn = 1f,
+                    titleFadeOut = 1f
+                }
+            };
+            instances = instances ?? new List<HistoricalCinematicInstance>();
+            instances.Add(preview);
+            HistoricalCinematicPresentation.StartMusic(preview, new HistoricalCinematicStage
+            {
+                musicId = song.defName,
+                loop = true,
+                fadeInSeconds = 2f,
+                volumeMultiplier = 0.7f
+            }, RimHistoryMod.CurrentSettings?.CinematicMusicVolume ?? 0.7f);
+            return true;
+        }
+
+        public bool TryStartCameraPreview(Pawn pawn, string zoomPreset, bool follow, out string error)
+        {
+            error = null;
+            Map map = Find.CurrentMap;
+            if (map == null || pawn == null || !pawn.Spawned || pawn.Map != map)
+            { error = "select a spawned pawn on the current map."; return false; }
+            HistoricalCinematicInstance preview = NewPresentationPreview(map, "camera-preview:" + (Find.TickManager?.TicksGame ?? 0));
+            preview.presentation.title = follow ? "镜头跟随预览" : "镜头聚焦预览";
+            preview.presentation.subtitle = pawn.LabelShortCap;
+            preview.presentation.titleDuration = 20f;
+            preview.presentation.titleFadeIn = 0.5f;
+            preview.presentation.titleFadeOut = 0.5f;
+            preview.actors.Add(new HistoricalCinematicActor { actorId = "DebugTarget", pawn = pawn, controlled = false });
+            instances = instances ?? new List<HistoricalCinematicInstance>();
+            instances.Add(preview);
+            HistoricalCinematicPresentation.StartCameraTransition(preview, pawn.Position,
+                HistoricalCinematicPresentation.ZoomSize(zoomPreset), 1f, "DebugTarget", follow);
+            return true;
+        }
+
+        public bool TryStartZoomPreview(string zoomPreset, out string error)
+        {
+            error = null;
+            Map map = Find.CurrentMap;
+            if (map == null) { error = "open a local map first."; return false; }
+            HistoricalCinematicInstance preview = NewPresentationPreview(map, "zoom-preview:" + (Find.TickManager?.TicksGame ?? 0));
+            preview.presentation.title = "镜头缩放预览";
+            preview.presentation.subtitle = zoomPreset;
+            preview.presentation.titleDuration = 12f;
+            instances = instances ?? new List<HistoricalCinematicInstance>();
+            instances.Add(preview);
+            HistoricalCinematicPresentation.StartZoomTransition(preview,
+                HistoricalCinematicPresentation.ZoomSize(zoomPreset), 1f);
+            return true;
+        }
+
+        private static HistoricalCinematicInstance NewPresentationPreview(Map map, string id) => new HistoricalCinematicInstance
+        {
+            eventId = id,
+            map = map,
+            targetTileId = map.Tile.Valid ? (int)map.Tile : -1,
+            state = HistoricalCinematicState.Running,
+            isPresentationPreview = true,
+            presentation = new HistoricalCinematicPresentationState
+            {
+                autoCameraEnabled = RimHistoryMod.CurrentSettings?.EnableCinematicCamera != false
+            }
+        };
+
+        public void TogglePresentationLetterbox()
+        {
+            HistoricalCinematicInstance instance = ActiveInstances.FirstOrDefault(item => item.map == Find.CurrentMap);
+            if (instance != null) instance.presentation.letterboxEnabled = !instance.presentation.letterboxEnabled;
+        }
 
         public bool IsRunning(string eventId) => instances?.Any(instance => instance.eventId == eventId
             && instance.state == HistoricalCinematicState.Running) == true;
@@ -340,6 +496,7 @@ namespace RimHistory.Core
         {
             if (instance == null || instance.state != HistoricalCinematicState.Running) return;
             Release(instance);
+            HistoricalCinematicPresentation.Cleanup(instance);
             instance.state = HistoricalCinematicState.Aborted;
             Log.Warning("[RimHistory] HCE actors released by Dev Mode for event '" + instance.eventId + "'.");
         }
@@ -354,6 +511,7 @@ namespace RimHistory.Core
                 && item.state == HistoricalCinematicState.Running);
             if (instance == null) return;
             Release(instance);
+            HistoricalCinematicPresentation.Cleanup(instance);
             instance.state = HistoricalCinematicState.Aborted;
             Log.Warning("[RimHistory] HCE for '" + eventId + "' was aborted: " + reason);
         }
@@ -366,7 +524,7 @@ namespace RimHistory.Core
             foreach (HistoricalCinematicInstance instance in (instances ?? new List<HistoricalCinematicInstance>())
                 .Where(item => item.state == HistoricalCinematicState.Running).ToList())
             {
-                if (instance.isDialoguePreview) continue;
+                if (instance.isDialoguePreview || instance.isPresentationPreview) continue;
                 if (instance.map == null || instance.map.Disposed || !instance.map.Tile.Valid)
                 {
                     AbortForEvent(instance.eventId, "the cinematic map is no longer available");
@@ -398,6 +556,22 @@ namespace RimHistory.Core
                 if (!gamePaused) instance.dialoguePlayback?.Update(frameSeconds);
                 if (instance.isDialoguePreview && instance.dialoguePlayback?.dialogueCompleted == true)
                     instance.state = HistoricalCinematicState.Completed;
+            }
+            foreach (HistoricalCinematicInstance instance in (instances ?? new List<HistoricalCinematicInstance>())
+                .Where(item => item.state == HistoricalCinematicState.Running).ToList())
+            {
+                HistoricalCinematicPresentation.Update(instance, frameSeconds, gamePaused);
+                if (instance.isPreview && instance.presentation.titleDuration > 0f
+                    && HistoricalCinematicPresentation.TitleComplete(instance))
+                    instance.presentation.title = null;
+                if (instance.isPresentationPreview && HistoricalCinematicPresentation.TitleComplete(instance))
+                    instance.presentation.title = null;
+                if (instance.isPresentationPreview && HistoricalCinematicPresentation.TitleComplete(instance)
+                    && string.IsNullOrEmpty(instance.presentation.title))
+                {
+                    HistoricalCinematicPresentation.Cleanup(instance);
+                    instance.state = HistoricalCinematicState.Completed;
+                }
             }
             EnsureDialogueWindow();
         }
@@ -558,12 +732,83 @@ namespace RimHistory.Core
                     ShowSpeechBubbleForActor(instance, stage.actorId, bubbleText,
                         stage.durationTicks);
                     return true;
+                case "CameraFocus":
+                case "CameraPan":
+                case "CameraZoom":
+                case "CameraFollow":
+                case "CameraFrameGroup":
+                    if (stage.type == "CameraZoom")
+                    {
+                        if (RimHistoryMod.CurrentSettings?.EnableCinematicCamera != false)
+                            HistoricalCinematicPresentation.StartZoomTransition(instance,
+                                HistoricalCinematicPresentation.ZoomSize(stage.zoomPreset), stage.transitionSeconds);
+                        return true;
+                    }
+                    if (RimHistoryMod.CurrentSettings?.EnableCinematicCamera != false
+                        && HistoricalCinematicPresentation.ResolveStageTarget(instance, stage, out IntVec3 cameraCell,
+                        out string cameraActorId))
+                    {
+                        bool follow = stage.type == "CameraFollow";
+                        HistoricalCinematicPresentation.StartCameraTransition(instance, cameraCell,
+                            stage.type == "CameraFrameGroup"
+                                ? HistoricalCinematicPresentation.FrameGroupZoom(instance, stage)
+                                : HistoricalCinematicPresentation.ZoomSize(stage.zoomPreset), stage.transitionSeconds,
+                            follow ? cameraActorId : null, follow);
+                    }
+                    else Log.Warning("[RimHistory] HCE skipped camera stage '" + stage.stageId + "' because its target was unavailable.");
+                    return true;
+                case "CameraRelease":
+                    HistoricalCinematicPresentation.ReleaseCamera(instance);
+                    return true;
+                case "ShowTitle":
+                    if (RimHistoryMod.CurrentSettings?.EnableCinematicTitles != false)
+                        HistoricalCinematicPresentation.ShowTitle(instance, stage);
+                    else { instance.presentation.titleDuration = stage.durationSeconds; instance.presentation.titleElapsed = stage.durationSeconds; }
+                    return true;
+                case "FadeOut":
+                    if (RimHistoryMod.CurrentSettings?.EnableCinematicFades != false)
+                        HistoricalCinematicPresentation.StartFade(instance, stage.targetOpacity <= 0f ? 1f : stage.targetOpacity,
+                            stage.durationSeconds);
+                    else
+                    {
+                        float targetOpacity = stage.targetOpacity <= 0f ? 1f : stage.targetOpacity;
+                        instance.presentation.fadeOpacity = instance.presentation.fadeTargetOpacity = Mathf.Clamp01(targetOpacity);
+                    }
+                    return true;
+                case "FadeIn":
+                    if (RimHistoryMod.CurrentSettings?.EnableCinematicFades != false)
+                        HistoricalCinematicPresentation.StartFade(instance, 0f, stage.durationSeconds);
+                    else instance.presentation.fadeOpacity = instance.presentation.fadeTargetOpacity = 0f;
+                    return true;
+                case "SetLetterbox":
+                    instance.presentation.letterboxEnabled = stage.letterboxEnabled
+                        && RimHistoryMod.CurrentSettings?.EnableCinematicLetterbox != false;
+                    return true;
+                case "PlaySound":
+                    bool soundStarted = RimHistoryMod.CurrentSettings?.EnableCinematicSoundEffects != false
+                        && HistoricalCinematicPresentation.PlaySound(instance, stage,
+                            RimHistoryMod.CurrentSettings?.CinematicSoundVolume ?? 1f);
+                    instance.presentation.presentationWaitElapsed = 0f;
+                    instance.presentation.presentationWaitDuration = soundStarted && stage.waitForCompletion
+                        ? Mathf.Max(0f, stage.durationSeconds) : 0f;
+                    return true;
+                case "PlayMusic":
+                    if (RimHistoryMod.CurrentSettings?.EnableCinematicMusic != false)
+                    {
+                        HistoricalCinematicPresentation.StartMusic(instance, stage,
+                            RimHistoryMod.CurrentSettings?.CinematicMusicVolume ?? 0.7f);
+                    }
+                    return true;
+                case "StopMusic":
+                    HistoricalCinematicPresentation.StopMusic(instance, stage.fadeOutSeconds);
+                    return true;
                 case "ReturnActorsToGroups":
                     foreach (HistoricalCinematicActor returning in ActorsForStage(instance, stage))
                         if (returning.homeCell.IsValid) SetDestination(returning, returning.homeCell, instance.map);
                     return true;
                 case "ReleaseAI":
                     Release(instance);
+                    HistoricalCinematicPresentation.Cleanup(instance);
                     instance.state = HistoricalCinematicState.Completed;
                     Log.Message("[RimHistory] HCE for event '" + instance.eventId + "' completed and released its actors.");
                     return true;
@@ -579,6 +824,13 @@ namespace RimHistory.Core
             if (stage.type == "Dialogue" || stage.type == "ShowNarration")
                 return instance.dialoguePlayback?.dialogueCompleted == true;
             if (stage.type == "ShowSpeechBubble") return instance.stageElapsedTicks >= Math.Max(0, stage.durationTicks);
+            if (stage.type == "CameraFocus" || stage.type == "CameraPan" || stage.type == "CameraZoom"
+                || stage.type == "CameraFrameGroup")
+                return !stage.waitForCompletion || HistoricalCinematicPresentation.CameraTransitionComplete(instance);
+            if (stage.type == "ShowTitle") return HistoricalCinematicPresentation.TitleComplete(instance);
+            if (stage.type == "FadeOut" || stage.type == "FadeIn") return HistoricalCinematicPresentation.FadeComplete(instance);
+            if (stage.type == "PlaySound") return !stage.waitForCompletion
+                || instance.presentation.presentationWaitElapsed >= instance.presentation.presentationWaitDuration;
             if (stage.type == "ReleaseAI") return true;
             if (stage.type != "MoveGroupsToAreas" && stage.type != "MoveToCell" && stage.type != "ReturnActorsToGroups")
                 return true;
@@ -601,6 +853,7 @@ namespace RimHistory.Core
             if (instance.currentStageIndex >= def.stages.Count)
             {
                 Release(instance);
+                HistoricalCinematicPresentation.Cleanup(instance);
                 instance.state = HistoricalCinematicState.Completed;
             }
         }
@@ -731,6 +984,7 @@ namespace RimHistory.Core
         private void Fail(HistoricalCinematicInstance instance, string reason)
         {
             Release(instance);
+            HistoricalCinematicPresentation.Cleanup(instance);
             instance.state = HistoricalCinematicState.Failed;
             Log.Error("[RimHistory] HCE for event '" + instance.eventId + "' failed: " + reason
                 + ". The original battle flow will continue.");
@@ -784,6 +1038,21 @@ namespace RimHistory.Core
             if (!speechBubblesEnabled) return;
             HistoricalCinematicInstance instance = ActiveDialogueInstance;
             if (instance == null) return;
+            HistoricalCinematicDef cinematic = DefDatabase<HistoricalCinematicDef>.GetNamedSilentFail(instance.cinematicDefName);
+            HistoricalCinematicStage currentStage = cinematic?.stages != null && instance.currentStageIndex >= 0
+                && instance.currentStageIndex < cinematic.stages.Count ? cinematic.stages[instance.currentStageIndex] : null;
+            if (currentStage?.autoFocusSpeaker == true && RimHistoryMod.CurrentSettings?.AutoFocusDialogueSpeaker != false
+                && !string.IsNullOrWhiteSpace(line?.speakerActorId)
+                && instance.presentation.autoCameraEnabled
+                && instance.presentation.lastDialogueSpeakerId != line.speakerActorId)
+            {
+                HistoricalCinematicActor speaker = instance.actors?.FirstOrDefault(actor => actor.actorId == line.speakerActorId);
+                if (speaker?.pawn != null && speaker.pawn.Spawned && speaker.pawn.Map == instance.map)
+                    HistoricalCinematicPresentation.StartCameraTransition(instance, speaker.pawn.Position,
+                        HistoricalCinematicPresentation.ZoomSize(currentStage.speakerZoomPreset),
+                        currentStage.cameraTransitionSeconds, speaker.actorId);
+                instance.presentation.lastDialogueSpeakerId = line.speakerActorId;
+            }
             HistoricalDialogueDef def = instance.dialoguePlayback.Definition;
             string text = instance.dialoguePlayback.CurrentText;
             string bubble = HistoricalDialogueController.BubbleText(def, line, text);

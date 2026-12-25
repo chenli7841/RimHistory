@@ -1,6 +1,7 @@
 using System.Linq;
 using LudeonTK;
 using Verse;
+using Verse.Sound;
 
 namespace RimHistory.Core
 {
@@ -91,5 +92,72 @@ namespace RimHistory.Core
             HistoricalCinematicInstance instance = manager?.ActiveInstances.FirstOrDefault();
             if (instance != null) manager.AbortForEvent(instance.eventId, "aborted from Dev Mode");
         }
+
+        [DebugAction("HCE", "Preview cinematic title and camera")]
+        public static void PreviewCinematicPresentation()
+        {
+            HistoricalCinematicManager manager = HistoricalCinematicManager.Current;
+            if (manager != null && !manager.TryStartPresentationPreview(out string error))
+                Log.Warning("[RimHistory] Presentation preview failed: " + error);
+        }
+
+        [DebugAction("HCE", "Preview camera focus on selected pawn")]
+        public static void PreviewCameraFocus()
+        {
+            HistoricalCinematicManager manager = HistoricalCinematicManager.Current;
+            Pawn pawn = Find.Selector?.SingleSelectedThing as Pawn;
+            if (manager != null && !manager.TryStartCameraPreview(pawn, "Close", false, out string error))
+                Log.Warning("[RimHistory] Camera focus preview failed: " + error);
+        }
+
+        [DebugAction("HCE", "Preview camera follow selected pawn")]
+        public static void PreviewCameraFollow()
+        {
+            HistoricalCinematicManager manager = HistoricalCinematicManager.Current;
+            Pawn pawn = Find.Selector?.SingleSelectedThing as Pawn;
+            if (manager != null && !manager.TryStartCameraPreview(pawn, "Medium", true, out string error))
+                Log.Warning("[RimHistory] Camera follow preview failed: " + error);
+        }
+
+        [DebugAction("HCE", "Preview camera zoom Close")]
+        public static void PreviewCameraZoomClose() => PreviewZoom("Close");
+        [DebugAction("HCE", "Preview camera zoom Medium")]
+        public static void PreviewCameraZoomMedium() => PreviewZoom("Medium");
+        [DebugAction("HCE", "Preview camera zoom Wide")]
+        public static void PreviewCameraZoomWide() => PreviewZoom("Wide");
+        [DebugAction("HCE", "Preview camera zoom Overview")]
+        public static void PreviewCameraZoomOverview() => PreviewZoom("Overview");
+
+        private static void PreviewZoom(string preset)
+        {
+            HistoricalCinematicManager manager = HistoricalCinematicManager.Current;
+            if (manager != null && !manager.TryStartZoomPreview(preset, out string error))
+                Log.Warning("[RimHistory] Camera zoom preview failed: " + error);
+        }
+
+        [DebugAction("HCE", "Play historical test sound")]
+        public static void PlayHistoricalTestSound()
+        {
+            SoundDef sound = DefDatabase<SoundDef>.GetNamedSilentFail("MechanoidsWakeUp");
+            if (sound == null) { Log.Warning("[RimHistory] Vanilla test SoundDef MechanoidsWakeUp was not found."); return; }
+            SoundStarter.PlayOneShotOnCamera(sound, Find.CurrentMap);
+        }
+
+        [DebugAction("HCE", "Play historical test music")]
+        public static void PlayHistoricalTestMusic()
+        {
+            HistoricalCinematicManager manager = HistoricalCinematicManager.Current;
+            if (manager != null && !manager.TryStartMusicPreview(out string error))
+                Log.Warning("[RimHistory] Music preview failed: " + error);
+        }
+
+        [DebugAction("HCE", "Stop all historical presentation")]
+        public static void StopAllHistoricalPresentation() => HistoricalCinematicManager.Current?.ResetPresentation();
+
+        [DebugAction("HCE", "Toggle cinematic letterbox")]
+        public static void ToggleCinematicLetterbox() => HistoricalCinematicManager.Current?.TogglePresentationLetterbox();
+
+        [DebugAction("HCE", "Reset cinematic presentation")]
+        public static void ResetCinematicPresentation() => HistoricalCinematicManager.Current?.ResetPresentation();
     }
 }
