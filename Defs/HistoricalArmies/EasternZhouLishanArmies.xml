@@ -74,6 +74,7 @@
     <spawnZoneMarkerId>lishan_army_init_zhou</spawnZoneMarkerId>
     <exitZoneMarkerId>lishan_army_leave_zhou</exitZoneMarkerId>
     <cinematicLeaderActorId>RoyalLeader</cinematicLeaderActorId>
+    <cinematicEnvoyActorId>RoyalEnvoy</cinematicEnvoyActorId>
     <pawnGroups>
       <li>
         <pawnKindDef>HR_EZ_CommonInfantry</pawnKindDef>
@@ -122,6 +123,7 @@
     <spawnZoneMarkerId>lishan_army_init_quanrong</spawnZoneMarkerId>
     <exitZoneMarkerId>lishan_army_leave_quanrong</exitZoneMarkerId>
     <cinematicLeaderActorId>CoalitionLeader</cinematicLeaderActorId>
+    <cinematicEnvoyActorId>CoalitionEnvoy</cinematicEnvoyActorId>
     <pawnGroups>
       <li>
         <pawnKindDef>HR_EZ_CommonInfantry</pawnKindDef>

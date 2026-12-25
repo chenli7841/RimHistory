@@ -15,6 +15,7 @@ namespace RimHistory.Core
         public string spawnZoneMarkerId;
         public string exitZoneMarkerId;
         public string cinematicLeaderActorId;
+        public string cinematicEnvoyActorId;
         public List<HistoricalArmyPawnGroup> pawnGroups = new List<HistoricalArmyPawnGroup>();
         public bool reinforcementsEnabled;
         public string reinforcementSpawnZoneMarkerId;

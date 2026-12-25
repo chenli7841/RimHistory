@@ -1,57 +1,75 @@
 <Defs>
   <RimHistory.Core.HistoricalCinematicDef>
     <defName>HCE_Lishan_PreBattle</defName>
-    <label>骊山之变：战前对峙</label>
+    <label>骊山之变：战前演出</label>
     <eventId>HE_LishanBattle</eventId>
+    <phase>PreBattle</phase>
     <stages>
+      <li><stageId>register-actors</stageId><type>RegisterActors</type></li>
+      <li><stageId>prologue-fade-out</stageId><type>FadeOut</type><durationSeconds>1.5</durationSeconds></li>
+      <li><stageId>prologue-wide-shot</stageId><type>CameraFrameMarkers</type><markerIds><li>lishan_army_init_zhou</li><li>lishan_army_init_quanrong</li></markerIds><zoomPreset>Overview</zoomPreset><paddingCells>10</paddingCells><transitionSeconds>2</transitionSeconds></li>
+      <li><stageId>prologue-title</stageId><type>ShowTitle</type><dateText>公元前771年</dateText><title>骊山之变</title><subtitle>西周王朝的终章</subtitle><locationText>骊山</locationText><durationSeconds>6</durationSeconds></li>
+      <li><stageId>prologue-fade-in</stageId><type>FadeIn</type><durationSeconds>2</durationSeconds></li>
+      <li><stageId>prologue-narration</stageId><type>Dialogue</type><dialogueDef>HCE_Lishan_PrologueNarration</dialogueDef></li>
+
       <li>
-        <stageId>register-actors</stageId>
-        <type>RegisterActors</type>
-      </li>
-      <li>
-        <stageId>both-armies-assemble</stageId>
-        <type>MoveGroupsToAreas</type>
-        <timeoutTicks>3600</timeoutTicks>
+        <stageId>both-armies-assemble</stageId><type>MoveGroupsToAreas</type><timeoutTicks>3600</timeoutTicks>
         <orders>
           <li><groupId>lishan_zhou</groupId><areaMarkerId>lishan_army_init_zhou</areaMarkerId></li>
           <li><groupId>lishan_quanrong</groupId><areaMarkerId>lishan_army_init_quanrong</areaMarkerId></li>
         </orders>
       </li>
+      <li><stageId>army-arrival-wide-shot</stageId><type>CameraFrameMarkers</type><markerIds><li>lishan_army_init_zhou</li><li>lishan_army_init_quanrong</li></markerIds><zoomPreset>Overview</zoomPreset><paddingCells>10</paddingCells><transitionSeconds>2.5</transitionSeconds></li>
+      <li><stageId>army-arrival-narration</stageId><type>Dialogue</type><dialogueDef>HCE_Lishan_ArmyArrivalNarration</dialogueDef></li>
+
       <li><stageId>zhou-army-faces-west</stageId><type>FaceDirection</type><groupId>lishan_zhou</groupId><direction>West</direction></li>
       <li><stageId>quanrong-army-faces-east</stageId><type>FaceDirection</type><groupId>lishan_quanrong</groupId><direction>East</direction></li>
-      <li><stageId>pre-talk-pause</stageId><type>Wait</type><durationTicks>600</durationTicks></li>
+      <li><stageId>pre-talk-pause</stageId><type>Wait</type><durationTicks>210</durationTicks></li>
+
       <li>
-        <stageId>zhou-leader-approaches</stageId>
-        <type>MoveToCell</type>
-        <actorId>RoyalLeader</actorId>
-        <targetX>27</targetX><targetZ>23</targetZ>
-        <timeoutTicks>1800</timeoutTicks>
+        <stageId>zhou-leader-approaches</stageId><type>MoveActorsToCells</type><timeoutTicks>1800</timeoutTicks>
+        <actorIds><li>RoyalEnvoy</li><li>CoalitionEnvoy</li></actorIds>
+        <orders>
+          <li><actorId>RoyalEnvoy</actorId><targetMarker>lishan_army_init_zhou</targetMarker><towardMarkerId>lishan_army_init_quanrong</towardMarkerId></li>
+          <li><actorId>CoalitionEnvoy</actorId><targetMarker>lishan_army_init_quanrong</targetMarker><towardMarkerId>lishan_army_init_zhou</towardMarkerId></li>
+        </orders>
       </li>
+      <li><stageId>coalition-leader-approaches</stageId><type>Wait</type><durationTicks>0</durationTicks></li>
+      <li><stageId>zhou-leader-faces-coalition</stageId><type>FaceActor</type><actorId>RoyalEnvoy</actorId><targetActorId>CoalitionEnvoy</targetActorId></li>
+      <li><stageId>coalition-leader-faces-zhou</stageId><type>FaceActor</type><actorId>CoalitionEnvoy</actorId><targetActorId>RoyalEnvoy</targetActorId></li>
+      <li><stageId>dialogue-two-shot</stageId><type>CameraFrameActors</type><actorIds><li>RoyalEnvoy</li><li>CoalitionEnvoy</li></actorIds><zoomPreset>Medium</zoomPreset><paddingCells>5</paddingCells><transitionSeconds>1.4</transitionSeconds></li>
       <li>
-        <stageId>coalition-leader-approaches</stageId>
-        <type>MoveToCell</type>
-        <actorId>CoalitionLeader</actorId>
-        <targetX>37</targetX><targetZ>23</targetZ>
-        <timeoutTicks>1800</timeoutTicks>
-      </li>
-      <li><stageId>zhou-leader-faces-coalition</stageId><type>FaceActor</type><actorId>RoyalLeader</actorId><targetActorId>CoalitionLeader</targetActorId></li>
-      <li><stageId>coalition-leader-faces-zhou</stageId><type>FaceActor</type><actorId>CoalitionLeader</actorId><targetActorId>RoyalLeader</targetActorId></li>
-      <li>
-        <stageId>pre-battle-dialogue</stageId>
-        <type>Dialogue</type>
+        <stageId>pre-battle-dialogue</stageId><type>Dialogue</type>
         <dialogueDef>HCE_Lishan_PreBattleDialogue</dialogueDef>
-        <autoFocusSpeaker>true</autoFocusSpeaker>
-        <speakerZoomPreset>Medium</speakerZoomPreset>
-        <cameraTransitionSeconds>1</cameraTransitionSeconds>
+        <autoFocusSpeaker>true</autoFocusSpeaker><speakerZoomPreset>Medium</speakerZoomPreset><cameraTransitionSeconds>1</cameraTransitionSeconds>
       </li>
-      <li>
-        <stageId>leaders-return</stageId>
-        <type>ReturnActorsToGroups</type>
-        <timeoutTicks>1800</timeoutTicks>
-        <actorIds><li>RoyalLeader</li><li>CoalitionLeader</li></actorIds>
-      </li>
-      <li><stageId>battle-readiness-pause</stageId><type>Wait</type><durationTicks>300</durationTicks></li>
+      <li><stageId>after-dialogue-narration</stageId><type>Dialogue</type><dialogueDef>HCE_Lishan_AfterDialogueNarration</dialogueDef></li>
+
+      <li><stageId>leaders-return</stageId><type>ReturnActorsToGroups</type><timeoutTicks>1800</timeoutTicks><actorIds><li>RoyalEnvoy</li><li>CoalitionEnvoy</li></actorIds></li>
+      <li><stageId>battlefield-wide-before-battle</stageId><type>CameraFrameMarkers</type><markerIds><li>lishan_army_init_zhou</li><li>lishan_army_init_quanrong</li></markerIds><zoomPreset>Overview</zoomPreset><paddingCells>10</paddingCells><transitionSeconds>2</transitionSeconds></li>
+      <li><stageId>battle-readiness-pause</stageId><type>Wait</type><durationTicks>180</durationTicks></li>
+      <li><stageId>battle-declaration</stageId><type>Dialogue</type><dialogueDef>HCE_Lishan_BattleDeclaration</dialogueDef></li>
+      <li><stageId>battle-ceremonial-pause</stageId><type>Wait</type><durationTicks>150</durationTicks></li>
+      <li><stageId>camera-release-before-battle</stageId><type>CameraRelease</type></li>
       <li><stageId>release-to-battle</stageId><type>ReleaseAI</type><releaseAll>true</releaseAll></li>
+    </stages>
+  </RimHistory.Core.HistoricalCinematicDef>
+
+  <RimHistory.Core.HistoricalCinematicDef>
+    <defName>HCE_Lishan_Epilogue</defName>
+    <label>骊山之变：历史落幕</label>
+    <eventId>HE_LishanBattle</eventId>
+    <phase>Epilogue</phase>
+    <stages>
+      <li><stageId>epilogue-register-view-only</stageId><type>RegisterActors</type></li>
+      <li><stageId>epilogue-battlefield-shot</stageId><type>CameraFrameMarkers</type><markerIds><li>lishan_army_init_zhou</li><li>lishan_army_init_quanrong</li></markerIds><zoomPreset>Overview</zoomPreset><paddingCells>10</paddingCells><transitionSeconds>3</transitionSeconds></li>
+      <li><stageId>epilogue-history</stageId><type>Dialogue</type><dialogueDef>HCE_Lishan_EpilogueNarration</dialogueDef></li>
+      <li><stageId>epilogue-fade-out</stageId><type>FadeOut</type><durationSeconds>2</durationSeconds></li>
+      <li><stageId>epilogue-title</stageId><type>ShowTitle</type><dateText>公元前771年</dateText><title>西周覆灭</title><subtitle>一个时代的终结，另一个时代的开始</subtitle><locationText>骊山</locationText><durationSeconds>7</durationSeconds></li>
+      <li><stageId>epilogue-fade-in</stageId><type>FadeIn</type><durationSeconds>2</durationSeconds></li>
+      <li><stageId>epilogue-observer-view</stageId><type>CameraFocus</type><targetMarker>lishan_ob_1</targetMarker><zoomPreset>Wide</zoomPreset><transitionSeconds>2.5</transitionSeconds></li>
+      <li><stageId>epilogue-witness</stageId><type>Dialogue</type><dialogueDef>HCE_Lishan_WitnessNarration</dialogueDef></li>
+      <li><stageId>epilogue-camera-release</stageId><type>CameraRelease</type></li>
     </stages>
   </RimHistory.Core.HistoricalCinematicDef>
 </Defs>

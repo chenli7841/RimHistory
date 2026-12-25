@@ -1,58 +1,75 @@
 <Defs>
   <RimHistory.Core.HistoricalDialogueDef>
-    <defName>HCE_Lishan_PreBattleDialogue</defName>
-    <label>骊山之变：战前交涉</label>
-    <contentType>DramaticReconstruction</contentType>
-    <sourceNote>本段交涉与人物对白为文学演绎，并非史书记载的原话。</sourceNote>
-    <autoAdvance>true</autoAdvance>
-    <allowSkip>true</allowSkip>
-    <showPortrait>true</showPortrait>
-    <showSpeechBubble>true</showSpeechBubble>
+    <defName>HCE_Lishan_PrologueNarration</defName>
+    <label>西周的黄昏</label>
+    <contentType>HistoricalNarration</contentType>
+    <sourceNote>本事件依据历史记载改编，部分场景及人物对白为文学演绎。</sourceNote>
+    <autoAdvance>true</autoAdvance><allowSkip>true</allowSkip><showPortrait>false</showPortrait>
     <lines>
-      <li>
-        <lineId>001</lineId>
-        <text>周室内乱，诸侯离心。申侯联合缯国与犬戎，王畿陷入前所未有的危机。</text>
-        <durationTicks>300</durationTicks>
-        <showPortrait>false</showPortrait>
-      </li>
-      <li>
-        <lineId>002</lineId>
-        <speakerActorId>RoyalLeader</speakerActorId>
-        <speakerNameOverride>周幽王</speakerNameOverride>
-        <speakerTitle>周天子</speakerTitle>
-        <speakerFactionLabel>周王室</speakerFactionLabel>
-        <text>申侯联合犬戎犯我王畿，尔等何故兴兵？</text>
-        <bubbleText>尔等何故兴兵？</bubbleText>
-        <durationTicks>240</durationTicks>
-        <requireSpeaker>true</requireSpeaker>
-      </li>
-      <li>
-        <lineId>003</lineId>
-        <speakerActorId>CoalitionLeader</speakerActorId>
-        <speakerNameOverride>犬戎联军首领</speakerNameOverride>
-        <speakerFactionLabel>犬戎联军</speakerFactionLabel>
-        <text>王废申后，逐太子宜臼。今日之事，非一日之怨。</text>
-        <bubbleText>非一日之怨。</bubbleText>
-        <durationTicks>300</durationTicks>
-        <requireSpeaker>true</requireSpeaker>
-      </li>
-      <li>
-        <lineId>004</lineId>
-        <speakerActorId>RoyalLeader</speakerActorId>
-        <speakerNameOverride>周幽王</speakerNameOverride>
-        <speakerTitle>周天子</speakerTitle>
-        <speakerFactionLabel>周王室</speakerFactionLabel>
-        <text>既无退兵之意，便无话可言。</text>
-        <bubbleText>便无话可言。</bubbleText>
-        <durationTicks>240</durationTicks>
-        <requireSpeaker>true</requireSpeaker>
-      </li>
-      <li>
-        <lineId>005</lineId>
-        <text>交涉无果，双方首领各自归队。王室的命运已悬于一线。</text>
-        <durationTicks>300</durationTicks>
-        <showPortrait>false</showPortrait>
-      </li>
+      <li><lineId>disclaimer</lineId><text>本事件依据历史记载改编，部分场景及人物对白为文学演绎。</text><durationTicks>150</durationTicks><showPortrait>false</showPortrait></li>
+      <li><lineId>prologue-1</lineId><text>自武王克商以来，周王室建立的封建秩序已延续二百余年。</text><durationTicks>240</durationTicks><showPortrait>false</showPortrait></li>
+      <li><lineId>prologue-2</lineId><text>到了西周末年，王室与诸侯之间的关系日渐紧张，王位继承之争更使周室陷入危机。</text><durationTicks>270</durationTicks><showPortrait>false</showPortrait></li>
+      <li><lineId>prologue-3</lineId><text>周幽王废申后与太子宜臼，另立褒姒之子伯服。申侯联合缯国与犬戎，向周王室发起进攻。</text><durationTicks>300</durationTicks><showPortrait>false</showPortrait></li>
     </lines>
+  </RimHistory.Core.HistoricalDialogueDef>
+
+  <RimHistory.Core.HistoricalDialogueDef>
+    <defName>HCE_Lishan_ArmyArrivalNarration</defName>
+    <label>大军抵达</label><contentType>HistoricalNarration</contentType>
+    <sourceNote>两军在地图上的集结方式属于演出设计。</sourceNote>
+    <autoAdvance>true</autoAdvance><allowSkip>true</allowSkip><showPortrait>false</showPortrait>
+    <lines><li><lineId>arrival-1</lineId><text>周王室的军队与申侯一方的联军在骊山相遇。昔日维系周室的政治秩序，如今已无法阻止兵戎相见。</text><durationTicks>300</durationTicks><showPortrait>false</showPortrait></li></lines>
+  </RimHistory.Core.HistoricalDialogueDef>
+
+  <RimHistory.Core.HistoricalDialogueDef>
+    <defName>HCE_Lishan_PreBattleDialogue</defName>
+    <label>骊山之变：战前交涉 · 文学演绎</label>
+    <contentType>DramaticReconstruction</contentType>
+    <sourceNote>使者身份为演出角色。以下对白是文学演绎，并非史书记载的原话。</sourceNote>
+    <autoAdvance>true</autoAdvance><allowSkip>true</allowSkip><showPortrait>true</showPortrait><showSpeechBubble>true</showSpeechBubble>
+    <lines>
+      <li><lineId>round1-royal</lineId><speakerActorId>RoyalEnvoy</speakerActorId><speakerNameOverride>周王室使者</speakerNameOverride><speakerTitle>使者</speakerTitle><speakerFactionLabel>周王室</speakerFactionLabel><text>天子尚在，尔等身为诸侯，何故引兵犯我王畿？</text><bubbleText>何故引兵犯我王畿？</bubbleText><durationTicks>330</durationTicks><requireSpeaker>true</requireSpeaker><showSpeechBubble>true</showSpeechBubble></li>
+      <li><lineId>round1-coalition</lineId><speakerActorId>CoalitionEnvoy</speakerActorId><speakerNameOverride>诸侯联军使者</speakerNameOverride><speakerTitle>使者</speakerTitle><speakerFactionLabel>申侯一方</speakerFactionLabel><text>昔日申国与周室世代相亲。今王废申后，逐太子宜臼，使旧盟尽毁。</text><bubbleText>使旧盟尽毁。</bubbleText><durationTicks>360</durationTicks><requireSpeaker>true</requireSpeaker><showSpeechBubble>true</showSpeechBubble></li>
+      <li><lineId>round2-royal</lineId><speakerActorId>RoyalEnvoy</speakerActorId><speakerNameOverride>周王室使者</speakerNameOverride><speakerTitle>使者</speakerTitle><speakerFactionLabel>周王室</speakerFactionLabel><text>王室之事，自有天子裁断。诸侯岂可擅动干戈？</text><bubbleText>岂可擅动干戈？</bubbleText><durationTicks>330</durationTicks><requireSpeaker>true</requireSpeaker><showSpeechBubble>true</showSpeechBubble></li>
+      <li><lineId>round2-coalition</lineId><speakerActorId>CoalitionEnvoy</speakerActorId><speakerNameOverride>诸侯联军使者</speakerNameOverride><speakerTitle>使者</speakerTitle><speakerFactionLabel>申侯一方</speakerFactionLabel><text>周室之安危，岂独系于一人？王既弃旧约，诸侯又何以自安？</text><bubbleText>诸侯又何以自安？</bubbleText><durationTicks>360</durationTicks><requireSpeaker>true</requireSpeaker><showSpeechBubble>true</showSpeechBubble></li>
+      <li><lineId>round3-royal</lineId><speakerActorId>RoyalEnvoy</speakerActorId><speakerNameOverride>周王室使者</speakerNameOverride><speakerTitle>使者</speakerTitle><speakerFactionLabel>周王室</speakerFactionLabel><text>尔等若肯退兵，尚可免此战祸。</text><bubbleText>尚可免此战祸。</bubbleText><durationTicks>300</durationTicks><requireSpeaker>true</requireSpeaker><showSpeechBubble>true</showSpeechBubble></li>
+      <li><lineId>round3-coalition</lineId><speakerActorId>CoalitionEnvoy</speakerActorId><speakerNameOverride>诸侯联军使者</speakerNameOverride><speakerTitle>使者</speakerTitle><speakerFactionLabel>申侯一方</speakerFactionLabel><text>事已至此，非一言所能挽回。</text><bubbleText>非一言所能挽回。</bubbleText><durationTicks>300</durationTicks><requireSpeaker>true</requireSpeaker><showSpeechBubble>true</showSpeechBubble></li>
+      <li><lineId>round4-royal</lineId><speakerActorId>RoyalEnvoy</speakerActorId><speakerNameOverride>周王室使者</speakerNameOverride><speakerTitle>使者</speakerTitle><speakerFactionLabel>周王室</speakerFactionLabel><text>既如此，便无话可言。</text><bubbleText>便无话可言。</bubbleText><durationTicks>270</durationTicks><requireSpeaker>true</requireSpeaker><showSpeechBubble>true</showSpeechBubble></li>
+    </lines>
+  </RimHistory.Core.HistoricalDialogueDef>
+
+  <RimHistory.Core.HistoricalDialogueDef>
+    <defName>HCE_Lishan_AfterDialogueNarration</defName>
+    <label>战争前夕</label><contentType>HistoricalNarration</contentType>
+    <sourceNote>战前交涉为文学演绎。</sourceNote>
+    <autoAdvance>true</autoAdvance><allowSkip>true</allowSkip><showPortrait>false</showPortrait>
+    <lines><li><lineId>after-dialogue-1</lineId><text>交涉无果。双方使者各自归队，战争已难以避免。</text><durationTicks>210</durationTicks><showPortrait>false</showPortrait></li></lines>
+  </RimHistory.Core.HistoricalDialogueDef>
+
+  <RimHistory.Core.HistoricalDialogueDef>
+    <defName>HCE_Lishan_BattleDeclaration</defName>
+    <label>战争前夕</label><contentType>HistoricalNarration</contentType>
+    <autoAdvance>true</autoAdvance><allowSkip>true</allowSkip><showPortrait>false</showPortrait>
+    <lines><li><lineId>battle-declaration-1</lineId><text>公元前771年，西周王朝迎来了它最后的危机。</text><durationTicks>180</durationTicks><showPortrait>false</showPortrait></li></lines>
+  </RimHistory.Core.HistoricalDialogueDef>
+
+  <RimHistory.Core.HistoricalDialogueDef>
+    <defName>HCE_Lishan_EpilogueNarration</defName>
+    <label>西周覆灭</label><contentType>HistoricalNarration</contentType>
+    <sourceNote>战斗是历史事件的象征性再现。历史结果由既有历史事件系统记录。</sourceNote>
+    <autoAdvance>true</autoAdvance><allowSkip>true</allowSkip><showPortrait>false</showPortrait>
+    <lines>
+      <li><lineId>epilogue-1</lineId><text>周幽王死于骊山，西周王朝走向覆灭。</text><durationTicks>240</durationTicks><showPortrait>false</showPortrait></li>
+      <li><lineId>epilogue-2</lineId><text>自周武王克商以来，周王室在关中建立的政治中心，至此遭受了决定性的打击。</text><durationTicks>270</durationTicks><showPortrait>false</showPortrait></li>
+      <li><lineId>epilogue-3</lineId><text>王室虽未从此消亡，但它与诸侯之间的力量关系已经发生深刻变化。</text><durationTicks>240</durationTicks><showPortrait>false</showPortrait></li>
+      <li><lineId>epilogue-4</lineId><text>公元前770年，按照传统历史纪年，周平王东迁洛邑。中国历史由此进入东周时代。</text><durationTicks>300</durationTicks><showPortrait>false</showPortrait></li>
+    </lines>
+  </RimHistory.Core.HistoricalDialogueDef>
+
+  <RimHistory.Core.HistoricalDialogueDef>
+    <defName>HCE_Lishan_WitnessNarration</defName>
+    <label>历史的见证</label><contentType>HistoricalNarration</contentType>
+    <autoAdvance>true</autoAdvance><allowSkip>true</allowSkip><showPortrait>false</showPortrait>
+    <lines><li><lineId>witness-1</lineId><text>你们亲眼见证了西周王朝的终结。对于这片土地上的人们，一个新的时代即将开始。</text><durationTicks>240</durationTicks><showPortrait>false</showPortrait></li></lines>
   </RimHistory.Core.HistoricalDialogueDef>
 </Defs>

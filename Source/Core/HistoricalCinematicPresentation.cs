@@ -13,6 +13,7 @@ namespace RimHistory.Core
     public sealed class HistoricalCinematicPresentationState : IExposable
     {
         public bool autoCameraEnabled = true;
+        public bool autoCameraManuallyDisabled;
         public bool cameraTransitioning;
         public bool cameraFollowing;
         public string cameraActorId;
@@ -57,6 +58,7 @@ namespace RimHistory.Core
         public void ExposeData()
         {
             Scribe_Values.Look(ref autoCameraEnabled, "autoCameraEnabled", true);
+            Scribe_Values.Look(ref autoCameraManuallyDisabled, "autoCameraManuallyDisabled", false);
             Scribe_Values.Look(ref cameraTransitioning, "cameraTransitioning", false);
             Scribe_Values.Look(ref cameraFollowing, "cameraFollowing", false);
             Scribe_Values.Look(ref cameraActorId, "cameraActorId");
@@ -227,6 +229,7 @@ namespace RimHistory.Core
             if (instance?.presentation == null) return;
             if (enabled && RimHistoryMod.CurrentSettings?.EnableCinematicCamera == false) return;
             instance.presentation.autoCameraEnabled = enabled;
+            instance.presentation.autoCameraManuallyDisabled = !enabled;
             if (!enabled)
             {
                 instance.presentation.cameraTransitioning = false;
@@ -262,6 +265,8 @@ namespace RimHistory.Core
             }
             List<HistoricalCinematicActor> group = (stage.groupIds ?? new List<string>())
                 .SelectMany(id => instance.actors?.Where(actor => actor.groupId == id) ?? Enumerable.Empty<HistoricalCinematicActor>())
+                .Concat((stage.actorIds ?? new List<string>())
+                    .SelectMany(id => instance.actors?.Where(actor => actor.actorId == id) ?? Enumerable.Empty<HistoricalCinematicActor>()))
                 .Where(actor => actor.pawn != null && actor.pawn.Spawned && actor.pawn.Map == instance.map && !actor.pawn.Dead).ToList();
             if (group.Count == 0 && !string.IsNullOrWhiteSpace(stage.groupId))
                 group = instance.actors?.Where(actor => actor.groupId == stage.groupId && actor.pawn?.Spawned == true
@@ -271,6 +276,19 @@ namespace RimHistory.Core
                 cell = new IntVec3(Mathf.RoundToInt((float)group.Average(actor => actor.pawn.Position.x)), 0,
                     Mathf.RoundToInt((float)group.Average(actor => actor.pawn.Position.z)));
                 return true;
+            }
+            if (stage.markerIds != null && stage.markerIds.Count > 0)
+            {
+                EasternZhouLocalTerrainLayoutWorldComponent templates = Find.World?
+                    .GetComponent<EasternZhouLocalTerrainLayoutWorldComponent>();
+                List<IntVec3> markerCells = stage.markerIds.SelectMany(id => templates?.GetZoneCells(instance.map, id)
+                    ?? new List<IntVec3>()).ToList();
+                if (markerCells.Count > 0)
+                {
+                    cell = new IntVec3(Mathf.RoundToInt((float)markerCells.Average(value => value.x)), 0,
+                        Mathf.RoundToInt((float)markerCells.Average(value => value.z)));
+                    return true;
+                }
             }
             if (stage.targetX >= 0 && stage.targetZ >= 0)
             {
@@ -302,12 +320,22 @@ namespace RimHistory.Core
             float baseSize = ZoomSize(stage.zoomPreset);
             List<Pawn> pawns = (stage.groupIds ?? new List<string>())
                 .SelectMany(id => instance.actors?.Where(actor => actor.groupId == id) ?? Enumerable.Empty<HistoricalCinematicActor>())
+                .Concat((stage.actorIds ?? new List<string>())
+                    .SelectMany(id => instance.actors?.Where(actor => actor.actorId == id) ?? Enumerable.Empty<HistoricalCinematicActor>()))
                 .Concat(instance.actors?.Where(actor => actor.groupId == stage.groupId) ?? Enumerable.Empty<HistoricalCinematicActor>())
                 .Select(actor => actor.pawn).Where(pawn => pawn != null && pawn.Spawned && pawn.Map == instance.map && !pawn.Dead)
                 .Distinct().ToList();
-            if (pawns.Count < 2) return baseSize;
-            int width = pawns.Max(pawn => pawn.Position.x) - pawns.Min(pawn => pawn.Position.x);
-            int height = pawns.Max(pawn => pawn.Position.z) - pawns.Min(pawn => pawn.Position.z);
+            List<IntVec3> positions = pawns.Select(pawn => pawn.Position).ToList();
+            if (stage.markerIds != null && stage.markerIds.Count > 0)
+            {
+                EasternZhouLocalTerrainLayoutWorldComponent templates = Find.World?
+                    .GetComponent<EasternZhouLocalTerrainLayoutWorldComponent>();
+                positions.AddRange(stage.markerIds.SelectMany(id => templates?.GetZoneCells(instance.map, id)
+                    ?? new List<IntVec3>()));
+            }
+            if (positions.Count < 2) return baseSize;
+            int width = positions.Max(cell => cell.x) - positions.Min(cell => cell.x);
+            int height = positions.Max(cell => cell.z) - positions.Min(cell => cell.z);
             return Mathf.Clamp(Mathf.Max(baseSize, Mathf.Max(width, height) + 2f * Mathf.Max(0, stage.paddingCells)), 6f, 80f);
         }
 
@@ -461,10 +489,15 @@ namespace RimHistory.Core
                 GUI.DrawTexture(new Rect(0f, 0f, UI.screenWidth, UI.screenHeight), BaseContent.WhiteTex);
                 GUI.color = old;
             }
-            Rect controls = new Rect(UI.screenWidth - 252f, 12f, 240f, 34f);
+            Rect controls = new Rect(UI.screenWidth - 432f, 12f, 420f, 34f);
             Widgets.DrawWindowBackground(controls);
             string label = state.autoCameraEnabled ? "自动镜头：开启" : "自动镜头：关闭";
-            if (Widgets.ButtonText(controls.ContractedBy(3f), label)) SetAutoCamera(instance, !state.autoCameraEnabled);
+            Rect cameraButton = new Rect(controls.x + 3f, controls.y + 3f, 238f, controls.height - 6f);
+            Rect skipButton = new Rect(cameraButton.xMax + 4f, controls.y + 3f,
+                controls.width - cameraButton.width - 10f, controls.height - 6f);
+            if (Widgets.ButtonText(cameraButton, label)) SetAutoCamera(instance, !state.autoCameraEnabled);
+            if (Widgets.ButtonText(skipButton, "跳过演出"))
+                HistoricalCinematicManager.Current?.Skip(instance);
         }
 
         private static void DrawTitle(HistoricalCinematicPresentationState state)

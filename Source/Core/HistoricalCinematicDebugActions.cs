@@ -10,9 +10,45 @@ namespace RimHistory.Core
         [DebugAction("HCE", "Preview Lishan historical dialogue")]
         public static void PreviewLishanDialogue()
         {
+            PreviewDialogue("HCE_Lishan_PreBattleDialogue", "dialogue");
+        }
+
+        [DebugAction("HCE", "Preview Lishan Prologue")]
+        public static void PreviewLishanPrologue() => PreviewSection("prologue-wide-shot", "西周的黄昏",
+            "HCE_Lishan_PrologueNarration", "prologue");
+
+        [DebugAction("HCE", "Preview Lishan Army Entrance")]
+        public static void PreviewLishanArmyEntrance() => PreviewSection("army-arrival-wide-shot", "大军抵达",
+            "HCE_Lishan_ArmyArrivalNarration", "army entrance");
+
+        [DebugAction("HCE", "Preview Lishan Battle Start")]
+        public static void PreviewLishanBattleStart() => PreviewSection("battlefield-wide-before-battle", "战争前夕",
+            "HCE_Lishan_BattleDeclaration", "battle start");
+
+        [DebugAction("HCE", "Preview Lishan Epilogue")]
+        public static void PreviewLishanEpilogue() => PreviewSection("epilogue-battlefield-shot", "西周覆灭",
+            "HCE_Lishan_EpilogueNarration", "epilogue");
+
+        private static void PreviewSection(string stageId, string title, string dialogueDefName, string label)
+        {
             HistoricalCinematicManager manager = HistoricalCinematicManager.Current;
-            if (manager != null && !manager.TryStartDialoguePreview("HCE_Lishan_PreBattleDialogue", out string error))
-                Log.Warning("[RimHistory] Could not preview dialogue: " + error);
+            if (manager == null) return;
+            if (!manager.TryStartCinematicPresentationPreview("HCE_Lishan_PreBattle", stageId,
+                    title, out string presentationError)
+                && stageId != "epilogue-battlefield-shot")
+                Log.Warning("[RimHistory] Could not preview Lishan " + label + " camera: " + presentationError);
+            if (stageId == "epilogue-battlefield-shot"
+                && !manager.TryStartCinematicPresentationPreview("HCE_Lishan_Epilogue", stageId,
+                    title, out presentationError))
+                Log.Warning("[RimHistory] Could not preview Lishan " + label + " camera: " + presentationError);
+            PreviewDialogue(dialogueDefName, label);
+        }
+
+        private static void PreviewDialogue(string defName, string label)
+        {
+            HistoricalCinematicManager manager = HistoricalCinematicManager.Current;
+            if (manager != null && !manager.TryStartDialoguePreview(defName, out string error))
+                Log.Warning("[RimHistory] Could not preview Lishan " + label + ": " + error);
         }
 
         [DebugAction("HCE", "Inspect dialogue state")]
@@ -34,20 +70,6 @@ namespace RimHistory.Core
 
         [DebugAction("HCE", "Toggle dialogue speech bubbles")]
         public static void ToggleDialogueSpeechBubbles() => HistoricalCinematicManager.Current?.ToggleSpeechBubbles();
-
-        [DebugAction("HCE", "Start Lishan cinematic preview")]
-        public static void StartLishanPreview()
-        {
-            HistoricalCinematicManager manager = HistoricalCinematicManager.Current;
-            Map map = Find.CurrentMap;
-            if (manager == null || map == null)
-            {
-                Log.Warning("[RimHistory] Open a map with Lishan historical markers before starting the HCE preview.");
-                return;
-            }
-            if (!manager.TryStartPreview("HCE_Lishan_PreBattle", map, out string error))
-                Log.Warning("[RimHistory] Could not start HCE preview: " + error);
-        }
 
         [DebugAction("HCE", "Inspect active cinematic")]
         public static void InspectActiveCinematic()

@@ -747,6 +747,8 @@ namespace RimHistory.Core
             }
             Log.Message("[RimHistory] Historical event " + def.defName + " completed in live mode; goal="
                 + historicalGoalAchieved + ".");
+            if (historicalGoalAchieved && instance.witnessStatus == HistoricalWitnessStatus.Witnessed)
+                HistoricalCinematicManager.Current?.TryStartEpilogueForEvent(instance, def);
         }
 
         private bool ApplyHistoricalResults(HistoricalEventInstance instance, HistoricalEventDef def,

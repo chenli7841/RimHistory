@@ -28,6 +28,7 @@ namespace RimHistory.Core
         public IntVec3 targetCell = IntVec3.Invalid;
         public bool controlled = true;
         public bool holding;
+        public bool isHistoricalCharacter;
 
         public void ExposeData()
         {
@@ -38,6 +39,7 @@ namespace RimHistory.Core
             Scribe_Values.Look(ref targetCell, "targetCell");
             Scribe_Values.Look(ref controlled, "controlled", true);
             Scribe_Values.Look(ref holding, "holding", false);
+            Scribe_Values.Look(ref isHistoricalCharacter, "isHistoricalCharacter", false);
         }
     }
 
@@ -147,10 +149,29 @@ namespace RimHistory.Core
         public bool TryStartForEvent(HistoricalEventInstance historicalEvent, HistoricalEventDef eventDef)
         {
             HistoricalCinematicDef cinematic = DefDatabase<HistoricalCinematicDef>.AllDefsListForReading
-                .FirstOrDefault(def => def.eventId == eventDef?.defName);
+                .FirstOrDefault(def => def.eventId == eventDef?.defName && def.phase == "PreBattle");
             if (historicalEvent == null || cinematic == null) return false;
+            return TryStartConfiguredCinematic(historicalEvent, eventDef, cinematic, eventDef.defName, true);
+        }
+
+        public bool TryStartEpilogueForEvent(HistoricalEventInstance historicalEvent, HistoricalEventDef eventDef)
+        {
+            HistoricalCinematicDef cinematic = DefDatabase<HistoricalCinematicDef>.AllDefsListForReading
+                .FirstOrDefault(def => def.eventId == eventDef?.defName && def.phase == "Epilogue");
+            if (historicalEvent == null || cinematic == null) return false;
+            Map map = Find.Maps?.FirstOrDefault(candidate => candidate != null && !candidate.IsPocketMap
+                && candidate.Tile.Valid && (int)candidate.Tile == historicalEvent.targetTileId);
+            if (map == null || Find.CurrentMap != map
+                || !map.mapPawns.FreeColonists.Any(pawn => pawn != null && !pawn.Dead && !pawn.Destroyed)) return false;
+            return TryStartConfiguredCinematic(historicalEvent, eventDef, cinematic,
+                eventDef.defName + ":epilogue", false);
+        }
+
+        private bool TryStartConfiguredCinematic(HistoricalEventInstance historicalEvent, HistoricalEventDef eventDef,
+            HistoricalCinematicDef cinematic, string instanceId, bool requireActors)
+        {
             instances = instances ?? new List<HistoricalCinematicInstance>();
-            HistoricalCinematicInstance existing = instances.FirstOrDefault(item => item.eventId == eventDef.defName);
+            HistoricalCinematicInstance existing = instances.FirstOrDefault(item => item.eventId == instanceId);
             if (existing != null) return existing.state == HistoricalCinematicState.Running;
 
             Map map = Find.Maps?.FirstOrDefault(candidate => candidate != null && !candidate.IsPocketMap
@@ -159,7 +180,7 @@ namespace RimHistory.Core
 
             HistoricalCinematicInstance instance = new HistoricalCinematicInstance
             {
-                eventId = eventDef.defName,
+                eventId = instanceId,
                 cinematicDefName = cinematic.defName,
                 targetTileId = historicalEvent.targetTileId,
                 map = map,
@@ -168,10 +189,13 @@ namespace RimHistory.Core
                 presentation = new HistoricalCinematicPresentationState
                 {
                     autoCameraEnabled = RimHistoryMod.CurrentSettings?.EnableCinematicCamera != false
+                        && !((cinematic.phase == "Epilogue")
+                            && instances.FirstOrDefault(item => item.eventId == eventDef.defName)?.presentation
+                                ?.autoCameraManuallyDisabled == true)
                 }
             };
-            RegisterActors(instance, historicalEvent, eventDef);
-            if (instance.actors.Count == 0)
+            RegisterActors(instance, historicalEvent, eventDef, cinematic.phase == "PreBattle");
+            if (requireActors && instance.actors.Count == 0)
             {
                 Log.Error("[RimHistory] HCE '" + cinematic.defName + "' found no historical actors. The original battle flow will continue.");
                 return false;
@@ -179,122 +203,19 @@ namespace RimHistory.Core
             instances.Add(instance);
             instance.state = HistoricalCinematicState.Running;
             Log.Message("[RimHistory] Started HCE '" + cinematic.defName + "' for event '" + eventDef.defName
-                + "' with " + instance.actors.Count + " registered actor(s).");
+                + "' phase=" + cinematic.phase + " with " + instance.actors.Count + " registered actor(s).");
             return true;
         }
 
-        public bool TryStartPreview(string cinematicDefName, Map map, out string error)
+        public void Skip(HistoricalCinematicInstance instance)
         {
-            error = null;
-            HistoricalCinematicDef cinematic = DefDatabase<HistoricalCinematicDef>.GetNamedSilentFail(cinematicDefName);
-            HistoricalEventDef eventDef = cinematic == null ? null
-                : DefDatabase<HistoricalEventDef>.GetNamedSilentFail(cinematic.eventId);
-            if (cinematic == null || eventDef == null || map == null || map.Disposed)
-            { error = "cinematic, event, or preview map is unavailable."; return false; }
-            if (Find.World?.GetComponent<EasternZhouLocalTerrainLayoutWorldComponent>() == null)
-            { error = "the selected map has no historical template data."; return false; }
-            if (instances?.Any(instance => instance.state == HistoricalCinematicState.Running && instance.map == map) == true)
-            { error = "another HCE instance is already active on the selected map."; return false; }
-
-            HistoricalCinematicInstance preview = new HistoricalCinematicInstance
-            {
-                eventId = "preview:" + cinematic.defName + ":" + (Find.TickManager?.TicksGame ?? 0),
-                cinematicDefName = cinematic.defName,
-                targetTileId = map.Tile.Valid ? (int)map.Tile : -1,
-                map = map,
-                state = HistoricalCinematicState.Initializing,
-                isPreview = true,
-                lastGameTick = Find.TickManager?.TicksGame ?? 0
-            };
-            HistoricalEventInstance previewEvent = new HistoricalEventInstance
-            {
-                eventId = preview.eventId,
-                targetTileId = preview.targetTileId,
-                armies = new List<HistoricalArmyRuntime>(),
-                historicalCharacters = new List<HistoricalCharacterRuntime>()
-            };
-            try
-            {
-                foreach (HistoricalArmyDef armyDef in eventDef.armies ?? new List<HistoricalArmyDef>())
-                {
-                    EasternZhouBattleMarker marker = Find.World.GetComponent<EasternZhouLocalTerrainLayoutWorldComponent>()
-                        .GetRequiredMarker(map, armyDef.spawnZoneMarkerId, "ArmySpawnZone", "Zone");
-                    List<IntVec3> cells = Find.World.GetComponent<EasternZhouLocalTerrainLayoutWorldComponent>()
-                        .GetZoneCells(map, armyDef.spawnZoneMarkerId)
-                        .Where(cell => IsPreviewCellUsable(map, cell)).ToList();
-                    if (marker == null || cells.Count < armyDef.ConfiguredPawnCount)
-                        throw new InvalidOperationException("spawn area '" + armyDef.spawnZoneMarkerId
-                            + "' is missing or has too few usable cells.");
-                    Faction faction = armyDef.useExistingWorldFaction
-                        ? Find.World.factionManager.AllFactionsListForReading.FirstOrDefault(item => item?.def == armyDef.factionDef)
-                        : FactionGenerator.NewGeneratedFactionWithRelations(map.Tile.Layer,
-                            armyDef.factionDef, new List<FactionRelation>(), true);
-                    if (faction == null) throw new InvalidOperationException("could not create preview faction for " + armyDef.defName + ".");
-                    if (!armyDef.useExistingWorldFaction) preview.previewFactions.Add(faction);
-                    HistoricalArmyRuntime runtime = new HistoricalArmyRuntime
-                    {
-                        armyId = armyDef.armyId,
-                        faction = faction,
-                        exitZoneMarkerId = armyDef.exitZoneMarkerId,
-                        members = new List<Pawn>()
-                    };
-                    Pawn commander = null;
-                    foreach (HistoricalArmyPawnGroup group in armyDef.pawnGroups ?? new List<HistoricalArmyPawnGroup>())
-                    for (int i = 0; i < group.count; i++)
-                    {
-                        IntVec3 cell = TakeRandomCell(cells);
-                        Pawn pawn = HistoricalArmyGenerator.GeneratePawn(group.pawnKindDef, faction, map,
-                            null, null, null, group.equipment);
-                        GenSpawn.Spawn(pawn, cell, map, WipeMode.Vanish);
-                        preview.previewPawns.Add(pawn);
-                        runtime.members.Add(pawn);
-                        if (group.roleId == "Commander") commander = pawn;
-                    }
-                    if (commander != null) faction.leader = commander;
-                    previewEvent.armies.Add(runtime);
-                }
-
-                foreach (HistoricalCharacterDef character in eventDef.historicalCharacters ?? new List<HistoricalCharacterDef>())
-                {
-                    HistoricalArmyRuntime army = previewEvent.armies.First(item => item.armyId == character.armyId);
-                    EasternZhouBattleMarker marker = Find.World.GetComponent<EasternZhouLocalTerrainLayoutWorldComponent>()
-                        .GetRequiredMarker(map, character.spawnMarkerId, "HistoricalCharacterSpawn", "Point");
-                    if (marker == null || !Find.World.GetComponent<EasternZhouLocalTerrainLayoutWorldComponent>()
-                        .TryGetPointCell(map, marker.Id, out IntVec3 cell))
-                        throw new InvalidOperationException("historical character marker '" + character.spawnMarkerId + "' is invalid.");
-                    if (!IsPreviewCellUsable(map, cell))
-                        cell = map.AllCells.Where(candidate => candidate.DistanceToSquared(cell) <= 144
-                                && IsPreviewCellUsable(map, candidate))
-                            .OrderBy(candidate => candidate.DistanceToSquared(cell))
-                            .DefaultIfEmpty(IntVec3.Invalid).First();
-                    if (!cell.IsValid) throw new InvalidOperationException("no safe preview cell for " + character.uniqueId + ".");
-                    Pawn pawn = HistoricalArmyGenerator.GeneratePawn(character.pawnKindDef, army.faction, map,
-                        character.biologicalAge, character.gender, character.fullName, character.equipment);
-                    GenSpawn.Spawn(pawn, cell, map, WipeMode.Vanish);
-                    preview.previewPawns.Add(pawn);
-                    army.members.Add(pawn);
-                    previewEvent.historicalCharacters.Add(new HistoricalCharacterRuntime
-                    {
-                        uniqueId = character.uniqueId,
-                        pawn = pawn
-                    });
-                    if (!string.IsNullOrEmpty(character.cinematicActorId)) army.faction.leader = pawn;
-                }
-                RegisterActors(preview, previewEvent, eventDef);
-                if (preview.actors.Count == 0) throw new InvalidOperationException("no preview actors could be registered.");
-                instances = instances ?? new List<HistoricalCinematicInstance>();
-                instances.Add(preview);
-                preview.state = HistoricalCinematicState.Running;
-                Log.Message("[RimHistory] Started isolated HCE preview '" + cinematic.defName + "' with "
-                    + preview.previewPawns.Count + " temporary pawn(s).");
-                return true;
-            }
-            catch (Exception exception)
-            {
-                CleanupPreview(preview);
-                error = exception.GetBaseException().Message;
-                return false;
-            }
+            if (instance == null || instance.state != HistoricalCinematicState.Running) return;
+            HistoricalCinematicDef def = DefDatabase<HistoricalCinematicDef>.GetNamedSilentFail(instance.cinematicDefName);
+            Release(instance);
+            HistoricalCinematicPresentation.Cleanup(instance);
+            instance.state = HistoricalCinematicState.Completed;
+            Log.Message("[RimHistory] Skipped HCE presentation '" + instance.cinematicDefName
+                + "'. Historical results and event state were left unchanged.");
         }
 
         public bool TryStartDialoguePreview(string dialogueDefName, out string error)
@@ -305,6 +226,8 @@ namespace RimHistory.Core
             { error = "dialogue definition is unavailable or empty."; return false; }
             if (ActiveDialogueInstance != null)
             { error = "another dialogue is already active."; return false; }
+            if (ActiveInstances.Any(item => item.map == Find.CurrentMap && !item.isDialoguePreview && !item.isPresentationPreview))
+            { error = "a formal cinematic is already controlling this map."; return false; }
             HistoricalCinematicInstance preview = new HistoricalCinematicInstance
             {
                 eventId = "dialogue-preview:" + def.defName + ":" + (Find.TickManager?.TicksGame ?? 0),
@@ -318,6 +241,18 @@ namespace RimHistory.Core
                 isDialoguePreview = true,
                 dialoguePlayback = HistoricalDialoguePlayback.FromDef(def)
             };
+            HistoricalCinematicInstance source = instances?.LastOrDefault(item => item.map == preview.map
+                && item.actors?.Any(actor => actor.actorId == "RoyalEnvoy" || actor.actorId == "CoalitionEnvoy") == true);
+            if (source != null)
+                preview.actors = source.actors.Where(actor => actor != null && actor.pawn != null
+                        && !actor.pawn.Destroyed && !actor.pawn.Dead)
+                    .Select(actor => new HistoricalCinematicActor
+                    {
+                        actorId = actor.actorId,
+                        groupId = actor.groupId,
+                        pawn = actor.pawn,
+                        controlled = false
+                    }).ToList();
             preview.dialoguePlayback.ignoreMissingSpeakers = true;
             instances = instances ?? new List<HistoricalCinematicInstance>();
             instances.Add(preview);
@@ -366,6 +301,38 @@ namespace RimHistory.Core
                 HistoricalCinematicPresentation.PlaySound(preview,
                     new HistoricalCinematicStage { soundDef = "MechanoidsWakeUp", playMode = "Camera" },
                     RimHistoryMod.CurrentSettings?.CinematicSoundVolume ?? 1f);
+            return true;
+        }
+
+        public bool TryStartCinematicPresentationPreview(string cinematicDefName, string stageId,
+            string previewTitle, out string error)
+        {
+            error = null;
+            Map map = Find.CurrentMap;
+            HistoricalCinematicDef def = DefDatabase<HistoricalCinematicDef>.GetNamedSilentFail(cinematicDefName);
+            HistoricalCinematicStage stage = def?.stages?.FirstOrDefault(item => item?.stageId == stageId);
+            if (map == null || def == null || stage == null)
+            { error = "the requested cinematic stage or local map is unavailable."; return false; }
+            if (ActiveInstances.Any(item => item.map == map && !item.isDialoguePreview && !item.isPresentationPreview))
+            { error = "a formal cinematic is already controlling this map."; return false; }
+            if (ActiveInstances.Any(item => item.map == map && item.isPresentationPreview))
+            { error = "another cinematic presentation preview is already active on this map."; return false; }
+            HistoricalCinematicInstance preview = NewPresentationPreview(map,
+                "cinematic-section-preview:" + stageId + ":" + (Find.TickManager?.TicksGame ?? 0));
+            preview.cinematicDefName = cinematicDefName;
+            preview.presentation.title = previewTitle;
+            preview.presentation.subtitle = "骊山历史演出分幕预览";
+            preview.presentation.dateText = "公元前771年";
+            preview.presentation.locationText = "骊山";
+            preview.presentation.titleDuration = 8f;
+            preview.presentation.titleFadeIn = 0.8f;
+            preview.presentation.titleFadeOut = 0.8f;
+            if (!HistoricalCinematicPresentation.ResolveStageTarget(preview, stage, out IntVec3 cell, out _))
+            { error = "the stage has no available camera target on the current map."; return false; }
+            instances = instances ?? new List<HistoricalCinematicInstance>();
+            instances.Add(preview);
+            HistoricalCinematicPresentation.StartCameraTransition(preview, cell,
+                HistoricalCinematicPresentation.FrameGroupZoom(preview, stage), stage.transitionSeconds);
             return true;
         }
 
@@ -662,7 +629,7 @@ namespace RimHistory.Core
                 instance.stageEntered = true;
                 if (!EnterStage(instance, stage)) return;
             }
-            else if (stage.type == "MoveToCell" || stage.type == "ReturnActorsToGroups"
+            else if (stage.type == "MoveToCell" || stage.type == "MoveActorsToCells" || stage.type == "ReturnActorsToGroups"
                 || stage.type == "MoveGroupsToAreas")
                 EnsureMovementJobs(instance, stage);
             if (StageComplete(instance, stage)) Advance(instance, def);
@@ -701,6 +668,9 @@ namespace RimHistory.Core
                     { Log.Warning("[RimHistory] HCE could not resolve MoveToCell target for actor '" + stage.actorId + "'."); return true; }
                     SetDestination(selected, destination, instance.map);
                     return true;
+                case "MoveActorsToCells":
+                    MoveActorsToCells(instance, stage);
+                    return true;
                 case "FaceActor":
                     HistoricalCinematicActor faceActor = Actor(instance, stage.actorId);
                     HistoricalCinematicActor target = Actor(instance, stage.targetActorId);
@@ -737,6 +707,8 @@ namespace RimHistory.Core
                 case "CameraZoom":
                 case "CameraFollow":
                 case "CameraFrameGroup":
+                case "CameraFrameActors":
+                case "CameraFrameMarkers":
                     if (stage.type == "CameraZoom")
                     {
                         if (RimHistoryMod.CurrentSettings?.EnableCinematicCamera != false)
@@ -750,7 +722,8 @@ namespace RimHistory.Core
                     {
                         bool follow = stage.type == "CameraFollow";
                         HistoricalCinematicPresentation.StartCameraTransition(instance, cameraCell,
-                            stage.type == "CameraFrameGroup"
+                            stage.type == "CameraFrameGroup" || stage.type == "CameraFrameActors"
+                                || stage.type == "CameraFrameMarkers"
                                 ? HistoricalCinematicPresentation.FrameGroupZoom(instance, stage)
                                 : HistoricalCinematicPresentation.ZoomSize(stage.zoomPreset), stage.transitionSeconds,
                             follow ? cameraActorId : null, follow);
@@ -825,20 +798,24 @@ namespace RimHistory.Core
                 return instance.dialoguePlayback?.dialogueCompleted == true;
             if (stage.type == "ShowSpeechBubble") return instance.stageElapsedTicks >= Math.Max(0, stage.durationTicks);
             if (stage.type == "CameraFocus" || stage.type == "CameraPan" || stage.type == "CameraZoom"
-                || stage.type == "CameraFrameGroup")
+                || stage.type == "CameraFrameGroup" || stage.type == "CameraFrameActors"
+                || stage.type == "CameraFrameMarkers")
                 return !stage.waitForCompletion || HistoricalCinematicPresentation.CameraTransitionComplete(instance);
             if (stage.type == "ShowTitle") return HistoricalCinematicPresentation.TitleComplete(instance);
             if (stage.type == "FadeOut" || stage.type == "FadeIn") return HistoricalCinematicPresentation.FadeComplete(instance);
             if (stage.type == "PlaySound") return !stage.waitForCompletion
                 || instance.presentation.presentationWaitElapsed >= instance.presentation.presentationWaitDuration;
             if (stage.type == "ReleaseAI") return true;
-            if (stage.type != "MoveGroupsToAreas" && stage.type != "MoveToCell" && stage.type != "ReturnActorsToGroups")
+            if (stage.type != "MoveGroupsToAreas" && stage.type != "MoveToCell"
+                && stage.type != "MoveActorsToCells" && stage.type != "ReturnActorsToGroups")
                 return true;
             IEnumerable<HistoricalCinematicActor> movingActors = stage.type == "MoveGroupsToAreas"
                 ? (stage.orders ?? new List<HistoricalCinematicMoveOrder>())
-                    .SelectMany(order => ActorsInGroup(instance, order?.groupId))
+                    .Where(order => order != null && !string.IsNullOrWhiteSpace(order.groupId))
+                    .SelectMany(order => ActorsInGroup(instance, order.groupId))
                 : ActorsForStage(instance, stage);
-            return movingActors.Where(actor => CanAct(actor, instance.map))
+            return movingActors.Where(actor => CanAct(actor, instance.map)
+                    && !(stage.type == "MoveGroupsToAreas" && actor.isHistoricalCharacter))
                 .All(actor => actor.targetCell.IsValid && actor.pawn.Position == actor.targetCell
                     && (actor.pawn.pather == null || !actor.pawn.pather.Moving));
         }
@@ -876,7 +853,9 @@ namespace RimHistory.Core
         {
             IEnumerable<HistoricalCinematicActor> actors = stage.type == "MoveGroupsToAreas"
                 ? (stage.orders ?? new List<HistoricalCinematicMoveOrder>())
-                    .SelectMany(order => ActorsInGroup(instance, order?.groupId))
+                    .Where(order => order != null && !string.IsNullOrWhiteSpace(order.groupId))
+                    .SelectMany(order => ActorsInGroup(instance, order.groupId))
+                    .Where(actor => !actor.isHistoricalCharacter)
                 : ActorsForStage(instance, stage);
             foreach (HistoricalCinematicActor actor in actors.Where(actor => CanAct(actor, instance.map)
                 && actor.targetCell.IsValid && actor.pawn.Position != actor.targetCell
@@ -918,7 +897,8 @@ namespace RimHistory.Core
                 return;
             }
             HashSet<IntVec3> assigned = new HashSet<IntVec3>();
-            foreach (HistoricalCinematicActor actor in actors.Where(actor => CanAct(actor, instance.map)))
+            foreach (HistoricalCinematicActor actor in actors.Where(actor => CanAct(actor, instance.map)
+                && !actor.isHistoricalCharacter))
             {
                 List<IntVec3> candidates = cells.Where(cell => !assigned.Contains(cell)
                     && instance.map.reachability.CanReach(actor.pawn.Position, cell, PathEndMode.OnCell,
@@ -928,6 +908,68 @@ namespace RimHistory.Core
                 IntVec3 target = candidates.RandomElement();
                 assigned.Add(target);
                 SetDestination(actor, target, instance.map);
+            }
+        }
+
+        private static void MoveActorsToCells(HistoricalCinematicInstance instance, HistoricalCinematicStage stage)
+        {
+            EasternZhouLocalTerrainLayoutWorldComponent templates = Find.World?
+                .GetComponent<EasternZhouLocalTerrainLayoutWorldComponent>();
+            if (templates == null || instance?.map == null) return;
+            HashSet<IntVec3> assigned = new HashSet<IntVec3>();
+            foreach (HistoricalCinematicMoveOrder order in stage.orders ?? new List<HistoricalCinematicMoveOrder>())
+            {
+                HistoricalCinematicActor actor = Actor(instance, order?.actorId);
+                if (!CanAct(actor, instance.map) || string.IsNullOrWhiteSpace(order.targetMarker)) continue;
+                EasternZhouBattleMarker ownMarker = templates.GetMarkerById(instance.map, order.targetMarker);
+                List<IntVec3> cells = ownMarker?.Shape == "Point"
+                    ? (templates.TryGetPointCell(instance.map, order.targetMarker, out IntVec3 point)
+                        ? new List<IntVec3> { point } : new List<IntVec3>())
+                    : templates.GetZoneCells(instance.map, order.targetMarker);
+                cells = cells.Where(cell => cell.InBounds(instance.map) && cell.Standable(instance.map)
+                    && cell.GetEdifice(instance.map) == null && !assigned.Contains(cell)).ToList();
+                if (cells.Count == 0)
+                {
+                    Log.Warning("[RimHistory] HCE cannot find a walkable cell in marker '" + order.targetMarker
+                        + "' for envoy '" + order.actorId + "'.");
+                    continue;
+                }
+                IntVec3 targetCenter = new IntVec3(
+                    Mathf.RoundToInt((float)cells.Average(cell => cell.x)), 0,
+                    Mathf.RoundToInt((float)cells.Average(cell => cell.z)));
+                List<IntVec3> opposingCells = templates.GetZoneCells(instance.map, order.towardMarkerId);
+                IntVec3 towardCenter = opposingCells != null && opposingCells.Count > 0
+                    ? new IntVec3(Mathf.RoundToInt((float)opposingCells.Average(cell => cell.x)), 0,
+                        Mathf.RoundToInt((float)opposingCells.Average(cell => cell.z)))
+                    : targetCenter;
+                IntVec3 midpoint = new IntVec3((targetCenter.x + towardCenter.x) / 2, 0,
+                    (targetCenter.z + towardCenter.z) / 2);
+                List<IntVec3> centralCells = instance.map.AllCells.Where(cell => cell.InBounds(instance.map)
+                    && cell.DistanceToSquared(midpoint) <= 100 && cell.Standable(instance.map)
+                    && cell.GetEdifice(instance.map) == null && !assigned.Contains(cell)
+                    && instance.map.reachability.CanReach(actor.pawn.Position, cell, PathEndMode.OnCell,
+                        TraverseParms.For(actor.pawn, Danger.Deadly))).ToList();
+                if (centralCells.Count == 0)
+                    Log.Warning("[RimHistory] HCE could not use the derived dialogue midpoint for envoy '"
+                        + order.actorId + "'; falling back to the nearest reachable cell in '"
+                        + order.targetMarker + "'.");
+                IEnumerable<IntVec3> reachable = centralCells.Count > 0 ? centralCells
+                    : cells.Where(cell => instance.map.reachability.CanReach(actor.pawn.Position,
+                        cell, PathEndMode.OnCell, TraverseParms.For(actor.pawn, Danger.Deadly)));
+                IntVec3 destination = reachable
+                    .OrderBy(cell => cell.DistanceToSquared(midpoint))
+                    .ThenBy(cell => cell.DistanceToSquared(actor.pawn.Position))
+                    .DefaultIfEmpty(IntVec3.Invalid).First();
+                if (!destination.IsValid)
+                {
+                    Log.Warning("[RimHistory] HCE envoy '" + order.actorId
+                        + "' cannot reach the selected dialogue edge in marker '" + order.targetMarker + "'.");
+                    continue;
+                }
+                assigned.Add(destination);
+                SetDestination(actor, destination, instance.map);
+                Log.Message("[RimHistory] HCE envoy '" + order.actorId + "' approaches at map cell "
+                    + destination + " using marker '" + order.targetMarker + "'.");
             }
         }
 
@@ -1075,16 +1117,25 @@ namespace RimHistory.Core
         }
 
         private static void RegisterActors(HistoricalCinematicInstance cinematic,
-            HistoricalEventInstance historicalEvent, HistoricalEventDef eventDef)
+            HistoricalEventInstance historicalEvent, HistoricalEventDef eventDef, bool controlActors = true)
         {
             foreach (HistoricalArmyRuntime army in historicalEvent.armies ?? new List<HistoricalArmyRuntime>())
             {
                 HistoricalArmyDef armyDef = eventDef.armies?.FirstOrDefault(def => def.armyId == army.armyId);
+                HashSet<Pawn> historicalPawns = new HashSet<Pawn>((historicalEvent.historicalCharacters
+                    ?? new List<HistoricalCharacterRuntime>()).Where(record => record?.pawn != null)
+                    .Select(record => record.pawn));
+                Pawn envoy = (army.members ?? new List<Pawn>())
+                    .Where(pawn => pawn != null && pawn != army.faction?.leader && !historicalPawns.Contains(pawn)
+                        && !pawn.Dead && !pawn.Destroyed)
+                    .OrderBy(pawn => pawn.thingIDNumber).FirstOrDefault();
                 foreach (Pawn pawn in army.members ?? new List<Pawn>())
                 {
                     if (pawn == null || cinematic.actors.Any(actor => actor.pawn == pawn)) continue;
                     string actorId = pawn == army.faction?.leader && !string.IsNullOrEmpty(armyDef?.cinematicLeaderActorId)
                         ? armyDef.cinematicLeaderActorId : army.armyId + "_" + pawn.thingIDNumber;
+                    if (pawn == envoy && !string.IsNullOrWhiteSpace(armyDef?.cinematicEnvoyActorId))
+                        actorId = armyDef.cinematicEnvoyActorId;
                     HistoricalCharacterDef characterDef = eventDef.historicalCharacters?.FirstOrDefault(def =>
                         historicalEvent.historicalCharacters?.Any(record => record.uniqueId == def.uniqueId && record.pawn == pawn) == true);
                     if (!string.IsNullOrEmpty(characterDef?.cinematicActorId)) actorId = characterDef.cinematicActorId;
@@ -1094,7 +1145,9 @@ namespace RimHistory.Core
                         groupId = army.armyId,
                         pawn = pawn,
                         homeCell = pawn.Position,
-                        targetCell = IntVec3.Invalid
+                        targetCell = IntVec3.Invalid,
+                        isHistoricalCharacter = historicalPawns.Contains(pawn),
+                        controlled = controlActors
                     });
                 }
             }

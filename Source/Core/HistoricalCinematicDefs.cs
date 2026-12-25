@@ -8,12 +8,14 @@ namespace RimHistory.Core
     public sealed class HistoricalCinematicDef : Def
     {
         public string eventId;
+        public string phase = "PreBattle";
         public List<HistoricalCinematicStage> stages = new List<HistoricalCinematicStage>();
 
         public override IEnumerable<string> ConfigErrors()
         {
             foreach (string error in base.ConfigErrors()) yield return error;
             if (string.IsNullOrWhiteSpace(eventId)) yield return "eventId is required.";
+            if (phase != "PreBattle" && phase != "Epilogue") yield return "phase must be PreBattle or Epilogue.";
             if (!DefDatabase<HistoricalEventDef>.AllDefsListForReading.Any(def => def.defName == eventId))
                 yield return "eventId does not reference a HistoricalEventDef.";
             if (stages == null || stages.Count == 0) yield return "at least one stage is required.";
@@ -32,6 +34,8 @@ namespace RimHistory.Core
         public string targetActorId;
         public string direction;
         public string areaMarkerId;
+        public string targetMarker;
+        public string towardMarkerId;
         public int targetX = -1;
         public int targetZ = -1;
         public int durationTicks;
@@ -41,7 +45,6 @@ namespace RimHistory.Core
         public string title;
         public string textKey;
         public string speechBubbleText;
-        public string targetMarker;
         public string zoomPreset = "Medium";
         public float transitionSeconds = 1.25f;
         public bool waitForCompletion = true;
@@ -49,6 +52,7 @@ namespace RimHistory.Core
         public string speakerZoomPreset = "Medium";
         public float cameraTransitionSeconds = 1f;
         public List<string> groupIds = new List<string>();
+        public List<string> markerIds = new List<string>();
         public int paddingCells = 8;
         public string subtitle;
         public string dateText;
@@ -73,6 +77,9 @@ namespace RimHistory.Core
     {
         public string groupId;
         public string areaMarkerId;
+        public string actorId;
+        public string targetMarker;
+        public string towardMarkerId;
         public int minX = -1;
         public int maxX = -1;
         public int minZ = -1;
