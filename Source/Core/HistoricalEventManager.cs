@@ -301,7 +301,10 @@ namespace RimHistory.Core
                     if (instance.state == HistoricalEventState.Active
                         && instance.executionMode == HistoricalExecutionMode.LiveSimulation
                         && instance.combatantsGenerated)
-                        HistoricalBattleController.Tick(instance, def, now);
+                    {
+                        if (HistoricalCinematicManager.Current?.IsRunning(instance.eventId) != true)
+                            HistoricalBattleController.Tick(instance, def, now);
+                    }
                 }
                 else if (instance.state == HistoricalEventState.Resolving)
                 {
@@ -671,6 +674,7 @@ namespace RimHistory.Core
                 BeginAbstractResolution(instance, def, now, HistoricalWitnessStatus.Missed);
                 return false;
             }
+            HistoricalCinematicManager.Current?.TryStartForEvent(instance, def);
             CombatantsGenerated?.Invoke(instance, def);
             LiveSimulationRequested?.Invoke(instance, def);
             return true;
@@ -680,6 +684,8 @@ namespace RimHistory.Core
             long now, HistoricalWitnessStatus witnessStatus)
         {
             if (instance == null || instance.state == HistoricalEventState.Completed) return;
+            HistoricalCinematicManager.Current?.AbortForEvent(instance.eventId,
+                "the historical event switched to abstract resolution");
             CaptureBattleReport(instance, def);
             HistoricalBattleController.Stop(instance, cancelJobs: true);
             MarkHistoricalBattleforceForDeparture(instance);
@@ -718,6 +724,8 @@ namespace RimHistory.Core
             long now, bool historicalGoalAchieved)
         {
             if (instance == null || def == null || instance.state != HistoricalEventState.Active) return;
+            HistoricalCinematicManager.Current?.AbortForEvent(instance.eventId,
+                "the historical event completed before the cinematic finished");
             CaptureBattleReport(instance, def);
             if (!instance.resultApplied && !ApplyHistoricalResults(instance, def, now, false)) return;
             instance.resultApplied = true;

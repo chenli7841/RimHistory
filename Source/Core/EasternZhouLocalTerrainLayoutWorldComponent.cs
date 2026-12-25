@@ -376,6 +376,25 @@ namespace RimHistory.Core
             return true;
         }
 
+        /// <summary>Maps a cell in the authored template grid to the corresponding live-map cell.</summary>
+        public bool TryMapTemplateCell(Map map, IntVec3 templateCell, out IntVec3 cell)
+        {
+            cell = IntVec3.Invalid;
+            if (!TryGetLayout(map, out EasternZhouLocalTerrainLayout layout)
+                || !map.Size.IsValid || templateCell.x < 0 || templateCell.x >= layout.GridWidth
+                || templateCell.z < 0 || templateCell.z >= layout.GridHeight) return false;
+            int xStart = FirstMappedCell(templateCell.x, map.Size.x, layout.GridWidth);
+            int xEnd = FirstMappedCell(templateCell.x + 1, map.Size.x, layout.GridWidth);
+            int zStart = FirstMappedCell(templateCell.z, map.Size.z, layout.GridHeight);
+            int zEnd = FirstMappedCell(templateCell.z + 1, map.Size.z, layout.GridHeight);
+            int x = xEnd > xStart ? xStart + (xEnd - xStart - 1) / 2
+                : Mathf.Clamp((int)((templateCell.x + 0.5f) * map.Size.x / layout.GridWidth), 0, map.Size.x - 1);
+            int z = zEnd > zStart ? zStart + (zEnd - zStart - 1) / 2
+                : Mathf.Clamp((int)((templateCell.z + 0.5f) * map.Size.z / layout.GridHeight), 0, map.Size.z - 1);
+            cell = new IntVec3(x, 0, z);
+            return true;
+        }
+
         public List<IntVec3> GetZoneCells(Map map, string markerId)
         {
             EasternZhouBattleMarker marker = GetMarkerById(map, markerId);

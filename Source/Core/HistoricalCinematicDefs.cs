@@ -1,0 +1,53 @@
+using System.Collections.Generic;
+using System.Linq;
+using Verse;
+
+namespace RimHistory.Core
+{
+    /// <summary>Data-driven, linear pre-battle or historical-character performance.</summary>
+    public sealed class HistoricalCinematicDef : Def
+    {
+        public string eventId;
+        public List<HistoricalCinematicStage> stages = new List<HistoricalCinematicStage>();
+
+        public override IEnumerable<string> ConfigErrors()
+        {
+            foreach (string error in base.ConfigErrors()) yield return error;
+            if (string.IsNullOrWhiteSpace(eventId)) yield return "eventId is required.";
+            if (!DefDatabase<HistoricalEventDef>.AllDefsListForReading.Any(def => def.defName == eventId))
+                yield return "eventId does not reference a HistoricalEventDef.";
+            if (stages == null || stages.Count == 0) yield return "at least one stage is required.";
+            foreach (HistoricalCinematicStage stage in stages ?? new List<HistoricalCinematicStage>())
+                if (stage == null || string.IsNullOrWhiteSpace(stage.type))
+                    yield return "each stage requires a type.";
+        }
+    }
+
+    public sealed class HistoricalCinematicStage
+    {
+        public string type;
+        public string groupId;
+        public string actorId;
+        public string targetActorId;
+        public string direction;
+        public string areaMarkerId;
+        public int targetX = -1;
+        public int targetZ = -1;
+        public int durationTicks;
+        public int timeoutTicks = 3600;
+        public bool holdOnArrival = true;
+        public bool releaseAll;
+        public List<string> actorIds = new List<string>();
+        public List<HistoricalCinematicMoveOrder> orders = new List<HistoricalCinematicMoveOrder>();
+    }
+
+    public sealed class HistoricalCinematicMoveOrder
+    {
+        public string groupId;
+        public string areaMarkerId;
+        public int minX = -1;
+        public int maxX = -1;
+        public int minZ = -1;
+        public int maxZ = -1;
+    }
+}

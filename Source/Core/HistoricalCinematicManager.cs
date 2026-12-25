@@ -1,0 +1,626 @@
+using RimWorld;
+using RimWorld.Planet;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Verse;
+using Verse.AI;
+
+namespace RimHistory.Core
+{
+    public enum HistoricalCinematicState
+    {
+        Pending,
+        Initializing,
+        Running,
+        Completed,
+        Aborted,
+        Failed
+    }
+
+    public sealed class HistoricalCinematicActor : IExposable
+    {
+        public string actorId;
+        public string groupId;
+        public Pawn pawn;
+        public IntVec3 homeCell = IntVec3.Invalid;
+        public IntVec3 targetCell = IntVec3.Invalid;
+        public bool controlled = true;
+        public bool holding;
+
+        public void ExposeData()
+        {
+            Scribe_Values.Look(ref actorId, "actorId");
+            Scribe_Values.Look(ref groupId, "groupId");
+            Scribe_References.Look(ref pawn, "pawn");
+            Scribe_Values.Look(ref homeCell, "homeCell");
+            Scribe_Values.Look(ref targetCell, "targetCell");
+            Scribe_Values.Look(ref controlled, "controlled", true);
+            Scribe_Values.Look(ref holding, "holding", false);
+        }
+    }
+
+    public sealed class HistoricalCinematicInstance : IExposable
+    {
+        public string eventId;
+        public string cinematicDefName;
+        public int targetTileId = -1;
+        public Map map;
+        public HistoricalCinematicState state = HistoricalCinematicState.Pending;
+        public int currentStageIndex;
+        public bool stageEntered;
+        public int stageElapsedTicks;
+        public int lastGameTick = -1;
+        public int lastStageCheckTick = -1;
+        public bool isPreview;
+        public List<HistoricalCinematicActor> actors = new List<HistoricalCinematicActor>();
+        public List<Pawn> previewPawns = new List<Pawn>();
+        public List<Faction> previewFactions = new List<Faction>();
+
+        public void ExposeData()
+        {
+            Scribe_Values.Look(ref eventId, "eventId");
+            Scribe_Values.Look(ref cinematicDefName, "cinematicDefName");
+            Scribe_Values.Look(ref targetTileId, "targetTileId", -1);
+            Scribe_References.Look(ref map, "map");
+            Scribe_Values.Look(ref state, "state", HistoricalCinematicState.Pending);
+            Scribe_Values.Look(ref currentStageIndex, "currentStageIndex", 0);
+            Scribe_Values.Look(ref stageEntered, "stageEntered", false);
+            Scribe_Values.Look(ref stageElapsedTicks, "stageElapsedTicks", 0);
+            Scribe_Values.Look(ref lastGameTick, "lastGameTick", -1);
+            Scribe_Values.Look(ref lastStageCheckTick, "lastStageCheckTick", -1);
+            Scribe_Values.Look(ref isPreview, "isPreview", false);
+            Scribe_Collections.Look(ref actors, "actors", LookMode.Deep);
+            Scribe_Collections.Look(ref previewPawns, "previewPawns", LookMode.Reference);
+            Scribe_Collections.Look(ref previewFactions, "previewFactions", LookMode.Reference);
+            if (Scribe.mode == LoadSaveMode.PostLoadInit)
+            {
+                actors = actors ?? new List<HistoricalCinematicActor>();
+                actors.RemoveAll(actor => actor == null || string.IsNullOrWhiteSpace(actor.actorId));
+                previewPawns = previewPawns ?? new List<Pawn>();
+                previewFactions = previewFactions ?? new List<Faction>();
+                previewPawns.RemoveAll(pawn => pawn == null);
+                previewFactions.RemoveAll(faction => faction == null);
+            }
+        }
+    }
+
+    /// <summary>Persisted HCE runtime. Only actors registered to an active instance are controlled.</summary>
+    public sealed class HistoricalCinematicManager : GameComponent
+    {
+        private const int UpdateInterval = 30;
+        private List<HistoricalCinematicInstance> instances = new List<HistoricalCinematicInstance>();
+        public static HistoricalCinematicManager Current => Verse.Current.Game?.GetComponent<HistoricalCinematicManager>();
+
+        public HistoricalCinematicManager(Game game) { }
+
+        public override void ExposeData()
+        {
+            base.ExposeData();
+            Scribe_Collections.Look(ref instances, "historicalCinematicInstances", LookMode.Deep);
+            if (Scribe.mode == LoadSaveMode.PostLoadInit)
+            {
+                instances = instances ?? new List<HistoricalCinematicInstance>();
+                instances.RemoveAll(instance => instance == null || string.IsNullOrWhiteSpace(instance.eventId));
+            }
+        }
+
+        public bool TryStartForEvent(HistoricalEventInstance historicalEvent, HistoricalEventDef eventDef)
+        {
+            HistoricalCinematicDef cinematic = DefDatabase<HistoricalCinematicDef>.AllDefsListForReading
+                .FirstOrDefault(def => def.eventId == eventDef?.defName);
+            if (historicalEvent == null || cinematic == null) return false;
+            instances = instances ?? new List<HistoricalCinematicInstance>();
+            HistoricalCinematicInstance existing = instances.FirstOrDefault(item => item.eventId == eventDef.defName);
+            if (existing != null) return existing.state == HistoricalCinematicState.Running;
+
+            Map map = Find.Maps?.FirstOrDefault(candidate => candidate != null && !candidate.IsPocketMap
+                && candidate.Tile.Valid && (int)candidate.Tile == historicalEvent.targetTileId);
+            if (map == null) return false;
+
+            HistoricalCinematicInstance instance = new HistoricalCinematicInstance
+            {
+                eventId = eventDef.defName,
+                cinematicDefName = cinematic.defName,
+                targetTileId = historicalEvent.targetTileId,
+                map = map,
+                state = HistoricalCinematicState.Initializing,
+                lastGameTick = Find.TickManager?.TicksGame ?? 0
+            };
+            RegisterActors(instance, historicalEvent, eventDef);
+            if (instance.actors.Count == 0)
+            {
+                Log.Error("[RimHistory] HCE '" + cinematic.defName + "' found no historical actors. The original battle flow will continue.");
+                return false;
+            }
+            instances.Add(instance);
+            instance.state = HistoricalCinematicState.Running;
+            Log.Message("[RimHistory] Started HCE '" + cinematic.defName + "' for event '" + eventDef.defName
+                + "' with " + instance.actors.Count + " registered actor(s).");
+            return true;
+        }
+
+        public bool TryStartPreview(string cinematicDefName, Map map, out string error)
+        {
+            error = null;
+            HistoricalCinematicDef cinematic = DefDatabase<HistoricalCinematicDef>.GetNamedSilentFail(cinematicDefName);
+            HistoricalEventDef eventDef = cinematic == null ? null
+                : DefDatabase<HistoricalEventDef>.GetNamedSilentFail(cinematic.eventId);
+            if (cinematic == null || eventDef == null || map == null || map.Disposed)
+            { error = "cinematic, event, or preview map is unavailable."; return false; }
+            if (Find.World?.GetComponent<EasternZhouLocalTerrainLayoutWorldComponent>() == null)
+            { error = "the selected map has no historical template data."; return false; }
+            if (instances?.Any(instance => instance.state == HistoricalCinematicState.Running && instance.map == map) == true)
+            { error = "another HCE instance is already active on the selected map."; return false; }
+
+            HistoricalCinematicInstance preview = new HistoricalCinematicInstance
+            {
+                eventId = "preview:" + cinematic.defName + ":" + (Find.TickManager?.TicksGame ?? 0),
+                cinematicDefName = cinematic.defName,
+                targetTileId = map.Tile.Valid ? (int)map.Tile : -1,
+                map = map,
+                state = HistoricalCinematicState.Initializing,
+                isPreview = true,
+                lastGameTick = Find.TickManager?.TicksGame ?? 0
+            };
+            HistoricalEventInstance previewEvent = new HistoricalEventInstance
+            {
+                eventId = preview.eventId,
+                targetTileId = preview.targetTileId,
+                armies = new List<HistoricalArmyRuntime>(),
+                historicalCharacters = new List<HistoricalCharacterRuntime>()
+            };
+            try
+            {
+                foreach (HistoricalArmyDef armyDef in eventDef.armies ?? new List<HistoricalArmyDef>())
+                {
+                    EasternZhouBattleMarker marker = Find.World.GetComponent<EasternZhouLocalTerrainLayoutWorldComponent>()
+                        .GetRequiredMarker(map, armyDef.spawnZoneMarkerId, "ArmySpawnZone", "Zone");
+                    List<IntVec3> cells = Find.World.GetComponent<EasternZhouLocalTerrainLayoutWorldComponent>()
+                        .GetZoneCells(map, armyDef.spawnZoneMarkerId)
+                        .Where(cell => IsPreviewCellUsable(map, cell)).ToList();
+                    if (marker == null || cells.Count < armyDef.ConfiguredPawnCount)
+                        throw new InvalidOperationException("spawn area '" + armyDef.spawnZoneMarkerId
+                            + "' is missing or has too few usable cells.");
+                    Faction faction = armyDef.useExistingWorldFaction
+                        ? Find.World.factionManager.AllFactionsListForReading.FirstOrDefault(item => item?.def == armyDef.factionDef)
+                        : FactionGenerator.NewGeneratedFactionWithRelations(map.Tile.Layer,
+                            armyDef.factionDef, new List<FactionRelation>(), true);
+                    if (faction == null) throw new InvalidOperationException("could not create preview faction for " + armyDef.defName + ".");
+                    if (!armyDef.useExistingWorldFaction) preview.previewFactions.Add(faction);
+                    HistoricalArmyRuntime runtime = new HistoricalArmyRuntime
+                    {
+                        armyId = armyDef.armyId,
+                        faction = faction,
+                        exitZoneMarkerId = armyDef.exitZoneMarkerId,
+                        members = new List<Pawn>()
+                    };
+                    Pawn commander = null;
+                    foreach (HistoricalArmyPawnGroup group in armyDef.pawnGroups ?? new List<HistoricalArmyPawnGroup>())
+                    for (int i = 0; i < group.count; i++)
+                    {
+                        IntVec3 cell = TakeRandomCell(cells);
+                        Pawn pawn = HistoricalArmyGenerator.GeneratePawn(group.pawnKindDef, faction, map,
+                            null, null, null, group.equipment);
+                        GenSpawn.Spawn(pawn, cell, map, WipeMode.Vanish);
+                        preview.previewPawns.Add(pawn);
+                        runtime.members.Add(pawn);
+                        if (group.roleId == "Commander") commander = pawn;
+                    }
+                    if (commander != null) faction.leader = commander;
+                    previewEvent.armies.Add(runtime);
+                }
+
+                foreach (HistoricalCharacterDef character in eventDef.historicalCharacters ?? new List<HistoricalCharacterDef>())
+                {
+                    HistoricalArmyRuntime army = previewEvent.armies.First(item => item.armyId == character.armyId);
+                    EasternZhouBattleMarker marker = Find.World.GetComponent<EasternZhouLocalTerrainLayoutWorldComponent>()
+                        .GetRequiredMarker(map, character.spawnMarkerId, "HistoricalCharacterSpawn", "Point");
+                    if (marker == null || !Find.World.GetComponent<EasternZhouLocalTerrainLayoutWorldComponent>()
+                        .TryGetPointCell(map, marker.Id, out IntVec3 cell))
+                        throw new InvalidOperationException("historical character marker '" + character.spawnMarkerId + "' is invalid.");
+                    if (!IsPreviewCellUsable(map, cell))
+                        cell = map.AllCells.Where(candidate => candidate.DistanceToSquared(cell) <= 144
+                                && IsPreviewCellUsable(map, candidate))
+                            .OrderBy(candidate => candidate.DistanceToSquared(cell))
+                            .DefaultIfEmpty(IntVec3.Invalid).First();
+                    if (!cell.IsValid) throw new InvalidOperationException("no safe preview cell for " + character.uniqueId + ".");
+                    Pawn pawn = HistoricalArmyGenerator.GeneratePawn(character.pawnKindDef, army.faction, map,
+                        character.biologicalAge, character.gender, character.fullName, character.equipment);
+                    GenSpawn.Spawn(pawn, cell, map, WipeMode.Vanish);
+                    preview.previewPawns.Add(pawn);
+                    army.members.Add(pawn);
+                    previewEvent.historicalCharacters.Add(new HistoricalCharacterRuntime
+                    {
+                        uniqueId = character.uniqueId,
+                        pawn = pawn
+                    });
+                    if (!string.IsNullOrEmpty(character.cinematicActorId)) army.faction.leader = pawn;
+                }
+                RegisterActors(preview, previewEvent, eventDef);
+                if (preview.actors.Count == 0) throw new InvalidOperationException("no preview actors could be registered.");
+                instances = instances ?? new List<HistoricalCinematicInstance>();
+                instances.Add(preview);
+                preview.state = HistoricalCinematicState.Running;
+                Log.Message("[RimHistory] Started isolated HCE preview '" + cinematic.defName + "' with "
+                    + preview.previewPawns.Count + " temporary pawn(s).");
+                return true;
+            }
+            catch (Exception exception)
+            {
+                CleanupPreview(preview);
+                error = exception.GetBaseException().Message;
+                return false;
+            }
+        }
+
+        public bool IsRunning(string eventId) => instances?.Any(instance => instance.eventId == eventId
+            && instance.state == HistoricalCinematicState.Running) == true;
+
+        internal IEnumerable<HistoricalCinematicInstance> ActiveInstances =>
+            (instances ?? new List<HistoricalCinematicInstance>())
+                .Where(instance => instance.state == HistoricalCinematicState.Running);
+
+        internal void CompleteCurrentStage(HistoricalCinematicInstance instance)
+        {
+            if (instance == null || instance.state != HistoricalCinematicState.Running) return;
+            HistoricalCinematicDef def = DefDatabase<HistoricalCinematicDef>.GetNamedSilentFail(instance.cinematicDefName);
+            if (def?.stages == null || instance.currentStageIndex < 0 || instance.currentStageIndex >= def.stages.Count) return;
+            HistoricalCinematicStage stage = def.stages[instance.currentStageIndex];
+            IEnumerable<HistoricalCinematicActor> affected = stage.type == "MoveGroupsToAreas"
+                ? (stage.orders ?? new List<HistoricalCinematicMoveOrder>())
+                    .SelectMany(order => ActorsInGroup(instance, order?.groupId))
+                : ActorsForStage(instance, stage);
+            HoldActors(instance, affected);
+            Advance(instance, def);
+        }
+
+        internal void ReleaseAllActors(HistoricalCinematicInstance instance)
+        {
+            if (instance == null || instance.state != HistoricalCinematicState.Running) return;
+            Release(instance);
+            instance.state = HistoricalCinematicState.Aborted;
+            Log.Warning("[RimHistory] HCE actors released by Dev Mode for event '" + instance.eventId + "'.");
+        }
+
+        public static bool IsControlled(Pawn pawn) => pawn != null && Current?.instances?.Any(instance =>
+            instance.state == HistoricalCinematicState.Running
+            && instance.actors?.Any(actor => actor.controlled && actor.pawn == pawn) == true) == true;
+
+        public void AbortForEvent(string eventId, string reason)
+        {
+            HistoricalCinematicInstance instance = instances?.FirstOrDefault(item => item.eventId == eventId
+                && item.state == HistoricalCinematicState.Running);
+            if (instance == null) return;
+            Release(instance);
+            instance.state = HistoricalCinematicState.Aborted;
+            Log.Warning("[RimHistory] HCE for '" + eventId + "' was aborted: " + reason);
+        }
+
+        public override void GameComponentTick()
+        {
+            base.GameComponentTick();
+            if (Find.TickManager == null) return;
+            int now = Find.TickManager.TicksGame;
+            foreach (HistoricalCinematicInstance instance in (instances ?? new List<HistoricalCinematicInstance>())
+                .Where(item => item.state == HistoricalCinematicState.Running).ToList())
+            {
+                if (instance.map == null || instance.map.Disposed || !instance.map.Tile.Valid)
+                {
+                    AbortForEvent(instance.eventId, "the cinematic map is no longer available");
+                    continue;
+                }
+                int delta = instance.lastGameTick < 0 ? 1 : Math.Max(0, now - instance.lastGameTick);
+                instance.lastGameTick = now;
+                if (delta == 0 || now - instance.lastStageCheckTick < UpdateInterval) continue;
+                instance.lastStageCheckTick = now;
+                instance.stageElapsedTicks += Math.Max(UpdateInterval, delta);
+                try { TickInstance(instance); }
+                catch (Exception exception)
+                {
+                    Fail(instance, exception.GetBaseException().Message);
+                }
+            }
+        }
+
+        private void TickInstance(HistoricalCinematicInstance instance)
+        {
+            HistoricalCinematicDef def = DefDatabase<HistoricalCinematicDef>.GetNamedSilentFail(instance.cinematicDefName);
+            if (def?.stages == null || instance.currentStageIndex < 0 || instance.currentStageIndex >= def.stages.Count)
+            {
+                Fail(instance, "cinematic definition or stage index is invalid");
+                return;
+            }
+            HistoricalCinematicStage stage = def.stages[instance.currentStageIndex];
+            if (stage == null) { Fail(instance, "current stage is null"); return; }
+            if (!instance.stageEntered)
+            {
+                instance.stageEntered = true;
+                if (!EnterStage(instance, stage)) return;
+            }
+            else if (stage.type == "MoveToCell" || stage.type == "ReturnActorsToGroups"
+                || stage.type == "MoveGroupsToAreas")
+                EnsureMovementJobs(instance, stage);
+            if (StageComplete(instance, stage)) Advance(instance, def);
+            else if (stage.timeoutTicks > 0 && instance.stageElapsedTicks >= stage.timeoutTicks)
+            {
+                HoldActors(instance, ActorsForStage(instance, stage));
+                Log.Warning("[RimHistory] HCE stage '" + stage.type + "' timed out for event '" + instance.eventId + "'. Continuing.");
+                Advance(instance, def);
+            }
+        }
+
+        private bool EnterStage(HistoricalCinematicInstance instance, HistoricalCinematicStage stage)
+        {
+            switch (stage.type)
+            {
+                case "RegisterActors":
+                    return true;
+                case "MoveGroupsToAreas":
+                    foreach (HistoricalCinematicMoveOrder order in stage.orders ?? new List<HistoricalCinematicMoveOrder>())
+                        MoveActorsToArea(instance, ActorsInGroup(instance, order?.groupId), order);
+                    return true;
+                case "FaceDirection":
+                    Rot4 rotation = ParseDirection(stage.direction);
+                    foreach (HistoricalCinematicActor actor in ActorsForStage(instance, stage))
+                        if (CanAct(actor, instance.map)) { Hold(actor); actor.pawn.Rotation = rotation; }
+                    return true;
+                case "Wait":
+                    HoldActors(instance, ActorsForStage(instance, stage));
+                    return true;
+                case "HoldPosition":
+                    HoldActors(instance, ActorsForStage(instance, stage));
+                    return true;
+                case "MoveToCell":
+                    HistoricalCinematicActor selected = Actor(instance, stage.actorId);
+                    if (selected == null || !TryResolveCell(instance, stage, out IntVec3 destination))
+                    { Log.Warning("[RimHistory] HCE could not resolve MoveToCell target for actor '" + stage.actorId + "'."); return true; }
+                    SetDestination(selected, destination, instance.map);
+                    return true;
+                case "FaceActor":
+                    HistoricalCinematicActor faceActor = Actor(instance, stage.actorId);
+                    HistoricalCinematicActor target = Actor(instance, stage.targetActorId);
+                    if (faceActor != null && target != null && CanAct(faceActor, instance.map) && CanAct(target, instance.map))
+                    {
+                        Hold(faceActor);
+                        faceActor.pawn.Rotation = Facing(faceActor.pawn.Position, target.pawn.Position);
+                    }
+                    return true;
+                case "ReturnActorsToGroups":
+                    foreach (HistoricalCinematicActor returning in ActorsForStage(instance, stage))
+                        if (returning.homeCell.IsValid) SetDestination(returning, returning.homeCell, instance.map);
+                    return true;
+                case "ReleaseAI":
+                    Release(instance);
+                    instance.state = HistoricalCinematicState.Completed;
+                    Log.Message("[RimHistory] HCE for event '" + instance.eventId + "' completed and released its actors.");
+                    return true;
+                default:
+                    Fail(instance, "unsupported stage type '" + stage.type + "'");
+                    return false;
+            }
+        }
+
+        private bool StageComplete(HistoricalCinematicInstance instance, HistoricalCinematicStage stage)
+        {
+            if (stage.type == "Wait") return instance.stageElapsedTicks >= Math.Max(0, stage.durationTicks);
+            if (stage.type == "ReleaseAI") return true;
+            if (stage.type != "MoveGroupsToAreas" && stage.type != "MoveToCell" && stage.type != "ReturnActorsToGroups")
+                return true;
+            IEnumerable<HistoricalCinematicActor> movingActors = stage.type == "MoveGroupsToAreas"
+                ? (stage.orders ?? new List<HistoricalCinematicMoveOrder>())
+                    .SelectMany(order => ActorsInGroup(instance, order?.groupId))
+                : ActorsForStage(instance, stage);
+            return movingActors.Where(actor => CanAct(actor, instance.map))
+                .All(actor => actor.targetCell.IsValid && actor.pawn.Position == actor.targetCell
+                    && (actor.pawn.pather == null || !actor.pawn.pather.Moving));
+        }
+
+        private void Advance(HistoricalCinematicInstance instance, HistoricalCinematicDef def)
+        {
+            if (instance.state != HistoricalCinematicState.Running) return;
+            instance.currentStageIndex++;
+            instance.stageEntered = false;
+            instance.stageElapsedTicks = 0;
+            if (instance.currentStageIndex >= def.stages.Count)
+            {
+                Release(instance);
+                instance.state = HistoricalCinematicState.Completed;
+            }
+        }
+
+        private static IEnumerable<HistoricalCinematicActor> ActorsForStage(HistoricalCinematicInstance instance,
+            HistoricalCinematicStage stage)
+        {
+            if (stage == null) return Enumerable.Empty<HistoricalCinematicActor>();
+            if (!string.IsNullOrEmpty(stage.actorId)) return instance.actors.Where(actor => actor.actorId == stage.actorId);
+            if (!string.IsNullOrEmpty(stage.groupId)) return instance.actors.Where(actor => actor.groupId == stage.groupId);
+            if (stage.actorIds != null && stage.actorIds.Count > 0)
+                return instance.actors.Where(actor => stage.actorIds.Contains(actor.actorId));
+            return stage.type == "ReleaseAI" || stage.type == "Wait" ? instance.actors : Enumerable.Empty<HistoricalCinematicActor>();
+        }
+
+        private static IEnumerable<HistoricalCinematicActor> ActorsInGroup(HistoricalCinematicInstance instance, string groupId) =>
+            instance.actors.Where(actor => actor.groupId == groupId);
+
+        private static void EnsureMovementJobs(HistoricalCinematicInstance instance, HistoricalCinematicStage stage)
+        {
+            IEnumerable<HistoricalCinematicActor> actors = stage.type == "MoveGroupsToAreas"
+                ? (stage.orders ?? new List<HistoricalCinematicMoveOrder>())
+                    .SelectMany(order => ActorsInGroup(instance, order?.groupId))
+                : ActorsForStage(instance, stage);
+            foreach (HistoricalCinematicActor actor in actors.Where(actor => CanAct(actor, instance.map)
+                && actor.targetCell.IsValid && actor.pawn.Position != actor.targetCell
+                && actor.pawn.jobs?.curJob?.def != JobDefOf.Goto))
+                SetDestination(actor, actor.targetCell, instance.map);
+        }
+
+        private static HistoricalCinematicActor Actor(HistoricalCinematicInstance instance, string actorId) =>
+            instance.actors.FirstOrDefault(actor => actor.actorId == actorId);
+
+        private static bool CanAct(HistoricalCinematicActor actor, Map map) => actor?.pawn != null
+            && !actor.pawn.Dead && !actor.pawn.Destroyed && !actor.pawn.Downed && actor.pawn.Spawned
+            && actor.pawn.Map == map;
+
+        private static void MoveActorsToArea(HistoricalCinematicInstance instance,
+            IEnumerable<HistoricalCinematicActor> actors, HistoricalCinematicMoveOrder order)
+        {
+            EasternZhouLocalTerrainLayoutWorldComponent templates = Find.World?
+                .GetComponent<EasternZhouLocalTerrainLayoutWorldComponent>();
+            if (templates == null || order == null) return;
+            List<IntVec3> cells;
+            if (!string.IsNullOrWhiteSpace(order.areaMarkerId))
+                cells = templates.GetZoneCells(instance.map, order.areaMarkerId);
+            else if (order.minX >= 0 && order.maxX >= order.minX && order.minZ >= 0 && order.maxZ >= order.minZ
+                && templates.TryMapTemplateCell(instance.map, new IntVec3(order.minX, 0, order.minZ), out IntVec3 min)
+                && templates.TryMapTemplateCell(instance.map, new IntVec3(order.maxX, 0, order.maxZ), out IntVec3 max))
+                cells = instance.map.AllCells.Where(cell => cell.x >= min.x && cell.x <= max.x
+                    && cell.z >= min.z && cell.z <= max.z).ToList();
+            else
+            {
+                Log.Warning("[RimHistory] HCE move order for group '" + order.groupId + "' has no valid area.");
+                return;
+            }
+            cells = cells.Where(cell => cell.InBounds(instance.map) && cell.Standable(instance.map)
+                && cell.GetEdifice(instance.map) == null).ToList();
+            if (cells.Count == 0)
+            {
+                Log.Warning("[RimHistory] HCE area for group '" + order.groupId + "' has no usable cells.");
+                return;
+            }
+            HashSet<IntVec3> assigned = new HashSet<IntVec3>();
+            foreach (HistoricalCinematicActor actor in actors.Where(actor => CanAct(actor, instance.map)))
+            {
+                List<IntVec3> candidates = cells.Where(cell => !assigned.Contains(cell)
+                    && instance.map.reachability.CanReach(actor.pawn.Position, cell, PathEndMode.OnCell,
+                        TraverseParms.For(actor.pawn, Danger.Deadly))).ToList();
+                if (candidates.Count == 0) candidates = cells.Where(cell => !assigned.Contains(cell)).ToList();
+                if (candidates.Count == 0) candidates = cells;
+                IntVec3 target = candidates.RandomElement();
+                assigned.Add(target);
+                SetDestination(actor, target, instance.map);
+            }
+        }
+
+        private static void SetDestination(HistoricalCinematicActor actor, IntVec3 target, Map map)
+        {
+            if (!CanAct(actor, map) || !target.InBounds(map) || !target.Standable(map)) return;
+            actor.targetCell = target;
+            actor.holding = false;
+            if (actor.pawn.Position == target) { Hold(actor); return; }
+            actor.pawn.jobs?.StopAll(false, true);
+            actor.pawn.pather?.StopDead();
+            actor.pawn.jobs?.TryTakeOrderedJob(JobMaker.MakeJob(JobDefOf.Goto, target), JobTag.Misc);
+        }
+
+        private static void HoldActors(HistoricalCinematicInstance instance, IEnumerable<HistoricalCinematicActor> actors)
+        {
+            foreach (HistoricalCinematicActor actor in actors.Where(actor => CanAct(actor, instance.map))) Hold(actor);
+        }
+
+        private static void Hold(HistoricalCinematicActor actor)
+        {
+            actor.pawn.jobs?.StopAll(false, true);
+            actor.pawn.pather?.StopDead();
+            actor.holding = true;
+        }
+
+        private static bool TryResolveCell(HistoricalCinematicInstance instance, HistoricalCinematicStage stage,
+            out IntVec3 cell)
+        {
+            cell = IntVec3.Invalid;
+            if (stage.targetX < 0 || stage.targetZ < 0) return false;
+            EasternZhouLocalTerrainLayoutWorldComponent templates = Find.World?
+                .GetComponent<EasternZhouLocalTerrainLayoutWorldComponent>();
+            if (templates == null || !templates.TryMapTemplateCell(instance.map,
+                new IntVec3(stage.targetX, 0, stage.targetZ), out IntVec3 center)) return false;
+            cell = instance.map.AllCells.Where(candidate => candidate.DistanceToSquared(center) <= 144
+                    && candidate.Standable(instance.map) && candidate.GetEdifice(instance.map) == null)
+                .OrderBy(candidate => candidate.DistanceToSquared(center))
+                .DefaultIfEmpty(IntVec3.Invalid).First();
+            return cell.IsValid;
+        }
+
+        private static Rot4 ParseDirection(string direction) => direction == "North" ? Rot4.North
+            : direction == "South" ? Rot4.South : direction == "West" ? Rot4.West : Rot4.East;
+
+        private static Rot4 Facing(IntVec3 from, IntVec3 to)
+        {
+            int dx = to.x - from.x;
+            int dz = to.z - from.z;
+            return Math.Abs(dx) > Math.Abs(dz) ? (dx >= 0 ? Rot4.East : Rot4.West)
+                : (dz >= 0 ? Rot4.North : Rot4.South);
+        }
+
+        private void Fail(HistoricalCinematicInstance instance, string reason)
+        {
+            Release(instance);
+            instance.state = HistoricalCinematicState.Failed;
+            Log.Error("[RimHistory] HCE for event '" + instance.eventId + "' failed: " + reason
+                + ". The original battle flow will continue.");
+        }
+
+        private static void Release(HistoricalCinematicInstance instance)
+        {
+            foreach (HistoricalCinematicActor actor in instance.actors ?? new List<HistoricalCinematicActor>())
+            {
+                if (actor == null) continue;
+                if (actor.pawn != null && !actor.pawn.Destroyed && actor.pawn.jobs?.curJob?.def == JobDefOf.Goto)
+                {
+                    actor.pawn.jobs.StopAll(false, true);
+                    actor.pawn.pather?.StopDead();
+                }
+                actor.controlled = false;
+            }
+            if (instance.isPreview) CleanupPreview(instance);
+        }
+
+        private static bool IsPreviewCellUsable(Map map, IntVec3 cell) => cell.InBounds(map)
+            && cell.Standable(map) && cell.GetEdifice(map) == null
+            && !map.thingGrid.ThingsListAt(cell).Any(thing => thing is Pawn
+                || thing.def.passability == Traversability.Impassable);
+
+        private static IntVec3 TakeRandomCell(List<IntVec3> cells)
+        {
+            int index = Rand.Range(0, cells.Count);
+            IntVec3 cell = cells[index];
+            cells.RemoveAt(index);
+            return cell;
+        }
+
+        private static void CleanupPreview(HistoricalCinematicInstance instance)
+        {
+            foreach (Pawn pawn in instance.previewPawns ?? new List<Pawn>())
+                if (pawn != null && !pawn.Destroyed) pawn.Destroy(DestroyMode.Vanish);
+            instance.previewPawns?.Clear();
+            instance.previewFactions?.Clear();
+            instance.actors?.Clear();
+        }
+
+        private static void RegisterActors(HistoricalCinematicInstance cinematic,
+            HistoricalEventInstance historicalEvent, HistoricalEventDef eventDef)
+        {
+            foreach (HistoricalArmyRuntime army in historicalEvent.armies ?? new List<HistoricalArmyRuntime>())
+            {
+                HistoricalArmyDef armyDef = eventDef.armies?.FirstOrDefault(def => def.armyId == army.armyId);
+                foreach (Pawn pawn in army.members ?? new List<Pawn>())
+                {
+                    if (pawn == null || cinematic.actors.Any(actor => actor.pawn == pawn)) continue;
+                    string actorId = pawn == army.faction?.leader && !string.IsNullOrEmpty(armyDef?.cinematicLeaderActorId)
+                        ? armyDef.cinematicLeaderActorId : army.armyId + "_" + pawn.thingIDNumber;
+                    HistoricalCharacterDef characterDef = eventDef.historicalCharacters?.FirstOrDefault(def =>
+                        historicalEvent.historicalCharacters?.Any(record => record.uniqueId == def.uniqueId && record.pawn == pawn) == true);
+                    if (!string.IsNullOrEmpty(characterDef?.cinematicActorId)) actorId = characterDef.cinematicActorId;
+                    cinematic.actors.Add(new HistoricalCinematicActor
+                    {
+                        actorId = actorId,
+                        groupId = army.armyId,
+                        pawn = pawn,
+                        homeCell = pawn.Position,
+                        targetCell = IntVec3.Invalid
+                    });
+                }
+            }
+        }
+    }
+}

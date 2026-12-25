@@ -14,6 +14,7 @@ namespace RimHistory.Core
         public bool useExistingWorldFaction;
         public string spawnZoneMarkerId;
         public string exitZoneMarkerId;
+        public string cinematicLeaderActorId;
         public List<HistoricalArmyPawnGroup> pawnGroups = new List<HistoricalArmyPawnGroup>();
         public bool reinforcementsEnabled;
         public string reinforcementSpawnZoneMarkerId;
@@ -121,6 +122,7 @@ namespace RimHistory.Core
         public FactionDef factionDef;
         public PawnKindDef pawnKindDef;
         public string spawnMarkerId;
+        public string cinematicActorId;
         public bool spawnAtRearOfArmy;
         public List<HistoricalSkillEntry> skills = new List<HistoricalSkillEntry>();
         public List<HistoricalTraitEntry> traits = new List<HistoricalTraitEntry>();

@@ -73,6 +73,7 @@
     <useExistingWorldFaction>true</useExistingWorldFaction>
     <spawnZoneMarkerId>lishan_army_init_zhou</spawnZoneMarkerId>
     <exitZoneMarkerId>lishan_army_leave_zhou</exitZoneMarkerId>
+    <cinematicLeaderActorId>RoyalLeader</cinematicLeaderActorId>
     <pawnGroups>
       <li>
         <pawnKindDef>HR_EZ_CommonInfantry</pawnKindDef>
@@ -120,6 +121,7 @@
     <useExistingWorldFaction>false</useExistingWorldFaction>
     <spawnZoneMarkerId>lishan_army_init_quanrong</spawnZoneMarkerId>
     <exitZoneMarkerId>lishan_army_leave_quanrong</exitZoneMarkerId>
+    <cinematicLeaderActorId>CoalitionLeader</cinematicLeaderActorId>
     <pawnGroups>
       <li>
         <pawnKindDef>HR_EZ_CommonInfantry</pawnKindDef>
@@ -204,6 +206,7 @@
     <factionDef>Faction_Royal</factionDef>
     <pawnKindDef>HR_EZ_HistoricalRuler</pawnKindDef>
     <spawnMarkerId>lishan_king_zhou</spawnMarkerId>
+    <cinematicActorId>RoyalLeader</cinematicActorId>
     <spawnAtRearOfArmy>true</spawnAtRearOfArmy>
     <equipment>
       <li><thingDef>MeleeWeapon_Gladius</thingDef><stuffDef>HR_HistoricalBronze</stuffDef><slot>Weapon</slot></li>
