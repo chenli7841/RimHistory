@@ -25,6 +25,7 @@ namespace RimHistory.Core
 
     public sealed class HistoricalCinematicStage
     {
+        public string stageId;
         public string type;
         public string groupId;
         public string actorId;
@@ -35,6 +36,11 @@ namespace RimHistory.Core
         public int targetZ = -1;
         public int durationTicks;
         public int timeoutTicks = 3600;
+        public string dialogueDef;
+        public string text;
+        public string title;
+        public string textKey;
+        public string speechBubbleText;
         public bool holdOnArrival = true;
         public bool releaseAll;
         public List<string> actorIds = new List<string>();

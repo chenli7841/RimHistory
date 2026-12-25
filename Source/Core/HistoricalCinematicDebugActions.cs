@@ -6,6 +6,34 @@ namespace RimHistory.Core
 {
     public static class HistoricalCinematicDebugActions
     {
+        [DebugAction("HCE", "Preview Lishan historical dialogue")]
+        public static void PreviewLishanDialogue()
+        {
+            HistoricalCinematicManager manager = HistoricalCinematicManager.Current;
+            if (manager != null && !manager.TryStartDialoguePreview("HCE_Lishan_PreBattleDialogue", out string error))
+                Log.Warning("[RimHistory] Could not preview dialogue: " + error);
+        }
+
+        [DebugAction("HCE", "Inspect dialogue state")]
+        public static void InspectDialogueState()
+        {
+            HistoricalCinematicInstance instance = HistoricalCinematicManager.Current?.ActiveDialogueInstance;
+            HistoricalDialoguePlayback playback = instance?.dialoguePlayback;
+            if (playback == null) { Log.Message("[RimHistory] No active dialogue."); return; }
+            Log.Message("[RimHistory] Dialogue=" + playback.dialogueDefName + " line="
+                + (playback.currentLineIndex + 1) + "/" + playback.LineCount + " speaker="
+                + playback.CurrentLine?.speakerActorId + " state=" + playback.state + " auto="
+                + playback.autoAdvance + " paused=" + playback.dialoguePaused + " remaining="
+                + playback.remainingHoldTime.ToString("0.0") + "s.");
+        }
+
+        [DebugAction("HCE", "Advance dialogue line")]
+        public static void AdvanceDialogueLine() =>
+            HistoricalCinematicManager.Current?.ActiveDialogueInstance?.dialoguePlayback?.RevealOrAdvance();
+
+        [DebugAction("HCE", "Toggle dialogue speech bubbles")]
+        public static void ToggleDialogueSpeechBubbles() => HistoricalCinematicManager.Current?.ToggleSpeechBubbles();
+
         [DebugAction("HCE", "Start Lishan cinematic preview")]
         public static void StartLishanPreview()
         {

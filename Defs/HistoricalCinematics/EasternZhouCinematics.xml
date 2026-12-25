@@ -5,9 +5,11 @@
     <eventId>HE_LishanBattle</eventId>
     <stages>
       <li>
+        <stageId>register-actors</stageId>
         <type>RegisterActors</type>
       </li>
       <li>
+        <stageId>both-armies-assemble</stageId>
         <type>MoveGroupsToAreas</type>
         <timeoutTicks>3600</timeoutTicks>
         <orders>
@@ -15,31 +17,34 @@
           <li><groupId>lishan_quanrong</groupId><areaMarkerId>lishan_army_init_quanrong</areaMarkerId></li>
         </orders>
       </li>
-      <li><type>FaceDirection</type><groupId>lishan_zhou</groupId><direction>West</direction></li>
-      <li><type>FaceDirection</type><groupId>lishan_quanrong</groupId><direction>East</direction></li>
-      <li><type>Wait</type><durationTicks>600</durationTicks></li>
+      <li><stageId>zhou-army-faces-west</stageId><type>FaceDirection</type><groupId>lishan_zhou</groupId><direction>West</direction></li>
+      <li><stageId>quanrong-army-faces-east</stageId><type>FaceDirection</type><groupId>lishan_quanrong</groupId><direction>East</direction></li>
+      <li><stageId>pre-talk-pause</stageId><type>Wait</type><durationTicks>600</durationTicks></li>
       <li>
+        <stageId>zhou-leader-approaches</stageId>
         <type>MoveToCell</type>
         <actorId>RoyalLeader</actorId>
         <targetX>27</targetX><targetZ>23</targetZ>
         <timeoutTicks>1800</timeoutTicks>
       </li>
       <li>
+        <stageId>coalition-leader-approaches</stageId>
         <type>MoveToCell</type>
         <actorId>CoalitionLeader</actorId>
         <targetX>37</targetX><targetZ>23</targetZ>
         <timeoutTicks>1800</timeoutTicks>
       </li>
-      <li><type>FaceActor</type><actorId>RoyalLeader</actorId><targetActorId>CoalitionLeader</targetActorId></li>
-      <li><type>FaceActor</type><actorId>CoalitionLeader</actorId><targetActorId>RoyalLeader</targetActorId></li>
-      <li><type>Wait</type><durationTicks>600</durationTicks></li>
+      <li><stageId>zhou-leader-faces-coalition</stageId><type>FaceActor</type><actorId>RoyalLeader</actorId><targetActorId>CoalitionLeader</targetActorId></li>
+      <li><stageId>coalition-leader-faces-zhou</stageId><type>FaceActor</type><actorId>CoalitionLeader</actorId><targetActorId>RoyalLeader</targetActorId></li>
+      <li><stageId>pre-battle-dialogue</stageId><type>Dialogue</type><dialogueDef>HCE_Lishan_PreBattleDialogue</dialogueDef></li>
       <li>
+        <stageId>leaders-return</stageId>
         <type>ReturnActorsToGroups</type>
         <timeoutTicks>1800</timeoutTicks>
         <actorIds><li>RoyalLeader</li><li>CoalitionLeader</li></actorIds>
       </li>
-      <li><type>Wait</type><durationTicks>300</durationTicks></li>
-      <li><type>ReleaseAI</type><releaseAll>true</releaseAll></li>
+      <li><stageId>battle-readiness-pause</stageId><type>Wait</type><durationTicks>300</durationTicks></li>
+      <li><stageId>release-to-battle</stageId><type>ReleaseAI</type><releaseAll>true</releaseAll></li>
     </stages>
   </RimHistory.Core.HistoricalCinematicDef>
 </Defs>

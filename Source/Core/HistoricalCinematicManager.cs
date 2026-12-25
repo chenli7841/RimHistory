@@ -3,6 +3,7 @@ using RimWorld.Planet;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using UnityEngine;
 using Verse;
 using Verse.AI;
 
@@ -48,14 +49,17 @@ namespace RimHistory.Core
         public Map map;
         public HistoricalCinematicState state = HistoricalCinematicState.Pending;
         public int currentStageIndex;
+        public string currentStageId;
         public bool stageEntered;
         public int stageElapsedTicks;
         public int lastGameTick = -1;
         public int lastStageCheckTick = -1;
         public bool isPreview;
+        public bool isDialoguePreview;
         public List<HistoricalCinematicActor> actors = new List<HistoricalCinematicActor>();
         public List<Pawn> previewPawns = new List<Pawn>();
         public List<Faction> previewFactions = new List<Faction>();
+        public HistoricalDialoguePlayback dialoguePlayback;
 
         public void ExposeData()
         {
@@ -65,14 +69,17 @@ namespace RimHistory.Core
             Scribe_References.Look(ref map, "map");
             Scribe_Values.Look(ref state, "state", HistoricalCinematicState.Pending);
             Scribe_Values.Look(ref currentStageIndex, "currentStageIndex", 0);
+            Scribe_Values.Look(ref currentStageId, "currentStageId");
             Scribe_Values.Look(ref stageEntered, "stageEntered", false);
             Scribe_Values.Look(ref stageElapsedTicks, "stageElapsedTicks", 0);
             Scribe_Values.Look(ref lastGameTick, "lastGameTick", -1);
             Scribe_Values.Look(ref lastStageCheckTick, "lastStageCheckTick", -1);
             Scribe_Values.Look(ref isPreview, "isPreview", false);
+            Scribe_Values.Look(ref isDialoguePreview, "isDialoguePreview", false);
             Scribe_Collections.Look(ref actors, "actors", LookMode.Deep);
             Scribe_Collections.Look(ref previewPawns, "previewPawns", LookMode.Reference);
             Scribe_Collections.Look(ref previewFactions, "previewFactions", LookMode.Reference);
+            Scribe_Deep.Look(ref dialoguePlayback, "dialoguePlayback");
             if (Scribe.mode == LoadSaveMode.PostLoadInit)
             {
                 actors = actors ?? new List<HistoricalCinematicActor>();
@@ -90,6 +97,8 @@ namespace RimHistory.Core
     {
         private const int UpdateInterval = 30;
         private List<HistoricalCinematicInstance> instances = new List<HistoricalCinematicInstance>();
+        private HistoricalDialogueWindow dialogueWindow;
+        private bool speechBubblesEnabled = true;
         public static HistoricalCinematicManager Current => Verse.Current.Game?.GetComponent<HistoricalCinematicManager>();
 
         public HistoricalCinematicManager(Game game) { }
@@ -100,8 +109,33 @@ namespace RimHistory.Core
             Scribe_Collections.Look(ref instances, "historicalCinematicInstances", LookMode.Deep);
             if (Scribe.mode == LoadSaveMode.PostLoadInit)
             {
+                dialogueWindow = null;
                 instances = instances ?? new List<HistoricalCinematicInstance>();
                 instances.RemoveAll(instance => instance == null || string.IsNullOrWhiteSpace(instance.eventId));
+                foreach (HistoricalCinematicInstance instance in instances)
+                {
+                    HistoricalCinematicDef def = DefDatabase<HistoricalCinematicDef>.GetNamedSilentFail(instance.cinematicDefName);
+                    if (def?.stages == null || string.IsNullOrWhiteSpace(instance.currentStageId)) continue;
+                    int stableIndex = def.stages.FindIndex(stage => stage?.stageId == instance.currentStageId);
+                    if (stableIndex >= 0) instance.currentStageIndex = stableIndex;
+                    else if (instance.state == HistoricalCinematicState.Running)
+                    {
+                        instance.stageEntered = false;
+                        instance.stageElapsedTicks = 0;
+                    }
+                }
+                foreach (HistoricalCinematicInstance instance in instances.Where(item => item.state == HistoricalCinematicState.Running
+                    && string.IsNullOrWhiteSpace(item.currentStageId) && item.dialoguePlayback == null))
+                {
+                    HistoricalCinematicDef def = DefDatabase<HistoricalCinematicDef>.GetNamedSilentFail(instance.cinematicDefName);
+                    if (def?.stages != null && instance.currentStageIndex >= 0 && instance.currentStageIndex < def.stages.Count
+                        && (def.stages[instance.currentStageIndex]?.type == "Dialogue"
+                            || def.stages[instance.currentStageIndex]?.type == "ShowNarration"))
+                    {
+                        instance.stageEntered = false;
+                        instance.stageElapsedTicks = 0;
+                    }
+                }
             }
         }
 
@@ -254,6 +288,32 @@ namespace RimHistory.Core
             }
         }
 
+        public bool TryStartDialoguePreview(string dialogueDefName, out string error)
+        {
+            error = null;
+            HistoricalDialogueDef def = DefDatabase<HistoricalDialogueDef>.GetNamedSilentFail(dialogueDefName);
+            if (def == null || def.lines == null || def.lines.Count == 0)
+            { error = "dialogue definition is unavailable or empty."; return false; }
+            if (ActiveDialogueInstance != null)
+            { error = "another dialogue is already active."; return false; }
+            HistoricalCinematicInstance preview = new HistoricalCinematicInstance
+            {
+                eventId = "dialogue-preview:" + def.defName + ":" + (Find.TickManager?.TicksGame ?? 0),
+                map = Find.CurrentMap,
+                targetTileId = Find.CurrentMap?.Tile.Valid == true ? (int)Find.CurrentMap.Tile : -1,
+                state = HistoricalCinematicState.Running,
+                isDialoguePreview = true,
+                dialoguePlayback = HistoricalDialoguePlayback.FromDef(def)
+            };
+            preview.dialoguePlayback.ignoreMissingSpeakers = true;
+            instances = instances ?? new List<HistoricalCinematicInstance>();
+            instances.Add(preview);
+            HistoricalDialogueController.NotifyStarted(preview.eventId, preview.dialoguePlayback);
+            return true;
+        }
+
+        public void ToggleSpeechBubbles() => speechBubblesEnabled = !speechBubblesEnabled;
+
         public bool IsRunning(string eventId) => instances?.Any(instance => instance.eventId == eventId
             && instance.state == HistoricalCinematicState.Running) == true;
 
@@ -267,6 +327,7 @@ namespace RimHistory.Core
             HistoricalCinematicDef def = DefDatabase<HistoricalCinematicDef>.GetNamedSilentFail(instance.cinematicDefName);
             if (def?.stages == null || instance.currentStageIndex < 0 || instance.currentStageIndex >= def.stages.Count) return;
             HistoricalCinematicStage stage = def.stages[instance.currentStageIndex];
+            if (stage.type == "Dialogue" || stage.type == "ShowNarration") instance.dialoguePlayback?.Skip();
             IEnumerable<HistoricalCinematicActor> affected = stage.type == "MoveGroupsToAreas"
                 ? (stage.orders ?? new List<HistoricalCinematicMoveOrder>())
                     .SelectMany(order => ActorsInGroup(instance, order?.groupId))
@@ -305,6 +366,7 @@ namespace RimHistory.Core
             foreach (HistoricalCinematicInstance instance in (instances ?? new List<HistoricalCinematicInstance>())
                 .Where(item => item.state == HistoricalCinematicState.Running).ToList())
             {
+                if (instance.isDialoguePreview) continue;
                 if (instance.map == null || instance.map.Disposed || !instance.map.Tile.Valid)
                 {
                     AbortForEvent(instance.eventId, "the cinematic map is no longer available");
@@ -323,6 +385,93 @@ namespace RimHistory.Core
             }
         }
 
+        public override void GameComponentUpdate()
+        {
+            base.GameComponentUpdate();
+            bool gamePaused = Find.TickManager?.Paused == true;
+            float frameSeconds = Time.unscaledDeltaTime;
+            foreach (HistoricalCinematicInstance instance in (instances ?? new List<HistoricalCinematicInstance>())
+                .Where(item => item.state == HistoricalCinematicState.Running && item.dialoguePlayback != null
+                    && !item.dialoguePlayback.dialogueCompleted).ToList())
+            {
+                if (!instance.dialoguePlayback.ignoreMissingSpeakers) SkipMissingRequiredSpeakers(instance);
+                if (!gamePaused) instance.dialoguePlayback?.Update(frameSeconds);
+                if (instance.isDialoguePreview && instance.dialoguePlayback?.dialogueCompleted == true)
+                    instance.state = HistoricalCinematicState.Completed;
+            }
+            EnsureDialogueWindow();
+        }
+
+        public HistoricalCinematicInstance ActiveDialogueInstance => (instances ?? new List<HistoricalCinematicInstance>())
+            .Where(instance => instance.state == HistoricalCinematicState.Running
+                && instance.dialoguePlayback != null && !instance.dialoguePlayback.dialogueCompleted)
+            .OrderByDescending(instance => instance.map == Find.CurrentMap).FirstOrDefault();
+
+        internal Pawn GetActorPawn(HistoricalCinematicInstance instance, string actorId)
+        {
+            HistoricalCinematicActor actor = instance?.actors?.FirstOrDefault(item => item.actorId == actorId);
+            Pawn pawn = actor?.pawn;
+            return pawn != null && !pawn.Dead && !pawn.Destroyed && !pawn.Downed
+                && pawn.Spawned && pawn.Map == instance.map ? pawn : null;
+        }
+
+        internal HistoricalCinematicActor GetActor(HistoricalCinematicInstance instance, string actorId) =>
+            instance?.actors?.FirstOrDefault(item => item.actorId == actorId);
+
+        internal void DialogueWindowClosed(HistoricalDialogueWindow window)
+        {
+            if (dialogueWindow == window) dialogueWindow = null;
+        }
+
+        private void EnsureDialogueWindow()
+        {
+            HistoricalCinematicInstance active = ActiveDialogueInstance;
+            bool shouldShow = active?.dialoguePlayback.showPanel == true && active.map == Find.CurrentMap;
+            if (!shouldShow)
+            {
+                if (dialogueWindow != null) dialogueWindow.Close(false);
+                return;
+            }
+            if (dialogueWindow == null)
+            {
+                dialogueWindow = new HistoricalDialogueWindow(active.eventId);
+                Find.WindowStack.Add(dialogueWindow);
+            }
+            else if (dialogueWindow.EventId != active.eventId)
+            {
+                dialogueWindow.Close(false);
+                dialogueWindow = new HistoricalDialogueWindow(active.eventId);
+                Find.WindowStack.Add(dialogueWindow);
+            }
+        }
+
+        private void SkipMissingRequiredSpeakers(HistoricalCinematicInstance instance)
+        {
+            HistoricalDialoguePlayback playback = instance.dialoguePlayback;
+            for (int i = 0; i < 10 && playback != null && !playback.dialogueCompleted; i++)
+            {
+                HistoricalDialogueLine line = playback.CurrentLine;
+                if (line == null || !line.requireSpeaker || GetActorPawn(instance, line.speakerActorId) != null) return;
+                Log.Warning("[RimHistory] Skipping dialogue line '" + line.lineId + "' because required speaker '"
+                    + line.speakerActorId + "' is missing.");
+                playback.SkipCurrentLine();
+            }
+        }
+
+        private static void StartDialogue(HistoricalCinematicInstance instance, HistoricalDialoguePlayback playback)
+        {
+            playback.ownerEventId = instance.eventId;
+            instance.dialoguePlayback = playback;
+            if (playback.LineCount <= 0)
+            {
+                playback.dialogueCompleted = true;
+                playback.state = HistoricalDialoguePlaybackState.Completed;
+                Log.Warning("[RimHistory] Empty dialogue was skipped for event '" + instance.eventId + "'.");
+                return;
+            }
+            HistoricalDialogueController.NotifyStarted(instance.eventId, playback);
+        }
+
         private void TickInstance(HistoricalCinematicInstance instance)
         {
             HistoricalCinematicDef def = DefDatabase<HistoricalCinematicDef>.GetNamedSilentFail(instance.cinematicDefName);
@@ -333,6 +482,7 @@ namespace RimHistory.Core
             }
             HistoricalCinematicStage stage = def.stages[instance.currentStageIndex];
             if (stage == null) { Fail(instance, "current stage is null"); return; }
+            instance.currentStageId = stage.stageId;
             if (!instance.stageEntered)
             {
                 instance.stageEntered = true;
@@ -386,6 +536,28 @@ namespace RimHistory.Core
                         faceActor.pawn.Rotation = Facing(faceActor.pawn.Position, target.pawn.Position);
                     }
                     return true;
+                case "Dialogue":
+                    HistoricalDialogueDef dialogue = DefDatabase<HistoricalDialogueDef>.GetNamedSilentFail(stage.dialogueDef);
+                    if (dialogue == null)
+                    {
+                        Log.Error("[RimHistory] HCE dialogue definition '" + stage.dialogueDef + "' was not found.");
+                        StartDialogue(instance, HistoricalDialoguePlayback.Narration("", "", 0));
+                        return true;
+                    }
+                    StartDialogue(instance, HistoricalDialoguePlayback.FromDef(dialogue));
+                    return true;
+                case "ShowNarration":
+                    string narration = !string.IsNullOrWhiteSpace(stage.textKey)
+                        ? stage.textKey.Translate().ToString() : stage.text;
+                    StartDialogue(instance, HistoricalDialoguePlayback.Narration(stage.title, narration, stage.durationTicks));
+                    return true;
+                case "ShowSpeechBubble":
+                    string bubbleText = !string.IsNullOrWhiteSpace(stage.speechBubbleText)
+                        ? stage.speechBubbleText
+                        : !string.IsNullOrWhiteSpace(stage.textKey) ? stage.textKey.Translate().ToString() : stage.text;
+                    ShowSpeechBubbleForActor(instance, stage.actorId, bubbleText,
+                        stage.durationTicks);
+                    return true;
                 case "ReturnActorsToGroups":
                     foreach (HistoricalCinematicActor returning in ActorsForStage(instance, stage))
                         if (returning.homeCell.IsValid) SetDestination(returning, returning.homeCell, instance.map);
@@ -404,6 +576,9 @@ namespace RimHistory.Core
         private bool StageComplete(HistoricalCinematicInstance instance, HistoricalCinematicStage stage)
         {
             if (stage.type == "Wait") return instance.stageElapsedTicks >= Math.Max(0, stage.durationTicks);
+            if (stage.type == "Dialogue" || stage.type == "ShowNarration")
+                return instance.dialoguePlayback?.dialogueCompleted == true;
+            if (stage.type == "ShowSpeechBubble") return instance.stageElapsedTicks >= Math.Max(0, stage.durationTicks);
             if (stage.type == "ReleaseAI") return true;
             if (stage.type != "MoveGroupsToAreas" && stage.type != "MoveToCell" && stage.type != "ReturnActorsToGroups")
                 return true;
@@ -420,6 +595,7 @@ namespace RimHistory.Core
         {
             if (instance.state != HistoricalCinematicState.Running) return;
             instance.currentStageIndex++;
+            instance.currentStageId = null;
             instance.stageEntered = false;
             instance.stageElapsedTicks = 0;
             if (instance.currentStageIndex >= def.stages.Count)
@@ -562,6 +738,12 @@ namespace RimHistory.Core
 
         private static void Release(HistoricalCinematicInstance instance)
         {
+            if (instance.dialoguePlayback != null && !instance.dialoguePlayback.dialogueCompleted)
+            {
+                instance.dialoguePlayback.dialogueCompleted = true;
+                instance.dialoguePlayback.state = HistoricalDialoguePlaybackState.Aborted;
+                HistoricalDialogueController.NotifyAborted(instance.eventId);
+            }
             foreach (HistoricalCinematicActor actor in instance.actors ?? new List<HistoricalCinematicActor>())
             {
                 if (actor == null) continue;
@@ -595,6 +777,32 @@ namespace RimHistory.Core
             instance.previewPawns?.Clear();
             instance.previewFactions?.Clear();
             instance.actors?.Clear();
+        }
+
+        public void ShowSpeechBubbleForCurrentLine(HistoricalDialogueLine line)
+        {
+            if (!speechBubblesEnabled) return;
+            HistoricalCinematicInstance instance = ActiveDialogueInstance;
+            if (instance == null) return;
+            HistoricalDialogueDef def = instance.dialoguePlayback.Definition;
+            string text = instance.dialoguePlayback.CurrentText;
+            string bubble = HistoricalDialogueController.BubbleText(def, line, text);
+            if (!string.IsNullOrWhiteSpace(bubble)
+                && GetActorPawn(instance, line.speakerActorId) != null)
+                ShowSpeechBubbleForActor(instance, line.speakerActorId, bubble, line.durationTicks);
+        }
+
+        private void ShowSpeechBubbleForActor(HistoricalCinematicInstance instance, string actorId,
+            string text, int durationTicks)
+        {
+            if (string.IsNullOrWhiteSpace(text)) return;
+            Pawn pawn = GetActorPawn(instance, actorId);
+            if (pawn == null)
+            {
+                Log.Warning("[RimHistory] Cannot show a historical speech bubble because actor '" + actorId + "' is unavailable.");
+                return;
+            }
+            MoteMaker.ThrowText(pawn.DrawPos, pawn.Map, text, 1f);
         }
 
         private static void RegisterActors(HistoricalCinematicInstance cinematic,
