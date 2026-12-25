@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+  <RimHistory.Core.HistoricalEnvironmentalProtectionDef>
+    <defName>HistoricalEnvironmentalProtection_Default</defName>
+    <label>历史角色环境保护</label>
+    <enabled>true</enabled>
+    <coldToleranceBonus>60</coldToleranceBonus>
+    <heatToleranceBonus>30</heatToleranceBonus>
+    <freezeFoodNeed>true</freezeFoodNeed>
+    <freezeRestNeed>true</freezeRestNeed>
+    <freezeJoyNeed>true</freezeJoyNeed>
+    <minimumInitialFoodLevel>0.8</minimumInitialFoodLevel>
+    <minimumInitialRestLevel>0.8</minimumInitialRestLevel>
+    <minimumInitialJoyLevel>0.8</minimumInitialJoyLevel>
+    <excludeFromRandomDiseaseIncidents>true</excludeFromRandomDiseaseIncidents>
+  </RimHistory.Core.HistoricalEnvironmentalProtectionDef>
+</Defs>

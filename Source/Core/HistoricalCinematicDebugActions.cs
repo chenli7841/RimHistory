@@ -1,4 +1,5 @@
 using System.Linq;
+using System.Collections.Generic;
 using LudeonTK;
 using RimWorld;
 using Verse;
@@ -88,6 +89,34 @@ namespace RimHistory.Core
                 ?? Enumerable.Empty<string>());
             Log.Message("[RimHistory] " + pawn.LabelShort + " Melee=" + pawn.skills?.GetSkill(SkillDefOf.Melee)?.Level
                 + " Shooting=" + pawn.skills?.GetSkill(SkillDefOf.Shooting)?.Level + " traits=" + traits + " gear=" + gear);
+        }
+
+        [DebugAction("HCE", "Inspect historical environmental protection")]
+        public static void InspectHistoricalEnvironmentalProtection()
+        {
+            Pawn pawn = Find.Selector?.SingleSelectedThing as Pawn;
+            Log.Message("[RimHistory] " + HistoricalEnvironmentalProtectionUtility.Inspect(pawn));
+        }
+
+        [DebugAction("HCE", "Inspect event environmental protection")]
+        public static void InspectEventEnvironmentalProtection()
+        {
+            HistoricalEventInstance instance = ActiveBattle;
+            if (instance == null)
+            {
+                Log.Message("[RimHistory] No active historical event is associated with this map.");
+                return;
+            }
+            List<Pawn> registered = (instance.historicalArmyPawns ?? new List<Pawn>())
+                .Concat((instance.armies ?? new List<HistoricalArmyRuntime>())
+                    .Where(army => army != null).SelectMany(army => army.members ?? new List<Pawn>()))
+                .Where(pawn => pawn != null).Distinct().ToList();
+            int protectedCount = registered.Count(pawn => HistoricalEnvironmentalProtectionUtility.TryGetProtectionDef(
+                pawn, out HistoricalEnvironmentalProtectionDef _));
+            Log.Message("[RimHistory] Event=" + instance.eventId + " registered=" + registered.Count
+                + " protected=" + protectedCount + " unprotected=" + (registered.Count - protectedCount)
+                + " dead=" + registered.Count(pawn => pawn.Dead) + " protectionDef="
+                + (instance.Definition?.environmentalProtectionDef?.defName ?? "default fallback"));
         }
 
         [DebugAction("HCE", "Preview Lishan historical dialogue")]

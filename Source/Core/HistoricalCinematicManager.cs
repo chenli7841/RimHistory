@@ -197,6 +197,8 @@ namespace RimHistory.Core
                 }
             };
             RegisterActors(instance, historicalEvent, eventDef, cinematic.phase == "PreBattle");
+            foreach (HistoricalCinematicActor actor in instance.actors ?? new List<HistoricalCinematicActor>())
+                HistoricalEnvironmentalProtectionUtility.RegisterPawn(historicalEvent, actor?.pawn);
             if (requireActors && instance.actors.Count == 0)
             {
                 Log.Error("[RimHistory] HCE '" + cinematic.defName + "' found no historical actors. The original battle flow will continue.");
@@ -445,6 +447,18 @@ namespace RimHistory.Core
         internal IEnumerable<HistoricalCinematicInstance> ActiveInstances =>
             (instances ?? new List<HistoricalCinematicInstance>())
                 .Where(instance => instance.state == HistoricalCinematicState.Running);
+
+        internal string GetRegisteredActorId(Pawn pawn) => (instances ?? new List<HistoricalCinematicInstance>())
+            .Where(instance => instance.actors != null)
+            .SelectMany(instance => instance.actors)
+            .FirstOrDefault(actor => actor?.pawn == pawn)?.actorId;
+
+        internal IEnumerable<Pawn> GetRegisteredActorsForEvent(string eventId) =>
+            (instances ?? new List<HistoricalCinematicInstance>())
+                .Where(instance => !instance.isPreview && !instance.isDialoguePreview
+                    && !instance.isPresentationPreview && instance.eventId == eventId)
+                .SelectMany(instance => instance.actors ?? new List<HistoricalCinematicActor>())
+                .Where(actor => actor?.pawn != null).Select(actor => actor.pawn).Distinct().ToList();
 
         internal void CompleteCurrentStage(HistoricalCinematicInstance instance)
         {

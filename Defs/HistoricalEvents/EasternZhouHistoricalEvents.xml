@@ -9,6 +9,7 @@
     <!-- Editable date: 1..60 in this scenario's historical year; hourOfDay is 0..23. -->
     <dayOfYear>1</dayOfYear>
     <hourOfDay>14</hourOfDay>
+    <environmentalProtectionDef>HistoricalEnvironmentalProtection_Default</environmentalProtectionDef>
     <locationId>HR_Landmark_Lishan</locationId>
     <eventType>HistoricalBattle</eventType>
     <observationBeaconMarkerId>lishan_beacon_1</observationBeaconMarkerId>
