@@ -335,9 +335,11 @@ namespace RimHistory.Core
         public static void NotifyBurialCompleted(Building_CorpseCasket container, Pawn hauler, Thing thing)
         {
             if (!(thing is Corpse corpse) || container == null || container.Corpse != corpse
-                || !(container is Building_Grave) || hauler?.Faction?.IsPlayer != true || !hauler.IsColonist) return;
+                || hauler?.Faction?.IsPlayer != true || !hauler.IsColonist) return;
             HistoricalEventInstance instance = FindInstance(corpse.InnerPawn);
             HistoricalBattleParticipantRecord participant = HistoricalReliefUtility.ParticipantFor(corpse.InnerPawn);
+            HistoricalRemainsTracker.NotifyContainerFilled(container, hauler, corpse);
+            if (!(container is Building_Grave)) return;
             HistoricalCeremonialBurialService.NotifyBasicBurial(instance, participant, corpse, hauler, container);
             HistoricalBurialDef def = instance?.Definition?.humanitarianBurialDef;
             bool sarcophagus = container is Building_Sarcophagus;
@@ -418,7 +420,8 @@ namespace RimHistory.Core
 
         public static bool ShouldRetainMap(int tileId) => HistoricalEventManager.Current?.AllInstances.Any(instance =>
             instance?.targetTileId == tileId && instance.historicalBurial?.state == HistoricalBurialTaskState.Active
-                && instance.Definition?.humanitarianBurialDef?.retainBattlefieldMap == true) == true;
+                && instance.Definition?.humanitarianBurialDef?.retainBattlefieldMap == true) == true
+            || HistoricalRemainsTracker.ShouldRetainEventMap(tileId);
 
         public static void ValidateAll(bool repair)
         {

@@ -61,6 +61,7 @@ namespace RimHistory.Core
         public bool playerResponsibleForDeath;
         public bool hasDied;
         public int deathTick = -1;
+        public bool allowRemainsRecovery;
         public string historicalCharacterId;
         public string historicalEventId;
         public string originalHistoricalStateId;
@@ -96,6 +97,7 @@ namespace RimHistory.Core
             Scribe_Values.Look(ref playerResponsibleForDeath, "playerResponsibleForDeath", false);
             Scribe_Values.Look(ref hasDied, "hasDied", false);
             Scribe_Values.Look(ref deathTick, "deathTick", -1);
+            Scribe_Values.Look(ref allowRemainsRecovery, "allowRemainsRecovery", false);
             Scribe_Values.Look(ref historicalCharacterId, "historicalCharacterId");
             Scribe_Values.Look(ref historicalEventId, "historicalEventId");
             Scribe_Values.Look(ref originalHistoricalStateId, "originalHistoricalStateId");
@@ -453,6 +455,7 @@ namespace RimHistory.Core
             if (characterDef != null)
             {
                 record.historicalCharacterId = characterDef.uniqueId;
+                record.allowRemainsRecovery = characterDef.allowRemainsRecovery;
                 record.historicalEventId = instance.eventId;
                 record.originalHistoricalStateId = characterDef.originalHistoricalStateId;
                 record.importantHistoricalPerson = characterDef.isImportantHistoricalPerson;
@@ -1224,7 +1227,11 @@ namespace RimHistory.Core
             .Where(method => method.Name == "Kill");
 
         private static void Prefix(Pawn __instance) => HistoricalReliefUtility.RecordDeath(__instance);
-        private static void Postfix(Pawn __instance) => HistoricalReliefUtility.NotifyHistoricalCharacterActualDeath(__instance);
+        private static void Postfix(Pawn __instance)
+        {
+            HistoricalReliefUtility.NotifyHistoricalCharacterActualDeath(__instance);
+            HistoricalRemainsTracker.NotifyHistoricalDeath(__instance);
+        }
     }
 
     [HarmonyPatch(typeof(Thing), "TakeDamage", new[] { typeof(DamageInfo) })]

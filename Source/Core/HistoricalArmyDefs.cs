@@ -179,6 +179,7 @@ namespace RimHistory.Core
         public List<HistoricalCharacterPortraitVariant> portraitVariants = new List<HistoricalCharacterPortraitVariant>();
         public bool spawnAtRearOfArmy;
         public bool eligibleForHumanitarianRelief = true;
+        public bool allowRemainsRecovery;
         public bool requiresActualBattleDeath;
         public string originalHistoricalStateId;
         public int historicalDeathYear;

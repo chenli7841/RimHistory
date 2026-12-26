@@ -324,7 +324,19 @@ namespace RimHistory.Core
             y += Mathf.Max(48f, Text.CalcHeight(def?.taskDescription ?? string.Empty, width)) + 8f;
             Widgets.Label(new Rect(0f, y, width, 28f), "历史人物：" + task.characterNameSnapshot); y += 30f;
             Widgets.Label(new Rect(0f, y, width, 28f), "历史事件：" + task.eventLabelSnapshot + "　历史年份：公元前" + task.historicalYear + "年"); y += 30f;
-            Widgets.Label(new Rect(0f, y, width, 28f), "遗体状态：" + (task.targetCorpse == null || task.targetCorpse.Destroyed ? "遗体已永久丢失" : task.targetCorpse.ParentHolder is Building_CorpseCasket ? "已安葬或暂存" : "真实遗体仍然存在")); y += 30f;
+            HistoricalRemainsRecord remains = WorldComponent_HistoricalRemainsRegistry.Current?
+                .ForInstance(instance, task.historicalCharacterId);
+            string remainsSummary = remains != null
+                ? HistoricalRemainsTracker.StateLabel(remains.trackingState)
+                : task.targetCorpse == null || task.targetCorpse.Destroyed ? "遗体状态待确认" : task.targetCorpse.ParentHolder is Building_CorpseCasket ? "已安葬或暂存" : "真实遗体仍然存在";
+            Widgets.Label(new Rect(0f, y, width, 28f), "遗体状态：" + remainsSummary); y += 30f;
+            if (remains != null)
+            {
+                string remainsStatus = HistoricalRemainsTracker.Describe(remains);
+                float statusHeight = Mathf.Max(28f, Text.CalcHeight(remainsStatus, width));
+                Widgets.Label(new Rect(0f, y, width, statusHeight), remainsStatus);
+                y += statusHeight + 4f;
+            }
             Widgets.Label(new Rect(0f, y, width, 28f), "礼葬状态：" + HistoricalCeremonialBurialService.StateLabel(task.state)); y += 30f;
             if (!task.unavailableReason.NullOrEmpty()) { Widgets.Label(new Rect(0f, y, width, 42f), task.unavailableReason); y += 44f; }
             Widgets.Label(new Rect(0f, y, width, 28f), "礼葬等级：" + HistoricalCeremonialBurialService.RankLabel(profile?.burialRank)

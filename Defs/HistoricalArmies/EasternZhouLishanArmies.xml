@@ -299,6 +299,7 @@
     <isImportantHistoricalPerson>true</isImportantHistoricalPerson>
     <labelPolicy>Important</labelPolicy><labelRank>Royal</labelRank><labelColor>(0.953, 0.831, 0.541)</labelColor><hasLabelColor>true</hasLabelColor>
     <eligibleForCeremonialBurial>true</eligibleForCeremonialBurial>
+    <allowRemainsRecovery>true</allowRemainsRecovery>
     <burialRank>Royal</burialRank>
     <burialProfileId>HistoricalCeremonialBurialProfile_Royal</burialProfileId>
     <equipment>
@@ -335,6 +336,7 @@
     <isImportantHistoricalPerson>true</isImportantHistoricalPerson>
     <labelPolicy>Important</labelPolicy><labelRank>FeudalLord</labelRank><labelColor>(0.757, 0.867, 0.906)</labelColor><hasLabelColor>true</hasLabelColor>
     <eligibleForCeremonialBurial>true</eligibleForCeremonialBurial>
+    <allowRemainsRecovery>true</allowRemainsRecovery>
     <burialRank>FeudalLord</burialRank>
     <burialProfileId>HistoricalCeremonialBurialProfile_FeudalLord</burialProfileId>
     <skills>
