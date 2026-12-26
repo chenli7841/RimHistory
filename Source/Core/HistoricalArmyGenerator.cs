@@ -192,6 +192,9 @@ namespace RimHistory.Core
                                 group.equipment, ResolveProfile(group.profileDef));
                             Spawn(pawn, cells[cellIndex++], map);
                             runtime.members.Add(pawn);
+                            HistoricalReliefUtility.RegisterParticipant(instance, pawn,
+                                group.originalHistoricalStateId,
+                                instance.eventId + ":" + army.armyId);
                             if (!string.IsNullOrWhiteSpace(army.reserveBattleGroupId)
                                 && group.battleGroupId == army.reserveBattleGroupId)
                                 runtime.reserveMembers.Add(pawn);

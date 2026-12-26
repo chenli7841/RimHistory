@@ -105,7 +105,13 @@ namespace RimHistory.Core
             HistoricalEventManager manager = HistoricalEventManager.Current;
             List<HistoricalEventInstance> events = manager?.EventsForCurrentScenario?.ToList()
                 ?? new List<HistoricalEventInstance>();
-            DrawEventList(listRect.ContractedBy(8f), events, manager, state);
+            Rect archiveButton = new Rect(listRect.x + 8f, listRect.yMax - 38f,
+                listRect.width - 16f, 30f);
+            Rect eventList = new Rect(listRect.x, listRect.y, listRect.width,
+                Mathf.Max(0f, listRect.height - 42f));
+            DrawEventList(eventList.ContractedBy(8f), events, manager, state);
+            if (Widgets.ButtonText(archiveButton, "人道主义档案"))
+                Find.WindowStack.Add(new Dialog_HumanitarianArchive());
             DrawEventDetails(detailRect.ContractedBy(10f), events, manager, state);
         }
 
@@ -619,6 +625,35 @@ namespace RimHistory.Core
                     : "本次战后救援已经结束。历史将继续向前。";
             Widgets.Label(new Rect(0f, y, width, Mathf.Max(50f, Text.CalcHeight(narrative, width))), narrative);
             y += Mathf.Max(56f, Text.CalcHeight(narrative, width) + 6f);
+            WorldComponent_HumanitarianLegacy legacy = WorldComponent_HumanitarianLegacy.Current;
+            List<HumanitarianContributionRecord> contributionRecords = legacy?.Contributions
+                .Where(record => record.sourceReportId == report.reliefInstanceId).ToList()
+                ?? new List<HumanitarianContributionRecord>();
+            if (legacy == null || !StatisticsProcessed(report, legacy))
+            {
+                Widgets.Label(new Rect(0f, y, width, 24f), "人道主义贡献：结算处理中。");
+                y += 27f;
+            }
+            else
+            {
+                int reputation = contributionRecords.Sum(record => Math.Max(0, record.reputationAwarded));
+                int crossFactionReward = contributionRecords.FirstOrDefault(record =>
+                    record.contributionType == HumanitarianContributionType.CrossFactionMedicalRelief)?.reputationAwarded ?? 0;
+                Widgets.Label(new Rect(0f, y, width, 24f), "本次人道主义贡献：成功救援声望 "
+                    + (contributionRecords.FirstOrDefault(record => record.contributionType ==
+                        HumanitarianContributionType.HistoricalPatientEvacuated)?.reputationAwarded ?? 0)
+                    + " · 跨阵营奖励 " + crossFactionReward + " · 合计 " + reputation);
+                y += 24f;
+                Widgets.Label(new Rect(0f, y, width, 24f), "结算后累计声望：" + legacy.Statistics.totalReputation
+                    + " · 当前荣誉：" + (legacy.CurrentRank?.title ?? "尚无荣誉称号"));
+                y += 24f;
+                List<string> unlocked = legacy.AchievementUnlocks.Where(item => item.sourceReportId == report.reliefInstanceId)
+                    .Select(item => DefDatabase<HumanitarianAchievementDef>.GetNamedSilentFail(item.achievementDefName)?.label
+                        ?? item.achievementDefName).ToList();
+                Widgets.Label(new Rect(0f, y, width, 24f), unlocked.Count > 0
+                    ? "本次解锁成就：" + string.Join("、", unlocked) : "本次没有新解锁成就。");
+                y += 27f;
+            }
             foreach (HistoricalReliefFactionReport faction in report.factions ?? new List<HistoricalReliefFactionReport>())
             {
                 Widgets.Label(new Rect(0f, y, width, 23f), (faction.factionLabel ?? "未知阵营") + "　登记 "
@@ -632,12 +667,16 @@ namespace RimHistory.Core
             y += 30f;
             foreach (HistoricalReliefDoctorReport doctor in report.doctors ?? new List<HistoricalReliefDoctorReport>())
             {
-                Widgets.Label(new Rect(0f, y, width, 23f), doctor.doctor?.LabelShort + "　治疗 "
+                Widgets.Label(new Rect(0f, y, width, 23f), (doctor.doctorNameSnapshot
+                    ?? doctor.doctor?.LabelShort ?? "殖民者") + "　治疗 "
                     + doctor.differentPatients + " 人　有效治疗 " + doctor.effectiveTreatments + " 次　参与获救撤离 "
                     + doctor.treatedPatientsEvacuated + " 人");
                 y += 23f;
             }
         }
+
+        private static bool StatisticsProcessed(HistoricalReliefReport report, WorldComponent_HumanitarianLegacy legacy) =>
+            legacy.Statistics.processedReliefReportIds.Contains(report.reliefInstanceId);
 
         private static string ReliefEntryStatusFromReport(HistoricalReliefState state) =>
             state == HistoricalReliefState.Completed ? "救援已完成" : state == HistoricalReliefState.Aborted ? "救援已中止" : "救援已结束";

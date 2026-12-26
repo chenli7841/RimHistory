@@ -65,6 +65,11 @@ namespace RimHistory
         public HistoricalPawnLabelMode HistoricalPawnLabelMode = HistoricalPawnLabelMode.ImportantOnly;
         public bool ShowSelectedHistoricalPawnLabel = true;
         public bool UseHistoricalRankLabelColor = true;
+        public bool EnableHumanitarianReputation = true;
+        public bool EnableHumanitarianAchievements = true;
+        public bool ShowAchievementNotifications = true;
+        public bool ShowReputationRankLetters = true;
+        public bool AutoOpenHumanitarianArchive = false;
 
         public override void ExposeData()
         {
@@ -125,6 +130,11 @@ namespace RimHistory
             Scribe_Values.Look(ref HistoricalPawnLabelMode, "HistoricalPawnLabelMode", HistoricalPawnLabelMode.ImportantOnly);
             Scribe_Values.Look(ref ShowSelectedHistoricalPawnLabel, "ShowSelectedHistoricalPawnLabel", true);
             Scribe_Values.Look(ref UseHistoricalRankLabelColor, "UseHistoricalRankLabelColor", true);
+            Scribe_Values.Look(ref EnableHumanitarianReputation, "EnableHumanitarianReputation", true);
+            Scribe_Values.Look(ref EnableHumanitarianAchievements, "EnableHumanitarianAchievements", true);
+            Scribe_Values.Look(ref ShowAchievementNotifications, "ShowAchievementNotifications", true);
+            Scribe_Values.Look(ref ShowReputationRankLetters, "ShowReputationRankLetters", true);
+            Scribe_Values.Look(ref AutoOpenHumanitarianArchive, "AutoOpenHumanitarianArchive", false);
             if (Scribe.mode == LoadSaveMode.PostLoadInit)
             {
                 SettlementAreaMultiplier = Mathf.Clamp(SettlementAreaMultiplier, 0.25f, 3f);
@@ -235,6 +245,13 @@ namespace RimHistory
             CinematicSoundVolume = listing.Slider(CinematicSoundVolume, 0f, 1f);
             listing.Label("历史演出音乐音量：" + CinematicMusicVolume.ToString("P0"));
             CinematicMusicVolume = listing.Slider(CinematicMusicVolume, 0f, 1f);
+            listing.GapLine();
+            listing.Label("人道主义档案");
+            listing.CheckboxLabeled("启用人道主义声望", ref EnableHumanitarianReputation);
+            listing.CheckboxLabeled("启用人道主义成就", ref EnableHumanitarianAchievements);
+            listing.CheckboxLabeled("显示成就解锁通知", ref ShowAchievementNotifications);
+            listing.CheckboxLabeled("显示荣誉等级提升信件", ref ShowReputationRankLetters);
+            listing.CheckboxLabeled("成就解锁后自动打开档案", ref AutoOpenHumanitarianArchive);
             listing.End();
             Widgets.EndScrollView();
         }

@@ -10,6 +10,7 @@ namespace RimHistory.Core
     {
         public string armyId;
         public string eventId;
+        public string originalHistoricalStateId;
         public FactionDef factionDef;
         public bool useExistingWorldFaction;
         public string spawnZoneMarkerId;
@@ -93,6 +94,7 @@ namespace RimHistory.Core
     {
         public string roleId;
         public string battleGroupId;
+        public string originalHistoricalStateId;
         public string profileDef;
         public string displayName;
         public PawnKindDef pawnKindDef;

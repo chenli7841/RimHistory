@@ -64,6 +64,7 @@ namespace RimHistory.Core
         public string historicalCharacterId;
         public string historicalEventId;
         public string originalHistoricalStateId;
+        public string originalBattleSideId;
         public bool importantHistoricalPerson;
         public bool eligibleForCeremonialBurial;
         public string burialRank;
@@ -88,6 +89,7 @@ namespace RimHistory.Core
             Scribe_Values.Look(ref historicalCharacterId, "historicalCharacterId");
             Scribe_Values.Look(ref historicalEventId, "historicalEventId");
             Scribe_Values.Look(ref originalHistoricalStateId, "originalHistoricalStateId");
+            Scribe_Values.Look(ref originalBattleSideId, "originalBattleSideId");
             Scribe_Values.Look(ref importantHistoricalPerson, "importantHistoricalPerson", false);
             Scribe_Values.Look(ref eligibleForCeremonialBurial, "eligibleForCeremonialBurial", false);
             Scribe_Values.Look(ref burialRank, "burialRank");
@@ -293,12 +295,14 @@ namespace RimHistory.Core
     public sealed class HistoricalReliefDoctorReport : IExposable
     {
         public Pawn doctor;
+        public string doctorNameSnapshot;
         public int effectiveTreatments;
         public int differentPatients;
         public int treatedPatientsEvacuated;
         public void ExposeData()
         {
             Scribe_References.Look(ref doctor, "doctor");
+            Scribe_Values.Look(ref doctorNameSnapshot, "doctorNameSnapshot");
             Scribe_Values.Look(ref effectiveTreatments, "effectiveTreatments", 0);
             Scribe_Values.Look(ref differentPatients, "differentPatients", 0);
             Scribe_Values.Look(ref treatedPatientsEvacuated, "treatedPatientsEvacuated", 0);
@@ -355,7 +359,8 @@ namespace RimHistory.Core
             new Dictionary<Pawn, HistoricalReliefInstance>();
         private static int lastTick = -1;
 
-        public static void RegisterParticipant(HistoricalEventInstance instance, Pawn pawn)
+        public static void RegisterParticipant(HistoricalEventInstance instance, Pawn pawn,
+            string originalHistoricalStateId = null, string originalBattleSideId = null)
         {
             if (instance == null || pawn == null) return;
             instance.historicalBattleParticipants = instance.historicalBattleParticipants
@@ -367,6 +372,19 @@ namespace RimHistory.Core
                 record = new HistoricalBattleParticipantRecord { pawn = pawn, originalFaction = pawn.Faction };
                 instance.historicalBattleParticipants.Add(record);
             }
+            HistoricalArmyRuntime runtimeArmy = instance.armies?.FirstOrDefault(army => army != null
+                && (army.members?.Contains(pawn) == true || army.reserveMembers?.Contains(pawn) == true
+                    || army.secondaryReserveMembers?.Contains(pawn) == true));
+            if (runtimeArmy != null && !runtimeArmy.armyId.NullOrEmpty())
+                record.originalBattleSideId = instance.eventId + ":" + runtimeArmy.armyId;
+            if (!originalBattleSideId.NullOrEmpty()) record.originalBattleSideId = originalBattleSideId;
+            HistoricalArmyDef armyDef = runtimeArmy == null ? null
+                : DefDatabase<HistoricalArmyDef>.AllDefsListForReading.FirstOrDefault(def =>
+                    def.eventId == instance.eventId && def.armyId == runtimeArmy.armyId);
+            if (record.originalHistoricalStateId.NullOrEmpty() && armyDef != null
+                && !armyDef.originalHistoricalStateId.NullOrEmpty())
+                record.originalHistoricalStateId = armyDef.originalHistoricalStateId;
+            if (!originalHistoricalStateId.NullOrEmpty()) record.originalHistoricalStateId = originalHistoricalStateId;
             HistoricalCharacterRuntime character = instance.historicalCharacters?
                 .FirstOrDefault(item => item?.pawn == pawn);
             HistoricalCharacterDef characterDef = character == null ? null
@@ -855,7 +873,12 @@ namespace RimHistory.Core
         public static HistoricalReliefReport FinalizeReport(HistoricalEventInstance instance,
             HistoricalReliefInstance relief)
         {
-            if (instance == null || relief == null || relief.report != null) return relief?.report;
+            if (instance == null || relief == null) return null;
+            if (relief.report != null)
+            {
+                WorldComponent_HumanitarianLegacy.Current?.ProcessReliefReport(instance, relief, relief.report);
+                return relief.report;
+            }
             HistoricalReliefReport report = new HistoricalReliefReport
             {
                 reliefInstanceId = relief.reliefId,
@@ -919,9 +942,13 @@ namespace RimHistory.Core
             }
             report.factions = factions.Values.ToList();
             report.doctors = doctors.Values.ToList();
+            foreach (HistoricalReliefDoctorReport doctor in report.doctors)
+                if (doctor != null && doctor.doctorNameSnapshot.NullOrEmpty())
+                    doctor.doctorNameSnapshot = doctor.doctor?.Name?.ToStringShort ?? doctor.doctor?.LabelShort ?? "殖民者";
             report.participatingColonists = report.doctors.Count;
             report.medicineConsumed = relief.medicineConsumed;
             relief.report = report;
+            WorldComponent_HumanitarianLegacy.Current?.ProcessReliefReport(instance, relief, report);
             if (!relief.completionNoticeSent)
             {
                 if (report.initialPatients == 0)

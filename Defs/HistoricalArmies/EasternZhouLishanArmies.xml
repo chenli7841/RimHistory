@@ -67,6 +67,7 @@
   <RimHistory.Core.HistoricalArmyDef>
     <defName>HR_Lishan_ZhouArmy</defName>
     <armyId>lishan_zhou</armyId>
+    <originalHistoricalStateId>Zhou</originalHistoricalStateId>
     <label>周王室军队</label>
     <eventId>HE_LishanBattle</eventId>
     <factionDef>Faction_Royal</factionDef>
@@ -132,6 +133,7 @@
       </li>
       <li>
         <battleGroupId>ZhengDukeBodyguards</battleGroupId>
+        <originalHistoricalStateId>Zheng</originalHistoricalStateId>
         <profileDef>HR_Soldier_Elite</profileDef><displayName>王室虎贲</displayName>
         <pawnKindDef>HR_EZ_EliteInfantry</pawnKindDef>
         <count>4</count>
@@ -158,6 +160,7 @@
   <RimHistory.Core.HistoricalArmyDef>
     <defName>HR_Lishan_QuanrongArmy</defName>
     <armyId>lishan_quanrong</armyId>
+    <originalHistoricalStateId>Quanrong</originalHistoricalStateId>
     <label>犬戎进攻联军</label>
     <eventId>HE_LishanBattle</eventId>
     <factionDef>Faction_Quanrong_Historical</factionDef>

@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<Defs>
+  <RimHistory.Core.HumanitarianContributionRuleDef>
+    <defName>HRS_Rule_SuccessfulPatient</defName>
+    <label>成功救援一名伤员</label>
+    <contributionType>HistoricalPatientEvacuated</contributionType>
+    <reputationPerUnit>10</reputationPerUnit>
+  </RimHistory.Core.HumanitarianContributionRuleDef>
+  <RimHistory.Core.HumanitarianContributionRuleDef>
+    <defName>HRS_Rule_CrossFactionRelief</defName>
+    <label>单场跨交战方救援</label>
+    <contributionType>CrossFactionMedicalRelief</contributionType>
+    <reputationPerUnit>20</reputationPerUnit>
+  </RimHistory.Core.HumanitarianContributionRuleDef>
+
+  <RimHistory.Core.HumanitarianReputationRankDef>
+    <defName>HRS_Rank_0</defName><label>尚无荣誉称号</label><title>尚无荣誉称号</title>
+    <description>殖民地尚未积累人道主义声望。</description><reputationRequired>0</reputationRequired><displayOrder>0</displayOrder>
+  </RimHistory.Core.HumanitarianReputationRankDef>
+  <RimHistory.Core.HumanitarianReputationRankDef>
+    <defName>HRS_Rank_1</defName><label>仁慈之心</label><title>仁慈之心</title>
+    <description>在战争结束之后，你们没有对遗留的伤者置之不理。</description><reputationRequired>100</reputationRequired><displayOrder>1</displayOrder>
+  </RimHistory.Core.HumanitarianReputationRankDef>
+  <RimHistory.Core.HumanitarianReputationRankDef>
+    <defName>HRS_Rank_2</defName><label>生命的守护者</label><title>生命的守护者</title>
+    <description>越来越多曾经身处危难的人，因为你们的帮助而得以继续生活。</description><reputationRequired>500</reputationRequired><displayOrder>2</displayOrder>
+  </RimHistory.Core.HumanitarianReputationRankDef>
+  <RimHistory.Core.HumanitarianReputationRankDef>
+    <defName>HRS_Rank_3</defName><label>乱世中的庇护所</label><title>乱世中的庇护所</title>
+    <description>列国争战不息，而你们为部分身处苦难的人提供了援助。</description><reputationRequired>1500</reputationRequired><displayOrder>3</displayOrder>
+  </RimHistory.Core.HumanitarianReputationRankDef>
+  <RimHistory.Core.HumanitarianReputationRankDef>
+    <defName>HRS_Rank_4</defName><label>列国的良善邻舍</label><title>列国的良善邻舍</title>
+    <description>你们的关怀并不局限于某一个国家，也不取决于受助者曾为谁而战。</description><reputationRequired>5000</reputationRequired><displayOrder>4</displayOrder>
+  </RimHistory.Core.HumanitarianReputationRankDef>
+  <RimHistory.Core.HumanitarianReputationRankDef>
+    <defName>HRS_Rank_5</defName><label>跨越时代的仁慈</label><title>跨越时代的仁慈</title>
+    <description>曾经提供援助的殖民者已经换代，但这份传统仍在延续。</description><reputationRequired>15000</reputationRequired><displayOrder>5</displayOrder>
+  </RimHistory.Core.HumanitarianReputationRankDef>
+  <RimHistory.Core.HumanitarianReputationRankDef>
+    <defName>HRS_Rank_6</defName><label>文明的良知</label><title>文明的良知</title>
+    <description>王朝兴亡，列国更替，而你们仍然选择尊重生命并关怀苦难中的人。</description><reputationRequired>50000</reputationRequired><displayOrder>6</displayOrder>
+  </RimHistory.Core.HumanitarianReputationRankDef>
+</Defs>
