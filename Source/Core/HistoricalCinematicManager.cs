@@ -61,6 +61,7 @@ namespace RimHistory.Core
         public bool isPreview;
         public bool isDialoguePreview;
         public bool isPresentationPreview;
+        public bool isBoundDialogue;
         public List<HistoricalCinematicActor> actors = new List<HistoricalCinematicActor>();
         public List<Pawn> previewPawns = new List<Pawn>();
         public List<Faction> previewFactions = new List<Faction>();
@@ -83,6 +84,7 @@ namespace RimHistory.Core
             Scribe_Values.Look(ref isPreview, "isPreview", false);
             Scribe_Values.Look(ref isDialoguePreview, "isDialoguePreview", false);
             Scribe_Values.Look(ref isPresentationPreview, "isPresentationPreview", false);
+            Scribe_Values.Look(ref isBoundDialogue, "isBoundDialogue", false);
             Scribe_Collections.Look(ref actors, "actors", LookMode.Deep);
             Scribe_Collections.Look(ref previewPawns, "previewPawns", LookMode.Reference);
             Scribe_Collections.Look(ref previewFactions, "previewFactions", LookMode.Reference);
@@ -118,6 +120,10 @@ namespace RimHistory.Core
                 && instance.dialoguePlayback != null
                 && instance.actors?.Any(actor => actor?.pawn == pawn) == true) == true;
         }
+
+        public static bool HasActiveCinematicOnMap(Map map) => map != null && Current?.instances?.Any(instance => instance != null
+            && instance.map == map && instance.state == HistoricalCinematicState.Running
+            && !instance.isDialoguePreview && !instance.isPresentationPreview) == true;
 
         public HistoricalCinematicManager(Game game) { }
 
@@ -273,6 +279,69 @@ namespace RimHistory.Core
             HistoricalDialoguePauseController.Sync(preview, preview.dialoguePlayback);
             HistoricalDialogueController.NotifyStarted(preview.eventId, preview.dialoguePlayback);
             return true;
+        }
+
+        public bool TryStartBoundDialogue(string eventId, Map map, string dialogueDefName, Pawn speaker,
+            IEnumerable<Pawn> participants, bool allowCameraControl, out string error,
+            IDictionary<string, string> runtimeLineTextOverrides = null)
+        {
+            error = null;
+            HistoricalDialogueDef def = DefDatabase<HistoricalDialogueDef>.GetNamedSilentFail(dialogueDefName);
+            if (string.IsNullOrWhiteSpace(eventId) || map == null || map.Disposed || Find.CurrentMap != map
+                || def?.lines == null || def.lines.Count == 0 || speaker == null || !speaker.Spawned || speaker.Map != map)
+            { error = "仪式地图、主持人或悼词不可用。"; return false; }
+            if (ActiveDialogueInstance != null || ActiveInstances.Any(item => item.map == map
+                && !item.isDialoguePreview && !item.isPresentationPreview))
+            { error = "当前地图正有其他历史演出。"; return false; }
+            HistoricalCinematicInstance instance = NewPresentationPreview(map, eventId);
+            instance.isDialoguePreview = true;
+            instance.isPresentationPreview = false;
+            instance.isBoundDialogue = true;
+            instance.presentation.autoCameraEnabled = allowCameraControl
+                && RimHistoryMod.CurrentSettings?.EnableCinematicCamera != false;
+            instance.actors = new List<HistoricalCinematicActor>
+            {
+                new HistoricalCinematicActor { actorId = "CeremonySpeaker", groupId = "MemorialParticipants", pawn = speaker, controlled = false }
+            };
+            foreach (Pawn pawn in participants?.Where(pawn => pawn != null && pawn != speaker && pawn.Spawned && pawn.Map == map)
+                ?? Enumerable.Empty<Pawn>())
+                instance.actors.Add(new HistoricalCinematicActor
+                {
+                    actorId = "CeremonyParticipant:" + pawn.GetUniqueLoadID(), groupId = "MemorialParticipants", pawn = pawn, controlled = false
+                });
+            instance.dialoguePlayback = HistoricalDialoguePlayback.FromDef(def);
+            instance.dialoguePlayback.runtimeLineTextOverrides = (runtimeLineTextOverrides
+                ?? new Dictionary<string, string>()).Select(pair => new HistoricalDialogueRuntimeText
+                { lineId = pair.Key, text = pair.Value }).ToList();
+            ConfigureDialoguePlayback(instance, instance.dialoguePlayback, null);
+            instances = instances ?? new List<HistoricalCinematicInstance>();
+            instances.Add(instance);
+            HistoricalDialoguePauseController.Sync(instance, instance.dialoguePlayback);
+            HistoricalDialogueController.NotifyStarted(instance.eventId, instance.dialoguePlayback);
+            if (instance.presentation.autoCameraEnabled)
+                HistoricalCinematicPresentation.StartCameraTransition(instance, speaker.Position,
+                    HistoricalCinematicPresentation.ZoomSize("Wide"), 1f, "CeremonySpeaker");
+            return true;
+        }
+
+        public HistoricalCinematicState? BoundDialogueState(string eventId) =>
+            instances?.FirstOrDefault(item => item?.eventId == eventId && item.isBoundDialogue)?.state;
+
+        public void AbortBoundDialogue(string eventId)
+        {
+            HistoricalCinematicInstance instance = instances?.FirstOrDefault(item => item?.eventId == eventId && item.isBoundDialogue
+                && item.state == HistoricalCinematicState.Running);
+            if (instance == null) return;
+            HistoricalDialoguePauseController.Release(instance.dialoguePlayback);
+            if (instance.dialoguePlayback != null && !instance.dialoguePlayback.dialogueCompleted)
+            {
+                instance.dialoguePlayback.dialogueCompleted = true;
+                instance.dialoguePlayback.state = HistoricalDialoguePlaybackState.Aborted;
+                HistoricalDialogueController.NotifyAborted(instance.eventId);
+            }
+            HistoricalCinematicPresentation.Cleanup(instance);
+            instance.dialoguePlayback = null;
+            instance.state = HistoricalCinematicState.Aborted;
         }
 
         internal void ChangeDialoguePlaybackMode(HistoricalCinematicInstance instance,
@@ -611,6 +680,7 @@ namespace RimHistory.Core
             instance.dialoguePlayback = null;
             if (instance.isDialoguePreview)
             {
+                if (instance.isBoundDialogue) HistoricalCinematicPresentation.Cleanup(instance);
                 instance.state = HistoricalCinematicState.Completed;
                 return;
             }

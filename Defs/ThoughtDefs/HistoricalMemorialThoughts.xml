@@ -1,0 +1,7 @@
+<Defs>
+  <ThoughtDef>
+    <defName>HistoricalMemorial_RememberedByHistory</defName>
+    <thoughtClass>Thought_Memory</thoughtClass><durationDays>10</durationDays><stackLimit>1</stackLimit>
+    <stages><li><label>历史终将被铭记</label><description>我们无法改变逝者的命运，但至少，我们没有让他们被遗忘。</description><baseMoodEffect>6</baseMoodEffect></li></stages>
+  </ThoughtDef>
+</Defs>

@@ -1,0 +1,41 @@
+<Defs>
+  <RimHistory.Core.HistoricalMemorialCeremonyDef>
+    <defName>HistoricalMemorialCeremony_KingYou</defName>
+    <ceremonyType>IndividualBurial</ceremonyType><ceremonyTitle>一个时代的终结</ceremonyTitle>
+    <ceremonyDescription>为周幽王举行世俗历史纪念。主持人与参加者均由玩家选择。</ceremonyDescription>
+    <historicalCharacterIds><li>historical.you.wang</li></historicalCharacterIds>
+    <dialogueDefName>HistoricalEulogy_KingYou</dialogueDefName><minimumParticipants>1</minimumParticipants><recommendedParticipants>3</recommendedParticipants>
+    <gatheringTimeoutTicks>5000</gatheringTimeoutTicks><silenceDurationTicks>180</silenceDurationTicks>
+    <requireCompletedBurial>true</requireCompletedBurial><allowCameraControl>true</allowCameraControl><allowRepeatMemorial>true</allowRepeatMemorial>
+    <achievementDefName>HRS_Memorial_KingYou</achievementDefName>
+  </RimHistory.Core.HistoricalMemorialCeremonyDef>
+
+  <RimHistory.Core.HistoricalMemorialCeremonyDef>
+    <defName>HistoricalMemorialCeremony_DukeHuanOfZheng</defName>
+    <ceremonyType>IndividualBurial</ceremonyType><ceremonyTitle>宗亲与国君</ceremonyTitle>
+    <ceremonyDescription>为郑桓公举行世俗历史纪念。主持人与参加者均由玩家选择。</ceremonyDescription>
+    <historicalCharacterIds><li>historical.zheng.huan</li></historicalCharacterIds>
+    <dialogueDefName>HistoricalEulogy_DukeHuanOfZheng</dialogueDefName><minimumParticipants>1</minimumParticipants><recommendedParticipants>3</recommendedParticipants>
+    <gatheringTimeoutTicks>5000</gatheringTimeoutTicks><silenceDurationTicks>180</silenceDurationTicks>
+    <requireCompletedBurial>true</requireCompletedBurial><allowCameraControl>true</allowCameraControl><allowRepeatMemorial>true</allowRepeatMemorial>
+    <achievementDefName>HRS_Memorial_DukeHuan</achievementDefName>
+  </RimHistory.Core.HistoricalMemorialCeremonyDef>
+
+  <RimHistory.Core.HistoricalMemorialCeremonyDef>
+    <defName>HistoricalMemorialCeremony_EndOfWesternZhou</defName>
+    <ceremonyType>CombinedMemorial</ceremonyType><ceremonyTitle>西周最后的挽歌</ceremonyTitle>
+    <ceremonyDescription>在周幽王或郑桓公的陵寝举行联合纪念。两份个人礼葬与个人仪式均须完成。</ceremonyDescription>
+    <historicalCharacterIds><li>historical.you.wang</li><li>historical.zheng.huan</li></historicalCharacterIds>
+    <dialogueDefName>HistoricalEulogy_EndOfWesternZhou</dialogueDefName><minimumParticipants>1</minimumParticipants><recommendedParticipants>3</recommendedParticipants>
+    <gatheringTimeoutTicks>5000</gatheringTimeoutTicks><silenceDurationTicks>180</silenceDurationTicks>
+    <requireCompletedBurial>true</requireCompletedBurial><allowCameraControl>true</allowCameraControl><allowRepeatMemorial>true</allowRepeatMemorial>
+    <achievementDefName>HRS_Memorial_EndOfWesternZhou</achievementDefName>
+  </RimHistory.Core.HistoricalMemorialCeremonyDef>
+
+  <RimHistory.Core.HumanitarianAchievementDef><defName>HRS_Memorial_FirstPersonal</defName><label>最后的告别</label><description>首次完成正式个人历史纪念仪式。</description><category>HistoricalBurial</category><condition><type>MemorialCeremony</type><requiredValue>1</requiredValue></condition><displayOrder>80</displayOrder></RimHistory.Core.HumanitarianAchievementDef>
+  <RimHistory.Core.HumanitarianAchievementDef><defName>HRS_Memorial_KingYou</defName><label>送别一个时代</label><description>完成周幽王纪念仪式。</description><category>HistoricalBurial</category><condition><type>MemorialCeremony</type><requiredValue>1</requiredValue></condition><displayOrder>81</displayOrder></RimHistory.Core.HumanitarianAchievementDef>
+  <RimHistory.Core.HumanitarianAchievementDef><defName>HRS_Memorial_DukeHuan</defName><label>宗亲的最后归宿</label><description>完成郑桓公纪念仪式。</description><category>HistoricalBurial</category><condition><type>MemorialCeremony</type><requiredValue>1</requiredValue></condition><displayOrder>82</displayOrder></RimHistory.Core.HumanitarianAchievementDef>
+  <RimHistory.Core.HumanitarianAchievementDef><defName>HRS_Memorial_EndOfWesternZhou</defName><label>西周的最后一章</label><description>完成西周联合纪念仪式。</description><category>HistoricalBurial</category><condition><type>MemorialCeremony</type><requiredValue>1</requiredValue></condition><displayOrder>83</displayOrder></RimHistory.Core.HumanitarianAchievementDef>
+  <RimHistory.Core.HumanitarianAchievementDef><defName>HRS_Memorial_10People</defName><label>历史的守望者</label><description>为十位不同的重要历史人物举行个人纪念仪式。</description><category>HistoricalBurial</category><condition><type>MemorialCeremony</type><requiredValue>10</requiredValue></condition><displayOrder>84</displayOrder></RimHistory.Core.HumanitarianAchievementDef>
+  <RimHistory.Core.HumanitarianAchievementDef><defName>HRS_Memorial_30People</defName><label>不曾遗忘</label><description>为三十位不同的重要历史人物举行个人纪念仪式。</description><category>HistoricalBurial</category><condition><type>MemorialCeremony</type><requiredValue>30</requiredValue></condition><displayOrder>85</displayOrder></RimHistory.Core.HumanitarianAchievementDef>
+</Defs>

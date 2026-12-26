@@ -362,6 +362,55 @@ namespace RimHistory.Core
             }
             if (task.state == HistoricalCeremonialBurialState.Closed && Widgets.ButtonText(new Rect(0f, y, width, 30f), "重新开启礼葬任务"))
                 HistoricalCeremonialBurialService.Reopen(task.taskId);
+            if (task.state == HistoricalCeremonialBurialState.Completed)
+            {
+                y += 34f;
+                Widgets.Label(new Rect(0f, y, width, 28f), "纪念仪式"); y += 30f;
+                foreach (HistoricalMemorialCeremonyDef ceremonyDef in DefDatabase<HistoricalMemorialCeremonyDef>.AllDefsListForReading
+                    .Where(item => item.historicalCharacterIds.Contains(task.historicalCharacterId)))
+                {
+                    HistoricalMemorialCeremonyRecord ceremonyRecord = HistoricalMemorialCeremonyService.Records
+                        .FirstOrDefault(record => record.ceremonyDefName == ceremonyDef.defName && record.isFirstCompletion);
+                    HistoricalMemorialCeremonyInstance activeCeremony = HistoricalMemorialCeremonyService.ActiveFor(ceremonyDef.defName);
+                    string ceremonyStatus = activeCeremony != null ? HistoricalMemorialCeremonyService.StateLabel(activeCeremony.state)
+                        : ceremonyRecord != null ? "已举行 · 主持人 " + ceremonyRecord.speakerNameSnapshot + " · 参与 " + ceremonyRecord.participantNameSnapshots.Count + " 人"
+                        : "尚未举行";
+                    Widgets.Label(new Rect(0f, y, width, 28f), ceremonyDef.ceremonyTitle + "：" + ceremonyStatus); y += 30f;
+                    if (ceremonyRecord != null)
+                    {
+                        if (Widgets.ButtonText(new Rect(0f, y, width, 30f), "查看仪式记录与悼词"))
+                        {
+                            string text = "历史纪念悼词 · 游戏原创\n\n主持人：" + ceremonyRecord.speakerNameSnapshot
+                                + "\n参与者：" + string.Join("、", ceremonyRecord.participantNameSnapshots)
+                                + "\n历史人物死亡年份：" + string.Join("、", ceremonyRecord.historicalDeathYears.Select(year => year > 0 ? "公元前" + year + "年" : "未知年份"))
+                                + "\n举行时间：" + HistoricalCalendar.FormatDateTime(ceremonyRecord.ceremonyGameTick)
+                                + (ceremonyRecord.sourceNoteSnapshot.NullOrEmpty() ? string.Empty : "\n来源说明：" + ceremonyRecord.sourceNoteSnapshot)
+                                + "\n\n" + ceremonyRecord.eulogyTextSnapshot;
+                            Find.WindowStack.Add(new Dialog_MessageBox(text));
+                        }
+                        y += 34f;
+                    }
+                    if (activeCeremony != null)
+                    {
+                        if (activeCeremony.state == HistoricalMemorialCeremonyState.Ready)
+                        {
+                            if (Widgets.ButtonText(new Rect(0f, y, width * 0.49f, 30f), "以已到场人员开始"))
+                                HistoricalMemorialCeremonyService.StartWithArrived(activeCeremony);
+                            if (Widgets.ButtonText(new Rect(width * 0.51f, y, width * 0.49f, 30f), "继续等待"))
+                                HistoricalMemorialCeremonyService.ContinueWaiting(activeCeremony);
+                            y += 34f;
+                        }
+                        if (Widgets.ButtonText(new Rect(0f, y, width, 30f), "取消当前仪式"))
+                            Find.WindowStack.Add(Dialog_MessageBox.CreateConfirmation("取消后会释放仪式参与者，不会产生完成记录。是否取消？",
+                                () => HistoricalMemorialCeremonyService.Cancel(activeCeremony)));
+                        y += 34f;
+                    }
+                    else if ((ceremonyRecord == null || ceremonyDef.allowRepeatMemorial)
+                        && Widgets.ButtonText(new Rect(0f, y, width, 30f), ceremonyRecord == null ? "举行纪念仪式" : "再次举行纪念仪式"))
+                        HistoricalMemorialCeremonyService.StartSetup(ceremonyDef);
+                    if (ceremonyRecord == null || ceremonyDef.allowRepeatMemorial) y += 34f;
+                }
+            }
             Widgets.EndScrollView();
             Text.Font = GameFont.Small;
         }

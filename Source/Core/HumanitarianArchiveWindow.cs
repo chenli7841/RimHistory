@@ -51,7 +51,7 @@ namespace RimHistory.Core
                 previewMode ? "人道主义档案（模拟预览）" : "人道主义档案");
             Text.Font = GameFont.Small;
             Rect tabRect = new Rect(12f, 42f, inRect.width - 24f, 34f);
-            string[] tabs = { "总览", "历史救援记录", "永久成就", "贡献流水", "获救者故事", "历代医者", "战后安葬", "重要人物礼葬" };
+            string[] tabs = { "总览", "历史救援记录", "永久成就", "贡献流水", "获救者故事", "历代医者", "战后安葬", "重要人物礼葬", "纪念仪式" };
             float tabWidth = tabRect.width / tabs.Length;
             for (int i = 0; i < tabs.Length; i++)
             {
@@ -80,7 +80,45 @@ namespace RimHistory.Core
                 case 5: DrawMedicalCareers(pageRect, legacy); break;
                 case 6: DrawBurialHistory(pageRect, legacy); break;
                 case 7: DrawCeremonialBurials(pageRect); break;
+                case 8: DrawMemorialCeremonies(pageRect); break;
             }
+        }
+
+        private void DrawMemorialCeremonies(Rect rect)
+        {
+            List<HistoricalMemorialCeremonyRecord> records = HistoricalMemorialCeremonyService.Records
+                .OrderByDescending(record => record.ceremonyGameTick).ToList();
+            float cardHeight = 168f;
+            Rect view = new Rect(0f, 0f, rect.width - 20f, Math.Max(rect.height, records.Count * cardHeight + 20f));
+            Widgets.BeginScrollView(rect, ref contentScroll, view);
+            if (records.Count == 0) Widgets.Label(new Rect(8f, 8f, view.width - 16f, 30f), "尚无正式纪念仪式记录。");
+            for (int i = 0; i < records.Count; i++)
+            {
+                HistoricalMemorialCeremonyRecord record = records[i];
+                Rect card = new Rect(6f, i * cardHeight, view.width - 12f, cardHeight - 8f);
+                Widgets.DrawMenuSection(card);
+                HistoricalMemorialCeremonyDef def = DefDatabase<HistoricalMemorialCeremonyDef>.GetNamedSilentFail(record.ceremonyDefName);
+                Widgets.Label(new Rect(card.x + 10f, card.y + 8f, card.width - 150f, 26f), def?.ceremonyTitle ?? record.ceremonyDefName);
+                if (Widgets.ButtonText(new Rect(card.xMax - 136f, card.y + 5f, 126f, 28f), "查看完整记录"))
+                {
+                    string deathYears = record.historicalDeathYears != null && record.historicalDeathYears.Count > 0
+                        ? string.Join("、", record.historicalDeathYears.Select(year => year > 0 ? "公元前" + year + "年" : "未知年份")) : "未记录";
+                    string fullText = "历史纪念悼词 · 游戏原创\n历史人物死亡年份：" + deathYears
+                        + "\n仪式举行时间：" + HistoricalCalendar.FormatDateTime(record.ceremonyGameTick)
+                        + "\n主持人：" + record.speakerNameSnapshot
+                        + "\n参与者：" + string.Join("、", record.participantNameSnapshots)
+                        + (record.sourceNoteSnapshot.NullOrEmpty() ? string.Empty : "\n\n来源说明：" + record.sourceNoteSnapshot)
+                        + "\n\n" + record.eulogyTextSnapshot;
+                    Find.WindowStack.Add(new Dialog_MessageBox(fullText));
+                }
+                Widgets.Label(new Rect(card.x + 10f, card.y + 34f, card.width - 20f, 48f),
+                    "历史纪念悼词 · 游戏原创\n主持人：" + record.speakerNameSnapshot + "　参与人数：" + record.participantNameSnapshots.Count
+                    + "　仪式时间：" + HistoricalCalendar.FormatDateTime(record.ceremonyGameTick)
+                    + "　死亡年份：" + (record.historicalDeathYears?.FirstOrDefault() > 0 ? "公元前" + record.historicalDeathYears.First() + "年" : "未记录"));
+                Rect textRect = new Rect(card.x + 10f, card.y + 84f, card.width - 20f, card.height - 92f);
+                Widgets.Label(textRect, record.eulogyTextSnapshot ?? string.Empty);
+            }
+            Widgets.EndScrollView();
         }
 
         private void DrawCeremonialBurials(Rect rect)

@@ -577,7 +577,8 @@ namespace RimHistory.Core
         public static bool ShouldPreserveEnvironmentalProtection(Pawn pawn) =>
             !TryGetActiveDef(pawn, out HistoricalReliefDef def) || def.preserveEnvironmentalProtection;
 
-        public static bool ShouldRetainMap(int tileId) => HistoricalCeremonialBurialService.ShouldRetainMap(tileId)
+        public static bool ShouldRetainMap(int tileId) => HistoricalMemorialCeremonyService.ShouldRetainMap(tileId)
+            || HistoricalCeremonialBurialService.ShouldRetainMap(tileId)
             || HistoricalBurialUtility.ShouldRetainMap(tileId)
             || HistoricalEventManager.Current?.AllInstances.Any(instance =>
         {

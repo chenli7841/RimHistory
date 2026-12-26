@@ -1,5 +1,6 @@
 using RimWorld;
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using UnityEngine;
@@ -24,9 +25,21 @@ namespace RimHistory.Core
         ContinuousPlayback
     }
 
+    public sealed class HistoricalDialogueRuntimeText : IExposable
+    {
+        public string lineId;
+        public string text;
+        public void ExposeData()
+        {
+            Scribe_Values.Look(ref lineId, "lineId");
+            Scribe_Values.Look(ref text, "text");
+        }
+    }
+
     public sealed class HistoricalDialoguePlayback : IExposable
     {
         public string dialogueDefName;
+        public List<HistoricalDialogueRuntimeText> runtimeLineTextOverrides = new List<HistoricalDialogueRuntimeText>();
         public string inlineText;
         public string inlineTitle;
         public string ownerEventId;
@@ -84,13 +97,14 @@ namespace RimHistory.Core
                     string translated = line.textKey.Translate().ToString();
                     if (!string.Equals(translated, line.textKey, StringComparison.Ordinal)) return translated;
                 }
-                return NormalizeText(line.text);
+                return NormalizeText(runtimeLineTextOverrides?.FirstOrDefault(item => item?.lineId == line.lineId)?.text ?? line.text);
             }
         }
 
         public void ExposeData()
         {
             Scribe_Values.Look(ref dialogueDefName, "dialogueDefName");
+            Scribe_Collections.Look(ref runtimeLineTextOverrides, "runtimeLineTextOverrides", LookMode.Deep);
             Scribe_Values.Look(ref inlineText, "inlineText");
             Scribe_Values.Look(ref inlineTitle, "inlineTitle");
             Scribe_Values.Look(ref ownerEventId, "ownerEventId");
@@ -135,6 +149,8 @@ namespace RimHistory.Core
                     state = HistoricalDialoguePlaybackState.Completed;
                     dialogueCompleted = true;
                 }
+                runtimeLineTextOverrides = runtimeLineTextOverrides?.Where(item => item != null && !item.lineId.NullOrEmpty()).ToList()
+                    ?? new List<HistoricalDialogueRuntimeText>();
                 if (Definition?.lines != null && !string.IsNullOrWhiteSpace(currentLineId))
                 {
                     int lineById = Definition.lines.FindIndex(line => line?.lineId == currentLineId);

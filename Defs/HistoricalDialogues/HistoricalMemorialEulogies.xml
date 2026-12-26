@@ -1,0 +1,51 @@
+<Defs>
+  <RimHistory.Core.HistoricalDialogueDef>
+    <defName>HistoricalEulogy_KingYou</defName><label>一个时代的终结</label>
+    <contentType>HistoricalNarration</contentType>
+    <sourceNote>游戏原创历史纪念悼词。人物意图与处境描述属于叙事性解释，不是历史人物自述。</sourceNote>
+    <playbackMode>ManualReading</playbackMode><autoAdvance>true</autoAdvance><allowSkip>true</allowSkip><showPortrait>true</showPortrait><showHeader>true</showHeader><pauseGame>true</pauseGame>
+    <lines>
+      <li><lineId>kingyou-1</lineId><speakerActorId>CeremonySpeaker</speakerActorId><requireSpeaker>true</requireSpeaker><text>今日，我们聚集于此，送别一位曾经的天下共主。</text></li>
+      <li><lineId>kingyou-2</lineId><speakerActorId>CeremonySpeaker</speakerActorId><requireSpeaker>true</requireSpeaker><text>自周武王克商以来，周室以宗法、封建与礼乐维系天下。诸侯受封于四方，奉天子为共主。这样的秩序，曾经延续了数百年。</text></li>
+      <li><lineId>kingyou-3</lineId><speakerActorId>CeremonySpeaker</speakerActorId><requireSpeaker>true</requireSpeaker><text>然而，到了周幽王的时代，王室与诸侯之间的信任逐渐破裂。王位继承的争端，最终使昔日共同维护周室的诸侯兵戎相见。</text></li>
+      <li><lineId>kingyou-4</lineId><speakerActorId>CeremonySpeaker</speakerActorId><requireSpeaker>true</requireSpeaker><text>他曾试图维护自己的王位与权威，却未能阻止王室走向覆灭。</text></li>
+      <li><lineId>kingyou-5</lineId><speakerActorId>CeremonySpeaker</speakerActorId><requireSpeaker>true</requireSpeaker><text>后世自会评说他的功过。今日，我们并非为他的所作所为辩护，也非为已经覆灭的王朝招魂。</text></li>
+      <li><lineId>kingyou-6</lineId><speakerActorId>CeremonySpeaker</speakerActorId><requireSpeaker>true</requireSpeaker><text>我们只是给予一位逝者最后的安息。</text></li>
+      <li><lineId>kingyou-7</lineId><speakerActorId>CeremonySpeaker</speakerActorId><requireSpeaker>true</requireSpeaker><text>西周已逝，历史仍将继续。</text></li>
+    </lines>
+  </RimHistory.Core.HistoricalDialogueDef>
+
+  <RimHistory.Core.HistoricalDialogueDef>
+    <defName>HistoricalEulogy_DukeHuanOfZheng</defName><label>宗亲与国君</label>
+    <contentType>HistoricalNarration</contentType>
+    <sourceNote>游戏原创历史纪念悼词。第五段标注的《史记·郑世家》记载与其余原创叙事分别呈现。</sourceNote>
+    <playbackMode>ManualReading</playbackMode><autoAdvance>true</autoAdvance><allowSkip>true</allowSkip><showPortrait>true</showPortrait><showHeader>true</showHeader><pauseGame>true</pauseGame>
+    <lines>
+      <li><lineId>zhenghuan-1</lineId><speakerActorId>CeremonySpeaker</speakerActorId><requireSpeaker>true</requireSpeaker><text>今日，我们送别郑国的开国之君。</text></li>
+      <li><lineId>zhenghuan-2</lineId><speakerActorId>CeremonySpeaker</speakerActorId><requireSpeaker>true</requireSpeaker><text>他既是郑国的国君，也是周王室的宗亲。在那个以血缘、封建与礼制维系天下的时代，这两种身份都意味着责任。</text></li>
+      <li><lineId>zhenghuan-3</lineId><speakerActorId>CeremonySpeaker</speakerActorId><requireSpeaker>true</requireSpeaker><text>当王室日渐衰弱之时，他已经开始为郑国的未来谋划。</text></li>
+      <li><lineId>zhenghuan-4</lineId><speakerActorId>CeremonySpeaker</speakerActorId><requireSpeaker>true</requireSpeaker><text>然而，当战火最终降临王室，他也未能逃过这场灾难。</text></li>
+      <li><lineId>zhenghuan-5</lineId><speakerActorId>CeremonySpeaker</speakerActorId><requireSpeaker>true</requireSpeaker><text>史书记载，犬戎杀幽王于骊山之下，并杀桓公。</text></li>
+      <li><lineId>zhenghuan-6</lineId><speakerActorId>CeremonySpeaker</speakerActorId><requireSpeaker>true</requireSpeaker><text>他的生命结束于此，但郑国的历史并未结束。他的儿子掘突将继承君位，继续承担治理郑国的责任。</text></li>
+      <li><lineId>zhenghuan-7</lineId><speakerActorId>CeremonySpeaker</speakerActorId><requireSpeaker>true</requireSpeaker><text>我们无法替古人回答他们所面对的所有抉择。</text></li>
+      <li><lineId>zhenghuan-8</lineId><speakerActorId>CeremonySpeaker</speakerActorId><requireSpeaker>true</requireSpeaker><text>今日，我们安葬这位逝者，也将他所处的时代留在我们的记忆之中。</text></li>
+    </lines>
+  </RimHistory.Core.HistoricalDialogueDef>
+
+  <RimHistory.Core.HistoricalDialogueDef>
+    <defName>HistoricalEulogy_EndOfWesternZhou</defName><label>西周最后的挽歌</label>
+    <contentType>HistoricalNarration</contentType>
+    <sourceNote>游戏原创历史纪念悼词。按存档中可核实的骊山之变医疗与普通士兵安葬记录填入贡献段落。</sourceNote>
+    <playbackMode>ManualReading</playbackMode><autoAdvance>true</autoAdvance><allowSkip>true</allowSkip><showPortrait>true</showPortrait><showHeader>true</showHeader><pauseGame>true</pauseGame>
+    <lines>
+      <li><lineId>westernzhou-1</lineId><speakerActorId>CeremonySpeaker</speakerActorId><requireSpeaker>true</requireSpeaker><text>在这片土地上，天子与诸侯曾经为了各自所理解的秩序而战。</text></li>
+      <li><lineId>westernzhou-2</lineId><speakerActorId>CeremonySpeaker</speakerActorId><requireSpeaker>true</requireSpeaker><text>有人希望维护王室的权威，有人希望维护诸侯的权利，也有人只是奉命来到战场。</text></li>
+      <li><lineId>westernzhou-3</lineId><speakerActorId>CeremonySpeaker</speakerActorId><requireSpeaker>true</requireSpeaker><text>战争已经结束。曾经的敌人，有些已经归乡，有些永远留在了这里。</text></li>
+      <li><lineId>ContributionSummary</lineId><speakerActorId>CeremonySpeaker</speakerActorId><requireSpeaker>true</requireSpeaker><text>今日，我们在此纪念那些已经逝去的人。</text></li>
+      <li><lineId>westernzhou-5</lineId><speakerActorId>CeremonySpeaker</speakerActorId><requireSpeaker>true</requireSpeaker><text>我们无法使已经发生的历史重新开始，也无法让死去的人再次回到他们的家人身边。</text></li>
+      <li><lineId>westernzhou-6</lineId><speakerActorId>CeremonySpeaker</speakerActorId><requireSpeaker>true</requireSpeaker><text>但我们可以记住，在王朝的兴衰、诸侯的争斗与史书的记载之外，还有一个个真实的生命。</text></li>
+      <li><lineId>westernzhou-7</lineId><speakerActorId>CeremonySpeaker</speakerActorId><requireSpeaker>true</requireSpeaker><text>西周的故事至此落幕。</text></li>
+      <li><lineId>westernzhou-8</lineId><speakerActorId>CeremonySpeaker</speakerActorId><requireSpeaker>true</requireSpeaker><text>而天下的故事，仍将继续。</text></li>
+    </lines>
+  </RimHistory.Core.HistoricalDialogueDef>
+</Defs>
