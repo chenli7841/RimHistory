@@ -117,6 +117,7 @@ namespace RimHistory.Core
         public bool reinforcementMarkerWarningLogged;
         public List<Pawn> members = new List<Pawn>();
         public List<Pawn> reserveMembers = new List<Pawn>();
+        public List<Pawn> secondaryReserveMembers = new List<Pawn>();
 
         public void ExposeData()
         {
@@ -129,12 +130,15 @@ namespace RimHistory.Core
             Scribe_Values.Look(ref reinforcementMarkerWarningLogged, "reinforcementMarkerWarningLogged", false);
             Scribe_Collections.Look(ref members, "members", LookMode.Reference);
             Scribe_Collections.Look(ref reserveMembers, "reserveMembers", LookMode.Reference);
+            Scribe_Collections.Look(ref secondaryReserveMembers, "secondaryReserveMembers", LookMode.Reference);
             if (Scribe.mode == LoadSaveMode.PostLoadInit)
             {
                 members = members ?? new List<Pawn>();
                 reserveMembers = reserveMembers ?? new List<Pawn>();
+                secondaryReserveMembers = secondaryReserveMembers ?? new List<Pawn>();
                 members.RemoveAll(pawn => pawn == null);
                 reserveMembers.RemoveAll(pawn => pawn == null);
+                secondaryReserveMembers.RemoveAll(pawn => pawn == null);
             }
         }
     }
@@ -161,6 +165,7 @@ namespace RimHistory.Core
         public bool bodyguardsNarrationPlayed;
         public bool commanderNarrationPlayed;
         public bool deathNarrationPlayed;
+        public bool zhengReserveReleased;
 
         public void ExposeData()
         {
@@ -173,6 +178,7 @@ namespace RimHistory.Core
             Scribe_Values.Look(ref bodyguardsNarrationPlayed, "bodyguardsNarrationPlayed", false);
             Scribe_Values.Look(ref commanderNarrationPlayed, "commanderNarrationPlayed", false);
             Scribe_Values.Look(ref deathNarrationPlayed, "deathNarrationPlayed", false);
+            Scribe_Values.Look(ref zhengReserveReleased, "zhengReserveReleased", false);
         }
     }
 
@@ -192,6 +198,7 @@ namespace RimHistory.Core
     {
         public string uniqueId;
         public bool dead;
+        public bool pawnActuallyDied;
         public long resolvedTick = -1;
         public string deathCause;
 
@@ -199,6 +206,7 @@ namespace RimHistory.Core
         {
             Scribe_Values.Look(ref uniqueId, "uniqueId");
             Scribe_Values.Look(ref dead, "dead", false);
+            Scribe_Values.Look(ref pawnActuallyDied, "pawnActuallyDied", false);
             Scribe_Values.Look(ref resolvedTick, "resolvedTick", -1L);
             Scribe_Values.Look(ref deathCause, "deathCause");
         }
@@ -890,9 +898,26 @@ namespace RimHistory.Core
                     instance.historicalCharacterOutcomes.Add(outcome);
                 }
                 outcome.dead = true;
+                outcome.pawnActuallyDied = TryGetHistoricalCharacter(condition.historicalCharacterId, out Pawn resolvedPawn)
+                    && resolvedPawn != null && resolvedPawn.Dead;
                 outcome.resolvedTick = now;
                 if (string.IsNullOrWhiteSpace(outcome.deathCause))
                     outcome.deathCause = instance.battleReport?.historicalTargetDeathCause;
+            }
+            foreach (HistoricalCharacterDef character in DefDatabase<HistoricalCharacterDef>.AllDefsListForReading
+                .Where(item => item != null && item.eventId == def.defName && item.historicalDeathYear != 0))
+            {
+                HistoricalCharacterOutcome outcome = instance.historicalCharacterOutcomes
+                    .FirstOrDefault(item => item?.uniqueId == character.uniqueId);
+                if (outcome == null)
+                {
+                    outcome = new HistoricalCharacterOutcome { uniqueId = character.uniqueId };
+                    instance.historicalCharacterOutcomes.Add(outcome);
+                }
+                outcome.dead = true;
+                outcome.pawnActuallyDied = TryGetHistoricalCharacter(character.uniqueId, out Pawn person)
+                    && person != null && person.Dead;
+                if (outcome.resolvedTick < 0) outcome.resolvedTick = now;
             }
             EasternZhouHistoricalRulerPatch.RefreshCurrentHistoricalRulers();
             return true;

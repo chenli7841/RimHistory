@@ -738,6 +738,19 @@ namespace RimHistory.Core
             }
             HistoricalCinematicStage stage = def.stages[instance.currentStageIndex];
             if (stage == null) { Fail(instance, "current stage is null"); return; }
+            if (!string.IsNullOrWhiteSpace(stage.requiredHistoricalCharacterId)
+                && HistoricalEventManager.Current?.AllInstances.Any(eventInstance =>
+                    eventInstance?.eventId == instance.eventId && eventInstance.targetTileId == instance.targetTileId
+                    && eventInstance.historicalCharacters?.Any(character =>
+                        character?.uniqueId == stage.requiredHistoricalCharacterId && character.pawn != null
+                        && !character.pawn.Destroyed) == true) != true)
+            {
+                instance.currentStageIndex++;
+                instance.currentStageId = null;
+                instance.stageEntered = false;
+                instance.stageElapsedTicks = 0;
+                return;
+            }
             if ((stage.type == "Dialogue" || stage.type == "ShowNarration")
                 && instance.dialoguePlayback?.dialogueCompleted == true)
             {
@@ -1299,6 +1312,7 @@ namespace RimHistory.Core
                     if (!string.IsNullOrEmpty(characterDef?.cinematicActorId)) actorId = characterDef.cinematicActorId;
                     string roleGroupId = historicalPawns.Contains(pawn) ? characterDef?.cinematicActorId
                         : army.reserveMembers?.Contains(pawn) == true ? armyDef?.reserveBattleGroupId
+                        : army.secondaryReserveMembers?.Contains(pawn) == true ? armyDef?.secondaryReserveBattleGroupId
                         : armyDef?.mainBattleGroupId;
                     cinematic.actors.Add(new HistoricalCinematicActor
                     {
@@ -1311,6 +1325,22 @@ namespace RimHistory.Core
                         isHistoricalCharacter = historicalPawns.Contains(pawn),
                         controlled = controlActors
                     });
+                }
+            }
+        }
+
+        public static void ReleaseBattleGroup(string eventId, string groupId, string actorId = null)
+        {
+            HistoricalCinematicManager manager = Current;
+            if (manager == null || string.IsNullOrWhiteSpace(groupId)) return;
+            foreach (HistoricalCinematicInstance instance in manager.instances ?? new List<HistoricalCinematicInstance>())
+            {
+                if (instance == null || instance.eventId != eventId) continue;
+                foreach (HistoricalCinematicActor actor in instance.actors ?? new List<HistoricalCinematicActor>())
+                {
+                    if (actor == null || (actor.roleGroupId != groupId && actor.actorId != actorId)) continue;
+                    actor.controlled = false;
+                    actor.holding = false;
                 }
             }
         }

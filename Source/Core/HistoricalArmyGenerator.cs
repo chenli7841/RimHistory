@@ -194,6 +194,9 @@ namespace RimHistory.Core
                             if (!string.IsNullOrWhiteSpace(army.reserveBattleGroupId)
                                 && group.battleGroupId == army.reserveBattleGroupId)
                                 runtime.reserveMembers.Add(pawn);
+                            if (!string.IsNullOrWhiteSpace(army.secondaryReserveBattleGroupId)
+                                && group.battleGroupId == army.secondaryReserveBattleGroupId)
+                                runtime.secondaryReserveMembers.Add(pawn);
                             spawnedPawns.Add(pawn);
                             if (group.roleId == "Commander") commanderByArmy[army.armyId] = pawn;
                         }
@@ -222,7 +225,8 @@ namespace RimHistory.Core
                         throw new InvalidOperationException("could not resolve character faction for '"
                             + character.uniqueId + "'.");
                     Pawn pawn = GeneratePawn(character.pawnKindDef, faction, map,
-                        character.biologicalAge, character.gender, character.fullName, character.equipment);
+                        character.biologicalAge, character.gender, character.fullName, character.equipment,
+                        ResolveProfile(character.profileDef));
                     ApplyBiography(pawn, character);
                     Spawn(pawn, characterCells[character], map);
                     spawnedPawns.Add(pawn);

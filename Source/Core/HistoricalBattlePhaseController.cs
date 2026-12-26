@@ -13,7 +13,10 @@ namespace RimHistory.Core
         public string royalArmyId;
         public string enemyArmyId;
         public string commanderUniqueId;
+        public string zhengDukeUniqueId;
+        public string zhengDukeActorId;
         public string reserveGroupId;
+        public string zhengReserveGroupId;
         public string commandPointMarkerId;
         public int commandRadiusCells = 5;
         public float weakeningRatio = 0.50f;
@@ -21,11 +24,14 @@ namespace RimHistory.Core
         public float commanderReleaseRatio = 0.10f;
         public int bodyguardMaxReserveTicks = 10800;
         public int commanderMaxProtectedTicks = 18000;
+        public float zhengReserveReleaseRatio = 0.50f;
+        public int zhengMaxReserveTicks = 7200;
         public string battleStartedText;
         public string weakeningText;
         public string bodyguardsText;
         public string commanderExposedText;
         public string commanderDeathText;
+        public string zhengEntersBattleText;
 
         public override IEnumerable<string> ConfigErrors()
         {
@@ -35,8 +41,12 @@ namespace RimHistory.Core
             if (string.IsNullOrWhiteSpace(royalArmyId) || string.IsNullOrWhiteSpace(enemyArmyId)) yield return "Royal and enemy army IDs are required.";
             if (string.IsNullOrWhiteSpace(commanderUniqueId)) yield return "commanderUniqueId is required.";
             if (string.IsNullOrWhiteSpace(reserveGroupId)) yield return "reserveGroupId is required.";
+            if (!string.IsNullOrWhiteSpace(zhengDukeUniqueId) && string.IsNullOrWhiteSpace(zhengReserveGroupId))
+                yield return "zhengReserveGroupId is required when zhengDukeUniqueId is configured.";
             if (weakeningRatio < 0f || weakeningRatio > 1f || reserveReleaseRatio < 0f || reserveReleaseRatio > 1f
                 || commanderReleaseRatio < 0f || commanderReleaseRatio > 1f) yield return "Battle ratios must be between 0 and 1.";
+            if (zhengReserveReleaseRatio < 0f || zhengReserveReleaseRatio > 1f || zhengMaxReserveTicks < 1)
+                yield return "Zheng reserve release settings are invalid.";
             if (bodyguardMaxReserveTicks < 1 || commanderMaxProtectedTicks < 1) yield return "Protection timeouts must be positive.";
             if (commandRadiusCells < 0) yield return "commandRadiusCells cannot be negative.";
         }
@@ -105,6 +115,18 @@ namespace RimHistory.Core
                 ClearProtectedTargets(instance, royal, commander, config);
                 Show(config.bodyguardsText);
             }
+            if (!state.zhengReserveReleased && !string.IsNullOrWhiteSpace(config.zhengReserveGroupId)
+                && (mainRatio <= config.zhengReserveReleaseRatio || elapsed >= config.zhengMaxReserveTicks))
+            {
+                state.zhengReserveReleased = true;
+                HistoricalCinematicManager.ReleaseBattleGroup(eventDef.defName,
+                    config.zhengReserveGroupId, config.zhengDukeActorId);
+                ClearProtectedTargets(instance, royal, commander, config);
+                bool dukeAlive = instance.historicalCharacters?.Any(character =>
+                    character?.uniqueId == config.zhengDukeUniqueId && character.pawn != null
+                    && !character.pawn.Dead && !character.pawn.Destroyed) == true;
+                if (dukeAlive) Show(config.zhengEntersBattleText);
+            }
             if (state.phase != HistoricalBattlePhase.CommanderExposed
                 && (totalRatio <= config.commanderReleaseRatio || elapsed >= config.commanderMaxProtectedTicks))
             {
@@ -120,7 +142,8 @@ namespace RimHistory.Core
             HashSet<Pawn> characters = new HashSet<Pawn>((instance.historicalCharacters ?? new List<HistoricalCharacterRuntime>())
                 .Where(record => record?.pawn != null).Select(record => record.pawn));
             return (army.members ?? new List<Pawn>()).Where(pawn => pawn != null && !characters.Contains(pawn)
-                && !(army.reserveMembers?.Contains(pawn) == true)).ToList();
+                && !(army.reserveMembers?.Contains(pawn) == true)
+                && !(army.secondaryReserveMembers?.Contains(pawn) == true)).ToList();
         }
 
         private static List<Pawn> RoyalMembers(HistoricalEventInstance instance, HistoricalArmyRuntime army)
@@ -145,12 +168,19 @@ namespace RimHistory.Core
                 || instance.battlePhase == null || instance.battlePhase.combatStartTick < 0) return false;
             HistoricalArmyRuntime royal = instance.armies?.FirstOrDefault(army => army?.armyId == config.royalArmyId);
             if (royal == null) return false;
-            if (royal.reserveMembers?.Contains(pawn) == true
+            if ((royal.reserveMembers?.Contains(pawn) == true
+                || royal.secondaryReserveMembers?.Contains(pawn) == true)
                 && instance.battlePhase.phase != HistoricalBattlePhase.BodyguardsEngaged
                 && instance.battlePhase.phase != HistoricalBattlePhase.CommanderExposed
                 && instance.battlePhase.phase != HistoricalBattlePhase.BattleFinished
-                && (Find.TickManager?.TicksGame ?? 0) - instance.battlePhase.combatStartTick < config.bodyguardMaxReserveTicks)
+                && ((royal.reserveMembers?.Contains(pawn) == true
+                        && (Find.TickManager?.TicksGame ?? 0) - instance.battlePhase.combatStartTick < config.bodyguardMaxReserveTicks)
+                    || (royal.secondaryReserveMembers?.Contains(pawn) == true && !instance.battlePhase.zhengReserveReleased)))
                 return true;
+            bool isZhengDuke = !string.IsNullOrWhiteSpace(config.zhengDukeUniqueId)
+                && instance.historicalCharacters?.Any(character => character?.uniqueId == config.zhengDukeUniqueId
+                    && character.pawn == pawn) == true;
+            if (isZhengDuke && !instance.battlePhase.zhengReserveReleased) return true;
             bool isCommander = instance.historicalCharacters?.Any(character => character?.uniqueId == config.commanderUniqueId
                 && character.pawn == pawn) == true;
             return isCommander && instance.battlePhase.phase != HistoricalBattlePhase.CommanderExposed
@@ -225,11 +255,14 @@ namespace RimHistory.Core
             int main = MainMembers(instance, royal).Count(IsEffective);
             int total = RoyalMembers(instance, royal).Count(IsEffective);
             int guards = (royal.reserveMembers ?? new List<Pawn>()).Count(IsEffective);
+            int zhengGuards = (royal.secondaryReserveMembers ?? new List<Pawn>()).Count(IsEffective);
             float mainRatio = state.initialMainCount > 0 ? (float)main / state.initialMainCount : 0f;
             float totalRatio = state.initialRoyalCount > 0 ? (float)total / state.initialRoyalCount : 0f;
             return "Phase=" + state.phase + "; main=" + main + "/" + state.initialMainCount
                 + " (" + mainRatio.ToString("0%") + "); guards=" + guards + "/"
                 + (royal.reserveMembers?.Count ?? 0) + "; totalRoyal=" + total + "/" + state.initialRoyalCount
+                + "; Zheng reserve=" + zhengGuards + "/" + (royal.secondaryReserveMembers?.Count ?? 0)
+                + " released=" + state.zhengReserveReleased
                 + " (" + totalRatio.ToString("0%") + "); commander=" + (commander?.LabelShort ?? "missing")
                 + "; held=" + IsHeldPawn(commander);
         }
@@ -251,7 +284,8 @@ namespace RimHistory.Core
         {
             Map map = commander?.Map ?? royal.members?.FirstOrDefault(member => member?.Map != null)?.Map;
             if (map == null) return;
-            IEnumerable<Pawn> targets = (royal.reserveMembers ?? new List<Pawn>()).Where(IsHeldPawn)
+            IEnumerable<Pawn> targets = (royal.reserveMembers ?? new List<Pawn>())
+                .Concat(royal.secondaryReserveMembers ?? new List<Pawn>()).Where(IsHeldPawn)
                 .Concat(commander != null && IsHeldPawn(commander) ? new[] { commander } : Array.Empty<Pawn>())
                 .Distinct();
             foreach (Pawn attacker in (instance.armies ?? new List<HistoricalArmyRuntime>())

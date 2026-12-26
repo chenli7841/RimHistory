@@ -77,11 +77,12 @@
     <cinematicEnvoyActorId>RoyalEnvoy</cinematicEnvoyActorId>
     <mainBattleGroupId>RoyalMainArmy</mainBattleGroupId>
     <reserveBattleGroupId>RoyalBodyguards</reserveBattleGroupId>
+    <secondaryReserveBattleGroupId>ZhengDukeBodyguards</secondaryReserveBattleGroupId>
     <pawnGroups>
       <li>
         <profileDef>HR_Soldier_Recruit</profileDef>
         <pawnKindDef>HR_EZ_CommonInfantry</pawnKindDef>
-        <count>5</count>
+        <count>2</count>
         <equipment>
           <li><thingDef>MeleeWeapon_Spear</thingDef><stuffDef>HR_HistoricalBronze</stuffDef><slot>Weapon</slot></li>
           <li><thingDef>Apparel_WarVeil</thingDef><slot>Apparel</slot></li>
@@ -122,6 +123,17 @@
         <profileDef>RoyalHubenElite</profileDef>
         <pawnKindDef>HR_EZ_EliteInfantry</pawnKindDef>
         <count>10</count>
+        <equipment>
+          <li><thingDef>MeleeWeapon_Gladius</thingDef><stuffDef>HR_HistoricalBronze</stuffDef><slot>Weapon</slot></li>
+          <li><thingDef>Apparel_PlateArmor</thingDef><stuffDef>HR_HistoricalBronze</stuffDef><slot>Apparel</slot></li>
+          <li><thingDef>Apparel_TribalHeaddress</thingDef><slot>Apparel</slot></li>
+        </equipment>
+      </li>
+      <li>
+        <battleGroupId>ZhengDukeBodyguards</battleGroupId>
+        <profileDef>HR_Soldier_Elite</profileDef>
+        <pawnKindDef>HR_EZ_EliteInfantry</pawnKindDef>
+        <count>4</count>
         <equipment>
           <li><thingDef>MeleeWeapon_Gladius</thingDef><stuffDef>HR_HistoricalBronze</stuffDef><slot>Weapon</slot></li>
           <li><thingDef>Apparel_PlateArmor</thingDef><stuffDef>HR_HistoricalBronze</stuffDef><slot>Apparel</slot></li>
@@ -277,6 +289,52 @@
     <cinematicActorId>KingYou</cinematicActorId>
     <spawnAtRearOfArmy>false</spawnAtRearOfArmy>
     <eligibleForHumanitarianRelief>false</eligibleForHumanitarianRelief>
+    <originalHistoricalStateId>Zhou</originalHistoricalStateId>
+    <historicalDeathYear>771</historicalDeathYear>
+    <isImportantHistoricalPerson>true</isImportantHistoricalPerson>
+    <eligibleForCeremonialBurial>true</eligibleForCeremonialBurial>
+    <burialRank>Royal</burialRank>
+    <burialProfileId>HistoricalBurial_Royal</burialProfileId>
+    <equipment>
+      <li><thingDef>MeleeWeapon_Gladius</thingDef><stuffDef>HR_HistoricalBronze</stuffDef><slot>Weapon</slot></li>
+      <li><thingDef>Apparel_PlateArmor</thingDef><stuffDef>HR_HistoricalBronze</stuffDef><slot>Apparel</slot></li>
+      <li><thingDef>Apparel_TribalHeaddress</thingDef><slot>Apparel</slot></li>
+    </equipment>
+  </RimHistory.Core.HistoricalCharacterDef>
+
+  <RimHistory.Core.HistoricalCharacterDef>
+    <defName>HR_Lishan_DukeHuanOfZheng</defName>
+    <eventId>HE_LishanBattle</eventId>
+    <uniqueId>historical.zheng.huan</uniqueId>
+    <armyId>lishan_zhou</armyId>
+    <fullName>郑桓公（姬友）</fullName>
+    <displayName>郑桓公</displayName>
+    <historicalTitle>郑国国君 · 周王室司徒</historicalTitle>
+    <defaultPortraitPath>HistoricalPortraits/Zheng/DukeHuanOfZheng_War</defaultPortraitPath>
+    <portraitVariants>
+      <li><id>War</id><texturePath>HistoricalPortraits/Zheng/DukeHuanOfZheng_War</texturePath></li>
+    </portraitVariants>
+    <gender>Male</gender>
+    <biologicalAge>60</biologicalAge>
+    <factionDef>Faction_Royal</factionDef>
+    <pawnKindDef>HR_EZ_HistoricalRuler</pawnKindDef>
+    <profileDef>HR_Soldier_Champion</profileDef>
+    <spawnMarkerId>lishan_king_zhou</spawnMarkerId>
+    <cinematicActorId>DukeHuanOfZheng</cinematicActorId>
+    <eligibleForHumanitarianRelief>false</eligibleForHumanitarianRelief>
+    <requiresActualBattleDeath>true</requiresActualBattleDeath>
+    <originalHistoricalStateId>Zheng</originalHistoricalStateId>
+    <historicalDeathYear>771</historicalDeathYear>
+    <successorUniqueId>DukeWuOfZheng</successorUniqueId>
+    <isImportantHistoricalPerson>true</isImportantHistoricalPerson>
+    <eligibleForCeremonialBurial>true</eligibleForCeremonialBurial>
+    <burialRank>FeudalLord</burialRank>
+    <burialProfileId>HistoricalBurial_FeudalLord</burialProfileId>
+    <skills>
+      <li><skillDef>Melee</skillDef><level>18</level></li>
+      <li><skillDef>Shooting</skillDef><level>15</level></li>
+      <li><skillDef>Social</skillDef><level>16</level></li>
+    </skills>
     <equipment>
       <li><thingDef>MeleeWeapon_Gladius</thingDef><stuffDef>HR_HistoricalBronze</stuffDef><slot>Weapon</slot></li>
       <li><thingDef>Apparel_PlateArmor</thingDef><stuffDef>HR_HistoricalBronze</stuffDef><slot>Apparel</slot></li>

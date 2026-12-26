@@ -44,6 +44,58 @@ namespace RimHistory.Core
                 Log.Warning("[RimHistory] No battle phase narration is configured for preview.");
         }
 
+        [DebugAction("HCE", "Preview Zheng and King You dialogue")]
+        public static void PreviewZhengInternalDialogue() =>
+            PreviewDialogue("HCE_Lishan_KingYou_DukeHuan_InternalDialogue", "Zheng internal dialogue");
+
+        [DebugAction("HCE", "Spawn Duke Huan preview pawn")]
+        public static void SpawnDukeHuanPreviewPawn()
+        {
+            Map map = Find.CurrentMap;
+            HistoricalCharacterDef character = DefDatabase<HistoricalCharacterDef>.GetNamedSilentFail("HR_Lishan_DukeHuanOfZheng");
+            Faction faction = Find.FactionManager?.AllFactionsListForReading
+                .FirstOrDefault(item => item?.def == character?.factionDef);
+            if (map == null || character?.pawnKindDef == null || faction == null)
+            {
+                Log.Warning("[RimHistory] Zheng Huan preview needs a loaded map and Royal faction.");
+                return;
+            }
+            IntVec3 origin = Find.Selector?.SingleSelectedThing?.Position ?? map.Center;
+            IntVec3 cell = map.AllCells.Where(candidate => candidate.Standable(map)
+                    && candidate.GetEdifice(map) == null && candidate.GetFirstThing<Pawn>(map) == null)
+                .OrderBy(candidate => candidate.DistanceToSquared(origin)).FirstOrDefault();
+            if (!cell.IsValid) { Log.Warning("[RimHistory] No cell is available for the Zheng Huan preview."); return; }
+            try
+            {
+                HistoricalSoldierProfileDef profile = DefDatabase<HistoricalSoldierProfileDef>
+                    .GetNamedSilentFail(character.profileDef);
+                Pawn pawn = HistoricalArmyGenerator.GeneratePawn(character.pawnKindDef, faction, map,
+                    character.biologicalAge, character.gender, character.fullName, character.equipment, profile);
+                GenSpawn.Spawn(pawn, cell, map);
+                Log.Message("[RimHistory] Spawned an unregistered Zheng Huan preview. It is excluded from event and relief records.");
+            }
+            catch (System.Exception exception)
+            {
+                Log.Warning("[RimHistory] Zheng Huan preview failed: " + exception.GetBaseException().Message);
+            }
+        }
+
+        [DebugAction("HCE", "Inspect selected historical burial identity")]
+        public static void InspectSelectedHistoricalBurialIdentity()
+        {
+            Corpse corpse = Find.Selector?.SingleSelectedThing as Corpse;
+            if (!HistoricalReliefUtility.TryGetHistoricalBurialIdentity(corpse, out HistoricalBurialIdentity identity))
+            {
+                Log.Message("[RimHistory] The selected thing has no important historical burial identity.");
+                return;
+            }
+            Log.Message("[RimHistory] Burial identity character=" + identity.historicalCharacterId
+                + " event=" + identity.historicalEventId + " state=" + identity.originalHistoricalStateId
+                + " rank=" + identity.burialRank + " profile=" + identity.burialProfileId
+                + " eligible=" + identity.eligibleForCeremonialBurial
+                + " actuallyDied=" + identity.pawnActuallyDied);
+        }
+
         [DebugAction("HCE", "Spawn Royal Huben profile preview")]
         public static void SpawnRoyalHubenProfilePreview()
         {

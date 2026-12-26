@@ -3,10 +3,8 @@
     <defName>HCE_Lishan_PrologueNarration</defName><playbackMode>ManualReading</playbackMode>
     <label>西周的黄昏</label>
     <contentType>HistoricalNarration</contentType>
-    <sourceNote>本事件依据历史记载改编，部分场景及人物对白为文学演绎。</sourceNote>
     <autoAdvance>true</autoAdvance><allowSkip>true</allowSkip><showPortrait>false</showPortrait>
     <lines>
-      <li><lineId>disclaimer</lineId><text>本事件依据历史记载改编，部分场景及人物对白为文学演绎。</text><durationTicks>150</durationTicks><showPortrait>false</showPortrait></li>
       <li><lineId>prologue-1</lineId><text>自武王克商以来，周王室建立的封建秩序已延续二百余年。</text><durationTicks>240</durationTicks><showPortrait>false</showPortrait></li>
       <li><lineId>prologue-2</lineId><text>到了西周末年，王室与诸侯之间的关系日渐紧张，王位继承之争更使周室陷入危机。</text><durationTicks>270</durationTicks><showPortrait>false</showPortrait></li>
       <li><lineId>prologue-3</lineId><text>周幽王废申后与太子宜臼，另立褒姒之子伯服。申侯联合缯国与犬戎，向周王室发起进攻。</text><durationTicks>300</durationTicks><showPortrait>false</showPortrait></li>
@@ -73,7 +71,6 @@
   <RimHistory.Core.HistoricalDialogueDef>
     <defName>HCE_Lishan_AfterDialogueNarration</defName><playbackMode>ContinuousPlayback</playbackMode>
     <label>战争前夕</label><contentType>HistoricalNarration</contentType>
-    <sourceNote>战前交涉为文学演绎。</sourceNote>
     <autoAdvance>true</autoAdvance><allowSkip>true</allowSkip><showPortrait>false</showPortrait>
     <lines><li><lineId>after-dialogue-1</lineId><text>交涉无果。双方使者各自归队，战争已难以避免。</text><durationTicks>210</durationTicks><showPortrait>false</showPortrait></li></lines>
   </RimHistory.Core.HistoricalDialogueDef>
@@ -95,7 +92,9 @@
     <sourceNote>战斗是历史事件的象征性再现。历史结果由既有历史事件系统记录。</sourceNote>
     <autoAdvance>true</autoAdvance><allowSkip>true</allowSkip><showPortrait>false</showPortrait>
     <lines>
-      <li><lineId>epilogue-1</lineId><text>周幽王死于骊山，西周王朝走向覆灭。</text><durationTicks>240</durationTicks><showPortrait>false</showPortrait></li>
+      <li><lineId>epilogue-1</lineId><text>公元前771年，西周王室遭遇毁灭性打击。周幽王遇难，延续数百年的西周王朝走向终结。</text><durationTicks>270</durationTicks><showPortrait>false</showPortrait></li>
+      <li><lineId>epilogue-zheng</lineId><text>与他一同遇难的，还有郑国开国之君郑桓公。他生前已为郑国向东方发展作出谋划。郑桓公的生命结束于西周覆灭之际，而郑国的历史并未因此结束。</text><durationTicks>330</durationTicks><showPortrait>false</showPortrait></li>
+      <li><lineId>epilogue-zheng-successor</lineId><text>郑人随后拥立他的儿子掘突，是为郑武公。一个王朝走向终结，一个诸侯国则即将迎来新的时代。</text><durationTicks>300</durationTicks><showPortrait>false</showPortrait></li>
       <li><lineId>epilogue-2</lineId><text>自周武王克商以来，周王室在关中建立的政治中心，至此遭受了决定性的打击。</text><durationTicks>270</durationTicks><showPortrait>false</showPortrait></li>
       <li><lineId>epilogue-3</lineId><text>王室虽未从此消亡，但它与诸侯之间的力量关系已经发生深刻变化。</text><durationTicks>240</durationTicks><showPortrait>false</showPortrait></li>
       <li><lineId>epilogue-4</lineId><text>公元前770年，按照传统历史纪年，周平王东迁洛邑。中国历史由此进入东周时代。</text><durationTicks>300</durationTicks><showPortrait>false</showPortrait></li>
@@ -107,6 +106,40 @@
     <label>历史的见证</label><contentType>HistoricalNarration</contentType>
     <autoAdvance>true</autoAdvance><allowSkip>true</allowSkip><showPortrait>false</showPortrait>
     <lines><li><lineId>witness-1</lineId><text>你们亲眼见证了西周王朝的终结。对于这片土地上的人们，一个新的时代即将开始。</text><durationTicks>240</durationTicks><showPortrait>false</showPortrait></li></lines>
+  </RimHistory.Core.HistoricalDialogueDef>
+
+  <RimHistory.Core.HistoricalDialogueDef>
+    <defName>HCE_Lishan_DukeHuanIntroduction</defName><playbackMode>ContinuousPlayback</playbackMode>
+    <label>郑桓公 · 姬友</label><contentType>HistoricalNarration</contentType>
+    <autoAdvance>true</autoAdvance><allowSkip>true</allowSkip><showPortrait>false</showPortrait>
+    <lines>
+      <li><lineId>zheng-intro-1</lineId><text>王室军中，还有一位身份特殊的诸侯。</text><durationTicks>180</durationTicks><showPortrait>false</showPortrait></li>
+      <li><lineId>zheng-intro-2</lineId><text>他是周厉王之子、周幽王的叔父，也是郑国的开国之君。</text><durationTicks>240</durationTicks><showPortrait>false</showPortrait></li>
+      <li><lineId>zheng-intro-3</lineId><text>数年前，面对日益深重的王室危机，他已经开始为郑国谋划东方的出路。而此刻，他仍身处周王室的军中。</text><durationTicks>300</durationTicks><showPortrait>false</showPortrait></li>
+    </lines>
+  </RimHistory.Core.HistoricalDialogueDef>
+
+  <RimHistory.Core.HistoricalDialogueDef>
+    <defName>HCE_Lishan_KingYou_DukeHuan_InternalDialogue</defName><playbackMode>ManualReading</playbackMode>
+    <label>王室宗亲的最后抉择</label><contentType>DramaticReconstruction</contentType>
+    <autoAdvance>true</autoAdvance><allowSkip>true</allowSkip><showPortrait>true</showPortrait><showHeader>false</showHeader><showSpeechBubble>true</showSpeechBubble>
+    <lines>
+      <li><lineId>internal-r1-zheng</lineId><speakerActorId>DukeHuanOfZheng</speakerActorId><speakerNameOverride>郑桓公</speakerNameOverride><speakerTitle>郑国国君 · 周王室司徒</speakerTitle><portraitVariant>War</portraitVariant><text>王上，今日之祸，非一日所积。诸侯离心，王室势孤。臣恐此战纵胜，天下亦难复昔日之安。</text><bubbleText>天下亦难复昔日之安。</bubbleText><durationTicks>360</durationTicks><requireSpeaker>true</requireSpeaker><showSpeechBubble>true</showSpeechBubble></li>
+      <li><lineId>internal-r1-king</lineId><speakerActorId>KingYou</speakerActorId><representedCharacterId>historical.you.wang</representedCharacterId><speakerNameOverride>周幽王</speakerNameOverride><speakerTitle>周天子</speakerTitle><portraitVariant>War</portraitVariant><text>叔父亦以为寡人当退让乎？申侯引戎兵而来，若今日以兵逼王之事可以得逞，往后还有谁肯听天子之命？</text><bubbleText>还有谁肯听天子之命？</bubbleText><durationTicks>390</durationTicks><requireSpeaker>true</requireSpeaker><showSpeechBubble>true</showSpeechBubble></li>
+      <li><lineId>internal-r2-zheng</lineId><speakerActorId>DukeHuanOfZheng</speakerActorId><speakerNameOverride>郑桓公</speakerNameOverride><speakerTitle>郑国国君 · 周王室司徒</speakerTitle><portraitVariant>War</portraitVariant><text>天子之尊，固不可轻弃。然而昔日武王得天下，非独恃甲兵之盛。诸侯之所以奉周，亦因其信周室可以安天下。</text><bubbleText>诸侯奉周，亦因周室可以安天下。</bubbleText><durationTicks>390</durationTicks><requireSpeaker>true</requireSpeaker><showSpeechBubble>true</showSpeechBubble></li>
+      <li><lineId>internal-r2-king</lineId><speakerActorId>KingYou</speakerActorId><representedCharacterId>historical.you.wang</representedCharacterId><speakerNameOverride>周幽王</speakerNameOverride><speakerTitle>周天子</speakerTitle><portraitVariant>War</portraitVariant><text>寡人何尝不欲诸侯归心？但诸侯各有所亲，各有所利。今日若事事从其所请，王命又将置于何地？</text><bubbleText>王命又将置于何地？</bubbleText><durationTicks>360</durationTicks><requireSpeaker>true</requireSpeaker><showSpeechBubble>true</showSpeechBubble></li>
+      <li><lineId>internal-r3-king</lineId><speakerActorId>KingYou</speakerActorId><representedCharacterId>historical.you.wang</representedCharacterId><speakerNameOverride>周幽王</speakerNameOverride><speakerTitle>周天子</speakerTitle><portraitVariant>War</portraitVariant><text>寡人听闻，叔父近年多与史伯商议东方之事。莫非叔父早已料定，周室将有今日之祸？</text><bubbleText>周室将有今日之祸？</bubbleText><durationTicks>330</durationTicks><requireSpeaker>true</requireSpeaker><showSpeechBubble>true</showSpeechBubble></li>
+      <li><lineId>internal-r3-zheng</lineId><speakerActorId>DukeHuanOfZheng</speakerActorId><speakerNameOverride>郑桓公</speakerNameOverride><speakerTitle>郑国国君 · 周王室司徒</speakerTitle><portraitVariant>War</portraitVariant><text>臣为郑君，不敢不虑郑民之后日。王畿多故，臣曾问史伯何处可以安民。此乃臣身为一国之君，不得不谋之事。</text><bubbleText>不得不谋之事。</bubbleText><durationTicks>390</durationTicks><requireSpeaker>true</requireSpeaker><showSpeechBubble>true</showSpeechBubble></li>
+      <li><lineId>internal-r4-king</lineId><speakerActorId>KingYou</speakerActorId><representedCharacterId>historical.you.wang</representedCharacterId><speakerNameOverride>周幽王</speakerNameOverride><speakerTitle>周天子</speakerTitle><portraitVariant>War</portraitVariant><text>既已为郑国谋得后路，叔父何不归郑？今日之事，本是寡人与申侯之间的争端。</text><bubbleText>叔父何不归郑？</bubbleText><durationTicks>330</durationTicks><requireSpeaker>true</requireSpeaker><showSpeechBubble>true</showSpeechBubble></li>
+      <li><lineId>internal-r4-zheng</lineId><speakerActorId>DukeHuanOfZheng</speakerActorId><speakerNameOverride>郑桓公</speakerNameOverride><speakerTitle>郑国国君 · 周王室司徒</speakerTitle><portraitVariant>War</portraitVariant><text>臣受封于先王，又受王上之任。臣为郑君，当为郑民谋其生；臣为周室宗亲，又岂能于王室危难之际，独自离去？</text><bubbleText>岂能于王室危难之际独自离去？</bubbleText><durationTicks>390</durationTicks><requireSpeaker>true</requireSpeaker><showSpeechBubble>true</showSpeechBubble></li>
+      <li><lineId>internal-r5-zheng</lineId><speakerActorId>DukeHuanOfZheng</speakerActorId><speakerNameOverride>郑桓公</speakerNameOverride><speakerTitle>郑国国君 · 周王室司徒</speakerTitle><portraitVariant>War</portraitVariant><text>臣仍愿王上慎思。今日两军相对，兵戈一动，死伤者未必是作出此番决断之人。</text><bubbleText>死伤者未必是作出决断之人。</bubbleText><durationTicks>360</durationTicks><requireSpeaker>true</requireSpeaker><showSpeechBubble>true</showSpeechBubble></li>
+      <li><lineId>internal-r5-king</lineId><speakerActorId>KingYou</speakerActorId><representedCharacterId>historical.you.wang</representedCharacterId><speakerNameOverride>周幽王</speakerNameOverride><speakerTitle>周天子</speakerTitle><portraitVariant>War</portraitVariant><text>叔父所言，寡人明白。然而事已至此，申侯不肯退兵，寡人亦不能以天子之位受制于诸侯。</text><bubbleText>寡人亦不能受制于诸侯。</bubbleText><durationTicks>360</durationTicks><requireSpeaker>true</requireSpeaker><showSpeechBubble>true</showSpeechBubble></li>
+      <li><lineId>internal-r6-zheng</lineId><speakerActorId>DukeHuanOfZheng</speakerActorId><speakerNameOverride>郑桓公</speakerNameOverride><speakerTitle>郑国国君 · 周王室司徒</speakerTitle><portraitVariant>War</portraitVariant><text>若今日之事终不可挽回，臣只愿掘突能守郑国之民，不使先王所封之国，亦随此战而亡。</text><bubbleText>愿掘突守住郑国之民。</bubbleText><durationTicks>360</durationTicks><requireSpeaker>true</requireSpeaker><showSpeechBubble>true</showSpeechBubble></li>
+      <li><lineId>internal-r6-king</lineId><speakerActorId>KingYou</speakerActorId><representedCharacterId>historical.you.wang</representedCharacterId><speakerNameOverride>周幽王</speakerNameOverride><speakerTitle>周天子</speakerTitle><portraitVariant>War</portraitVariant><text>叔父既为郑国谋其将来，又肯留于寡人身侧。危难之际，寡人尚有宗亲如此，亦非全然孤立。</text><bubbleText>寡人尚有宗亲。</bubbleText><durationTicks>360</durationTicks><requireSpeaker>true</requireSpeaker><showSpeechBubble>true</showSpeechBubble></li>
+      <li><lineId>internal-r7-zheng</lineId><speakerActorId>DukeHuanOfZheng</speakerActorId><speakerNameOverride>郑桓公</speakerNameOverride><speakerTitle>郑国国君 · 周王室司徒</speakerTitle><portraitVariant>War</portraitVariant><text>臣不能尽知今日之胜负，亦不能尽解王室之忧。唯愿此战之后，天下尚有可以安民之地。</text><bubbleText>天下尚有可以安民之地。</bubbleText><durationTicks>360</durationTicks><requireSpeaker>true</requireSpeaker><showSpeechBubble>true</showSpeechBubble></li>
+      <li><lineId>internal-r7-king</lineId><speakerActorId>KingYou</speakerActorId><representedCharacterId>historical.you.wang</representedCharacterId><speakerNameOverride>周幽王</speakerNameOverride><speakerTitle>周天子</speakerTitle><portraitVariant>War</portraitVariant><text>军士已列，诸侯之兵亦至。叔父，今日之事，便交于战阵吧。</text><bubbleText>今日之事，便交于战阵吧。</bubbleText><durationTicks>300</durationTicks><requireSpeaker>true</requireSpeaker><showSpeechBubble>true</showSpeechBubble></li>
+      <li><lineId>internal-close</lineId><text>郑桓公曾为郑国谋划退路。但在王室最后的危难之中，他没有置身于这场历史变故之外。他与周幽王所忧虑的，并非全然相同：一个忧虑天子之命不再行于天下，一个忧虑王室的覆灭将使百姓失去安身之所。而战争，已经无法避免。</text><durationTicks>390</durationTicks><showPortrait>false</showPortrait></li>
+    </lines>
   </RimHistory.Core.HistoricalDialogueDef>
 </Defs>
 

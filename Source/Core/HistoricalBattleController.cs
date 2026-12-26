@@ -35,6 +35,14 @@ namespace RimHistory.Core
                 }
                 if (!pawn.Dead) return false;
             }
+            foreach (HistoricalCharacterDef character in DefDatabase<HistoricalCharacterDef>.AllDefsListForReading
+                .Where(def => def != null && def.eventId == eventDef.defName && def.requiresActualBattleDeath))
+            {
+                // Older in-flight saves can legitimately lack characters added by a newer mod version.
+                // Such saves keep their original victory rules and must never spawn a replacement Pawn.
+                if (!manager.TryGetHistoricalCharacter(character.uniqueId, out Pawn pawn)) continue;
+                if (pawn != null && !pawn.Dead) return false;
+            }
             return true;
         }
 
@@ -70,42 +78,70 @@ namespace RimHistory.Core
             HistoricalEventDef eventDef, Map map)
         {
             HistoricalEventManager manager = HistoricalEventManager.Current;
-            foreach (HistoricalVictoryCondition condition in eventDef.victoryConditions
-                ?? new List<HistoricalVictoryCondition>())
+            List<string> targetIds = (eventDef.victoryConditions ?? new List<HistoricalVictoryCondition>())
+                .Where(condition => condition?.type == "HistoricalCharacterDeath")
+                .Select(condition => condition.historicalCharacterId).Where(id => !string.IsNullOrWhiteSpace(id)).ToList();
+            HistoricalBattlePhaseDef phaseConfig = DefDatabase<HistoricalBattlePhaseDef>.AllDefsListForReading
+                .FirstOrDefault(def => def.eventId == eventDef.defName);
+            if (!string.IsNullOrWhiteSpace(phaseConfig?.zhengDukeUniqueId))
+                targetIds.Add(phaseConfig.zhengDukeUniqueId);
+
+            instance.historicalExecutionTargetsStarted = instance.historicalExecutionTargetsStarted
+                ?? new List<string>();
+            List<KeyValuePair<string, Pawn>> activeTargets = new List<KeyValuePair<string, Pawn>>();
+            foreach (string targetId in targetIds.Distinct())
             {
-                if (condition?.type != "HistoricalCharacterDeath"
-                    || !manager.TryGetHistoricalCharacter(condition.historicalCharacterId, out Pawn target)
+                if (!manager.TryGetHistoricalCharacter(targetId, out Pawn target)
                     || target == null || target.Dead || target.Destroyed || !target.Spawned || target.Map != map)
                     continue;
 
-                instance.historicalExecutionTargetsStarted = instance.historicalExecutionTargetsStarted
-                    ?? new List<string>();
-                bool executionStarted = instance.historicalExecutionTargetsStarted.Contains(condition.historicalCharacterId);
+                bool executionStarted = instance.historicalExecutionTargetsStarted.Contains(targetId);
                 if (!executionStarted && !target.Downed) continue;
                 if (!executionStarted)
                 {
-                    instance.historicalExecutionTargetsStarted.Add(condition.historicalCharacterId);
-                    Log.Message("[RimHistory] Historical target '" + condition.historicalCharacterId
+                    instance.historicalExecutionTargetsStarted.Add(targetId);
+                    Log.Message("[RimHistory] Historical target '" + targetId
                         + "' is downed. Enemy historical forces will keep attacking until death.");
                 }
+                activeTargets.Add(new KeyValuePair<string, Pawn>(targetId, target));
+            }
+            if (activeTargets.Count == 0) return;
 
-                foreach (Pawn attacker in (instance.armies ?? new List<HistoricalArmyRuntime>())
-                    .Where(army => army != null && army.faction != null && army.faction != target.Faction)
-                    .SelectMany(army => army.members ?? new List<Pawn>())
-                    .Where(pawn => IsActiveOnMap(pawn, map) && pawn != target))
+            HashSet<Pawn> activeTargetPawns = new HashSet<Pawn>(activeTargets.Select(pair => pair.Value));
+            List<Pawn> attackers = (instance.armies ?? new List<HistoricalArmyRuntime>())
+                .Where(army => army?.faction != null && activeTargets.Any(target => army.faction != target.Value.Faction))
+                .SelectMany(army => army.members ?? new List<Pawn>())
+                .Where(pawn => IsActiveOnMap(pawn, map) && !activeTargetPawns.Contains(pawn)
+                    && activeTargets.Any(target => pawn.Faction != target.Value.Faction))
+                .Distinct().ToList();
+
+            Dictionary<Pawn, int> attackersPerTarget = activeTargets.ToDictionary(pair => pair.Value, _ => 0);
+            HashSet<Pawn> assignedAttackers = new HashSet<Pawn>();
+            foreach (Pawn attacker in attackers)
+            {
+                Pawn alreadyTargeted = attacker.jobs?.curJob?.targetA.Thing as Pawn;
+                if (alreadyTargeted == null || !attackersPerTarget.ContainsKey(alreadyTargeted)
+                    || (attacker.jobs.curJob.def != JobDefOf.AttackMelee
+                        && attacker.jobs.curJob.def != JobDefOf.AttackStatic)) continue;
+                attackersPerTarget[alreadyTargeted]++;
+                assignedAttackers.Add(attacker);
+            }
+
+            foreach (Pawn attacker in attackers.Where(pawn => !assignedAttackers.Contains(pawn)))
+            {
+                KeyValuePair<string, Pawn> target = activeTargets
+                    .Where(pair => attacker.Faction != pair.Value.Faction)
+                    .OrderBy(pair => attackersPerTarget[pair.Value]).FirstOrDefault();
+                if (target.Value == null) continue;
+                Verb attackVerb = attacker.TryGetAttackVerb(target.Value, allowManualCastWeapons: false, allowTurrets: false)
+                    ?? attacker.equipment?.Primary?.TryGetComp<CompEquippable>()?.PrimaryVerb;
+                JobDef jobDef = attackVerb?.verbProps?.IsMeleeAttack == false
+                    ? JobDefOf.AttackStatic : JobDefOf.AttackMelee;
+                attacker.jobs?.StopAll(false, true);
+                attacker.pather?.StopDead();
+                if (attacker.jobs?.TryTakeOrderedJob(JobMaker.MakeJob(jobDef, target.Value), JobTag.Misc) == true)
                 {
-                    Job current = attacker.jobs?.curJob;
-                    if (current?.targetA.Thing == target
-                        && (current.def == JobDefOf.AttackMelee || current.def == JobDefOf.AttackStatic))
-                        continue;
-
-                    Verb attackVerb = attacker.TryGetAttackVerb(target, allowManualCastWeapons: false, allowTurrets: false)
-                        ?? attacker.equipment?.Primary?.TryGetComp<CompEquippable>()?.PrimaryVerb;
-                    JobDef jobDef = attackVerb?.verbProps?.IsMeleeAttack == false
-                        ? JobDefOf.AttackStatic : JobDefOf.AttackMelee;
-                    attacker.jobs?.StopAll(false, true);
-                    attacker.pather?.StopDead();
-                    attacker.jobs?.TryTakeOrderedJob(JobMaker.MakeJob(jobDef, target), JobTag.Misc);
+                    attackersPerTarget[target.Value]++;
                 }
             }
         }

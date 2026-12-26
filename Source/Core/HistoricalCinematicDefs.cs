@@ -41,6 +41,7 @@ namespace RimHistory.Core
         public int durationTicks;
         public int timeoutTicks = 3600;
         public string dialogueDef;
+        public string requiredHistoricalCharacterId;
         public string playbackMode;
         public bool? pauseGame;
         public bool allowPreviousPage = true;

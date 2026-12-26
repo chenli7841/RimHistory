@@ -61,6 +61,14 @@ namespace RimHistory.Core
         public bool playerResponsibleForDeath;
         public bool hasDied;
         public int deathTick = -1;
+        public string historicalCharacterId;
+        public string historicalEventId;
+        public string originalHistoricalStateId;
+        public bool importantHistoricalPerson;
+        public bool eligibleForCeremonialBurial;
+        public string burialRank;
+        public string burialProfileId;
+        public bool actualDeathNoticeSent;
 
         public void ExposeData()
         {
@@ -72,7 +80,27 @@ namespace RimHistory.Core
             Scribe_Values.Look(ref playerResponsibleForDeath, "playerResponsibleForDeath", false);
             Scribe_Values.Look(ref hasDied, "hasDied", false);
             Scribe_Values.Look(ref deathTick, "deathTick", -1);
+            Scribe_Values.Look(ref historicalCharacterId, "historicalCharacterId");
+            Scribe_Values.Look(ref historicalEventId, "historicalEventId");
+            Scribe_Values.Look(ref originalHistoricalStateId, "originalHistoricalStateId");
+            Scribe_Values.Look(ref importantHistoricalPerson, "importantHistoricalPerson", false);
+            Scribe_Values.Look(ref eligibleForCeremonialBurial, "eligibleForCeremonialBurial", false);
+            Scribe_Values.Look(ref burialRank, "burialRank");
+            Scribe_Values.Look(ref burialProfileId, "burialProfileId");
+            Scribe_Values.Look(ref actualDeathNoticeSent, "actualDeathNoticeSent", false);
         }
+    }
+
+    public sealed class HistoricalBurialIdentity
+    {
+        public string historicalCharacterId;
+        public string historicalEventId;
+        public string originalHistoricalStateId;
+        public bool isImportantHistoricalPerson;
+        public bool eligibleForCeremonialBurial;
+        public string burialRank;
+        public string burialProfileId;
+        public bool pawnActuallyDied;
     }
 
     public sealed class HistoricalReliefPatientRecord : IExposable
@@ -336,6 +364,16 @@ namespace RimHistory.Core
                     .FirstOrDefault(item => item.uniqueId == character.uniqueId);
             if (characterDef?.eligibleForHumanitarianRelief == false)
                 record.eligibleForRelief = false;
+            if (characterDef != null)
+            {
+                record.historicalCharacterId = characterDef.uniqueId;
+                record.historicalEventId = instance.eventId;
+                record.originalHistoricalStateId = characterDef.originalHistoricalStateId;
+                record.importantHistoricalPerson = characterDef.isImportantHistoricalPerson;
+                record.eligibleForCeremonialBurial = characterDef.eligibleForCeremonialBurial;
+                record.burialRank = characterDef.burialRank;
+                record.burialProfileId = characterDef.burialProfileId;
+            }
             HistoricalReliefDef reliefDef = instance.Definition?.humanitarianReliefDef;
             if (reliefDef != null)
             {
@@ -343,6 +381,27 @@ namespace RimHistory.Core
                 record.eligibleForStrangerDeathThoughtProtection = reliefDef.suppressHistoricalStrangerDeathThoughts;
             }
             participantCache[pawn] = record;
+        }
+
+        public static bool TryGetHistoricalBurialIdentity(Corpse corpse, out HistoricalBurialIdentity identity)
+        {
+            identity = null;
+            Pawn pawn = corpse?.InnerPawn;
+            HistoricalBattleParticipantRecord record = ParticipantFor(pawn);
+            if (record == null || string.IsNullOrWhiteSpace(record.historicalCharacterId)
+                || !record.importantHistoricalPerson) return false;
+            identity = new HistoricalBurialIdentity
+            {
+                historicalCharacterId = record.historicalCharacterId,
+                historicalEventId = record.historicalEventId,
+                originalHistoricalStateId = record.originalHistoricalStateId,
+                isImportantHistoricalPerson = record.importantHistoricalPerson,
+                eligibleForCeremonialBurial = record.eligibleForCeremonialBurial,
+                burialRank = record.burialRank,
+                burialProfileId = record.burialProfileId,
+                pawnActuallyDied = record.hasDied
+            };
+            return true;
         }
 
         public static HistoricalBattleParticipantRecord ParticipantFor(Pawn pawn)
@@ -650,6 +709,16 @@ namespace RimHistory.Core
             if (record == null) return;
             record.hasDied = true;
             record.deathTick = Find.TickManager?.TicksAbs ?? -1;
+        }
+
+        public static void NotifyHistoricalCharacterActualDeath(Pawn pawn)
+        {
+            HistoricalBattleParticipantRecord record = ParticipantFor(pawn);
+            if (pawn == null || !pawn.Dead || record == null || record.actualDeathNoticeSent
+                || record.historicalCharacterId != "historical.zheng.huan") return;
+            record.actualDeathNoticeSent = true;
+            Messages.Message("郑桓公遇难：郑国的开国之君、周王室司徒郑桓公已经在战场上死亡。",
+                MessageTypeDefOf.NeutralEvent, false);
         }
 
         public static bool ShouldSuppressMemory(Thought_Memory thought, Pawn otherPawn)
@@ -998,6 +1067,7 @@ namespace RimHistory.Core
             .Where(method => method.Name == "Kill");
 
         private static void Prefix(Pawn __instance) => HistoricalReliefUtility.RecordDeath(__instance);
+        private static void Postfix(Pawn __instance) => HistoricalReliefUtility.NotifyHistoricalCharacterActualDeath(__instance);
     }
 
     [HarmonyPatch(typeof(Thing), "TakeDamage", new[] { typeof(DamageInfo) })]

@@ -18,6 +18,7 @@ namespace RimHistory.Core
         public string cinematicEnvoyActorId;
         public string mainBattleGroupId;
         public string reserveBattleGroupId;
+        public string secondaryReserveBattleGroupId;
         public List<HistoricalArmyPawnGroup> pawnGroups = new List<HistoricalArmyPawnGroup>();
         public bool reinforcementsEnabled;
         public string reinforcementSpawnZoneMarkerId;
@@ -169,9 +170,18 @@ namespace RimHistory.Core
         public string displayName;
         public string historicalTitle;
         public string defaultPortraitPath;
+        public string profileDef;
         public List<HistoricalCharacterPortraitVariant> portraitVariants = new List<HistoricalCharacterPortraitVariant>();
         public bool spawnAtRearOfArmy;
         public bool eligibleForHumanitarianRelief = true;
+        public bool requiresActualBattleDeath;
+        public string originalHistoricalStateId;
+        public int historicalDeathYear;
+        public string successorUniqueId;
+        public bool isImportantHistoricalPerson;
+        public bool eligibleForCeremonialBurial;
+        public string burialRank;
+        public string burialProfileId;
         public List<HistoricalSkillEntry> skills = new List<HistoricalSkillEntry>();
         public List<HistoricalTraitEntry> traits = new List<HistoricalTraitEntry>();
         public List<HistoricalGearEntry> equipment = new List<HistoricalGearEntry>();

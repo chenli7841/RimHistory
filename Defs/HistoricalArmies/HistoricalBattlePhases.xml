@@ -6,7 +6,10 @@
     <royalArmyId>lishan_zhou</royalArmyId>
     <enemyArmyId>lishan_quanrong</enemyArmyId>
     <commanderUniqueId>historical.you.wang</commanderUniqueId>
+    <zhengDukeUniqueId>historical.zheng.huan</zhengDukeUniqueId>
+    <zhengDukeActorId>DukeHuanOfZheng</zhengDukeActorId>
     <reserveGroupId>RoyalBodyguards</reserveGroupId>
+    <zhengReserveGroupId>ZhengDukeBodyguards</zhengReserveGroupId>
     <commandPointMarkerId>lishan_king_zhou</commandPointMarkerId>
     <commandRadiusCells>5</commandRadiusCells>
     <weakeningRatio>0.50</weakeningRatio>
@@ -14,10 +17,13 @@
     <commanderReleaseRatio>0.10</commanderReleaseRatio>
     <bodyguardMaxReserveTicks>10800</bodyguardMaxReserveTicks>
     <commanderMaxProtectedTicks>18000</commanderMaxProtectedTicks>
+    <zhengReserveReleaseRatio>0.50</zhengReserveReleaseRatio>
+    <zhengMaxReserveTicks>7200</zhengMaxReserveTicks>
     <battleStartedText>两军终于兵戎相见。</battleStartedText>
     <weakeningText>周王室的军队逐渐陷入困境。</weakeningText>
     <bodyguardsText>王室最后的卫士投入战斗。</bodyguardsText>
     <commanderExposedText>周王室已近溃散，周幽王失去了最后的庇护。</commanderExposedText>
     <commanderDeathText>周幽王倒下了，王室的命运已然发生转折。</commanderDeathText>
+    <zhengEntersBattleText>王室主力逐渐陷入困境。郑桓公与其随从也加入了战斗。这位曾为郑国谋划东方出路的诸侯，如今正身处西周王室最后的危难之中。</zhengEntersBattleText>
   </RimHistory.Core.HistoricalBattlePhaseDef>
 </Defs>
