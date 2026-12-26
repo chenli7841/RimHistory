@@ -114,9 +114,12 @@ namespace RimHistory.Core
         public string recordId;
         public string historicalCharacterId;
         public string historicalCharacterNameSnapshot;
+        public string historicalTitleSnapshot;
+        public string historicalCountrySnapshot;
         public string historicalEventId;
         public string battleInstanceId;
         public int historicalYear;
+        public int historicalDeathYear;
         public string originalHistoricalStateId;
         public HistoricalBurialRank burialRank;
         public string profileDefName;
@@ -130,13 +133,22 @@ namespace RimHistory.Core
         public bool eligibleForReward;
         public string mainSarcophagusQuality;
         public string mainSarcophagusStuff;
+        public string mainSarcophagusStuffDefName;
+        public string burialExecutorId;
+        public string burialExecutorNameSnapshot;
+        public int burialHistoricalYear;
+        public bool formalBurialCompleted;
+        public bool debugBurial;
 
         public void ExposeData()
         {
             Scribe_Values.Look(ref recordId, "recordId"); Scribe_Values.Look(ref historicalCharacterId, "historicalCharacterId");
             Scribe_Values.Look(ref historicalCharacterNameSnapshot, "historicalCharacterNameSnapshot");
+            Scribe_Values.Look(ref historicalTitleSnapshot, "historicalTitleSnapshot");
+            Scribe_Values.Look(ref historicalCountrySnapshot, "historicalCountrySnapshot");
             Scribe_Values.Look(ref historicalEventId, "historicalEventId"); Scribe_Values.Look(ref battleInstanceId, "battleInstanceId");
             Scribe_Values.Look(ref historicalYear, "historicalYear", 0); Scribe_Values.Look(ref originalHistoricalStateId, "originalHistoricalStateId");
+            Scribe_Values.Look(ref historicalDeathYear, "historicalDeathYear", 0);
             Scribe_Values.Look(ref burialRank, "burialRank"); Scribe_Values.Look(ref profileDefName, "profileDefName");
             Scribe_Values.Look(ref buildingPlanDefName, "buildingPlanDefName"); Scribe_Values.Look(ref buildingPlanInstanceId, "buildingPlanInstanceId");
             Scribe_Values.Look(ref worldTileId, "worldTileId", -1); Scribe_Values.Look(ref completedGameTick, "completedGameTick", -1);
@@ -144,6 +156,12 @@ namespace RimHistory.Core
             Scribe_Values.Look(ref ceremonyPerformed, "ceremonyPerformed"); Scribe_Values.Look(ref mainSarcophagusQuality, "mainSarcophagusQuality");
             Scribe_Values.Look(ref eligibleForReward, "eligibleForReward");
             Scribe_Values.Look(ref mainSarcophagusStuff, "mainSarcophagusStuff");
+            Scribe_Values.Look(ref mainSarcophagusStuffDefName, "mainSarcophagusStuffDefName");
+            Scribe_Values.Look(ref burialExecutorId, "burialExecutorId");
+            Scribe_Values.Look(ref burialExecutorNameSnapshot, "burialExecutorNameSnapshot");
+            Scribe_Values.Look(ref burialHistoricalYear, "burialHistoricalYear", 0);
+            Scribe_Values.Look(ref formalBurialCompleted, "formalBurialCompleted", false);
+            Scribe_Values.Look(ref debugBurial, "debugBurial", false);
         }
     }
 
@@ -341,6 +359,8 @@ namespace RimHistory.Core
             HistoricalCeremonialBurialProfileDef profile = def?.profile;
             if (def == null || profile == null) return;
             HistoricalBurialRank rank = profile.burialRank;
+            HistoricalCharacterDef historicalCharacter = DefDatabase<HistoricalCharacterDef>.AllDefsListForReading
+                .FirstOrDefault(character => character.uniqueId == task.historicalCharacterId);
             HistoricalBuildingPlanDef planDef = def.Plan;
             int award = WorldComponent_HumanitarianLegacy.Current?.RegisterCeremonialBurial(instance, task, def, rank, def.TotalReward) ?? 0;
             bool rewardEligible = HistoricalReliefUtility.ParticipantFor(task.targetPawn)?.playerResponsibleForDeath != true;
@@ -349,16 +369,26 @@ namespace RimHistory.Core
             HistoricalCeremonialBurialRecord record = new HistoricalCeremonialBurialRecord
             {
                 recordId = task.taskId, historicalCharacterId = task.historicalCharacterId,
-                historicalCharacterNameSnapshot = task.characterNameSnapshot, historicalEventId = task.eventId,
+                historicalCharacterNameSnapshot = task.characterNameSnapshot,
+                historicalTitleSnapshot = historicalCharacter?.historicalTitle,
+                historicalCountrySnapshot = task.originalHistoricalStateId,
+                historicalEventId = task.eventId,
                 battleInstanceId = task.battleInstanceId, historicalYear = task.historicalYear,
+                historicalDeathYear = historicalCharacter?.historicalDeathYear ?? task.historicalYear,
                 originalHistoricalStateId = task.originalHistoricalStateId, burialRank = rank,
                 profileDefName = profile.defName, buildingPlanDefName = planDef?.defName, buildingPlanInstanceId = task.planInstanceId,
                 worldTileId = task.tileId, completedGameTick = task.completedTick,
                 reputationAwarded = WorldComponent_HumanitarianLegacy.Current?.HistoricalPersonBurialReputation(task.historicalCharacterId) ?? award,
                 achievementDefName = def.achievementDefName, ceremonyPerformed = false, eligibleForReward = rewardEligible,
-                mainSarcophagusQuality = casket.TryGetComp<CompQuality>()?.Quality.ToString(), mainSarcophagusStuff = casket.Stuff?.LabelCap
+                mainSarcophagusQuality = casket.TryGetComp<CompQuality>()?.Quality.ToString(), mainSarcophagusStuff = casket.Stuff?.LabelCap,
+                mainSarcophagusStuffDefName = casket.Stuff?.defName,
+                burialExecutorId = task.burialContributor?.GetUniqueLoadID(), burialExecutorNameSnapshot = task.burialContributor?.LabelShortCap,
+                burialHistoricalYear = HistoricalCalendar.YearBceAt(task.completedTick), formalBurialCompleted = true, debugBurial = task.debugTask
             };
             WorldComponent_HistoricalCeremonialBurials.Current?.records.Add(record);
+            if (!task.debugTask)
+                HistoricalMemorialLandmarkService.RegisterCompletedBurial(record,
+                    HistoricalMemorialLandmarkService.SnapshotForCompletedBurial(record), task.burialContributor);
             if (rewardEligible && !def.achievementDefName.NullOrEmpty())
                 WorldComponent_HumanitarianLegacy.Current?.UnlockCeremonialAchievement(def.achievementDefName, task.taskId, instance.eventId, task.historicalYear);
             CompleteCombination(instance);

@@ -481,7 +481,7 @@ namespace RimHistory.Core
             Statistics.totalReputation += reward;
         }
 
-        public void UnlockCeremonialAchievement(string defName, string sourceId, string eventId, int year)
+        public void UnlockCeremonialAchievement(string defName, string sourceId, string eventId, int year, bool silent = false)
         {
             HumanitarianAchievementDef def = DefDatabase<HumanitarianAchievementDef>.GetNamedSilentFail(defName);
             if (def == null || achievementUnlocks.Any(item => item.achievementDefName == defName)
@@ -489,7 +489,7 @@ namespace RimHistory.Core
             achievementUnlocks.Add(new HumanitarianAchievementUnlockRecord { achievementDefName = defName,
                 sourceReportId = sourceId, historicalEventId = eventId, historicalYear = year,
                 unlockedGameTick = Find.TickManager?.TicksAbs ?? -1 });
-            if (RimHistory.RimHistoryMod.CurrentSettings?.ShowAchievementNotifications != false)
+            if (!silent && RimHistory.RimHistoryMod.CurrentSettings?.ShowAchievementNotifications != false)
                 Messages.Message("解锁历史人道主义成就：" + def.label, MessageTypeDefOf.PositiveEvent, false);
         }
 

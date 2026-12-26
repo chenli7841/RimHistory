@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<Defs>
+  <RimHistory.Core.HistoricalMemorialLandmarkNamingDef>
+    <defName>MemorialNaming_Lishan</defName>
+    <historicalEventId>HE_LishanBattle</historicalEventId>
+    <combinedLandmarkName>骊山纪念陵园</combinedLandmarkName>
+    <preferredHistoricalCharacterIds>
+      <li>historical.you.wang</li>
+      <li>historical.zheng.huan</li>
+    </preferredHistoricalCharacterIds>
+  </RimHistory.Core.HistoricalMemorialLandmarkNamingDef>
+
+  <RimHistory.Core.HumanitarianAchievementDef>
+    <defName>HRS_Memorial_FirstLandmark</defName><label>山河留痕</label>
+    <description>完成首座正式历史纪念地标。</description><category>HistoricalMemorial</category>
+    <condition><type>HistoricalMemorialLandmark</type><requiredValue>1</requiredValue></condition><displayOrder>600</displayOrder>
+  </RimHistory.Core.HumanitarianAchievementDef>
+  <RimHistory.Core.HumanitarianAchievementDef>
+    <defName>HRS_Memorial_FiveNations</defName><label>列国长眠</label>
+    <description>为来自五个不同历史国家的重要人物完成特殊礼葬。</description><category>HistoricalMemorial</category>
+    <condition><type>HistoricalMemorialCountries</type><requiredValue>5</requiredValue></condition><displayOrder>601</displayOrder>
+  </RimHistory.Core.HumanitarianAchievementDef>
+  <RimHistory.Core.HumanitarianAchievementDef>
+    <defName>HRS_Memorial_100Years</defName><label>百年之后</label>
+    <description>至少一条正式礼葬记录距完成时间已满一百个历史年。</description><category>HistoricalMemorial</category>
+    <condition><type>HistoricalMemorialAge</type><requiredValue>100</requiredValue></condition><displayOrder>602</displayOrder>
+  </RimHistory.Core.HumanitarianAchievementDef>
+  <RimHistory.Core.HumanitarianAchievementDef>
+    <defName>HRS_Memorial_Generations</defName><label>世代相传</label>
+    <description>完成至少十条特殊礼葬记录，且最早与最晚完成时间相隔至少一百个历史年。</description><category>HistoricalMemorial</category>
+    <condition><type>HistoricalMemorialYearSpan</type><requiredValue>100</requiredValue></condition><displayOrder>603</displayOrder>
+  </RimHistory.Core.HumanitarianAchievementDef>
+  <RimHistory.Core.HumanitarianAchievementDef>
+    <defName>HRS_Memorial_300Years</defName><label>历史不曾遗忘</label>
+    <description>至少一条正式礼葬记录距完成时间已满三百个历史年。</description><category>HistoricalMemorial</category>
+    <condition><type>HistoricalMemorialAge</type><requiredValue>300</requiredValue></condition><displayOrder>604</displayOrder>
+  </RimHistory.Core.HumanitarianAchievementDef>
+  <RimHistory.Core.HumanitarianAchievementDef>
+    <defName>HRS_Memorial_500Years</defName><label>五百年的记忆</label>
+    <description>至少一条正式礼葬记录距完成时间已满五百个历史年。</description><category>HistoricalMemorial</category>
+    <condition><type>HistoricalMemorialAge</type><requiredValue>500</requiredValue></condition><displayOrder>605</displayOrder>
+  </RimHistory.Core.HumanitarianAchievementDef>
+</Defs>

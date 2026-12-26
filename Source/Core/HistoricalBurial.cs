@@ -295,11 +295,24 @@ namespace RimHistory.Core
                 HistoricalBurialDef def = instance.Definition?.humanitarianBurialDef;
                 if (!Enabled(def)) { Close(instance, "功能已关闭", false); continue; }
                 bool changed = false;
+                bool newlyObservedBurials = false;
                 foreach (HistoricalBattleParticipantRecord participant in instance.historicalBattleParticipants
                     ?? new List<HistoricalBattleParticipantRecord>())
                     changed |= TryRegisterParticipant(instance, task, participant, def, false);
                 foreach (HistoricalBurialRecord record in task.burialRecords)
+                {
+                    bool wasBuried = record.hasCompletedBurial;
                     UpdatePhysicalStatus(instance, task, record);
+                    newlyObservedBurials |= !wasBuried && record.hasCompletedBurial;
+                }
+                if (newlyObservedBurials)
+                {
+                    Log.Message("[RimHistory] Reconciled " + task.burialRecords.Count(record => record.hasCompletedBurial)
+                        + " completed burials from grave contents for " + instance.eventId + ".");
+                    EvaluateCrossSideBonus(instance, task, def);
+                    EvaluateTaskAchievements(instance, task, def, false);
+                    ApplyBestMood(instance, task, false, def);
+                }
                 if (changed && EligibleRecords(task).Count > 0 && !task.startLetterSent && def.showStartLetter
                     && RimHistory.RimHistoryMod.CurrentSettings?.ShowBurialStartLetter != false)
                     SendStartLetter(instance, task, def);
@@ -515,6 +528,35 @@ namespace RimHistory.Core
             HistoricalBattleParticipantRecord participant = instance.historicalBattleParticipants?.FirstOrDefault(item =>
                 item?.pawn?.GetUniqueLoadID() == record.historicalParticipantId);
             Corpse corpse = participant?.pawn?.Corpse;
+            Building_CorpseCasket burialContainer = FindBurialContainer(instance, corpse, record.corpseThingId);
+            if (burialContainer is Building_Grave grave)
+            {
+                corpse = corpse ?? grave.Corpse;
+                record.corpseThingId = corpse?.GetUniqueLoadID() ?? record.corpseThingId;
+                record.currentPhysicalStatus = HistoricalBurialStatus.Buried;
+                if (!record.hasCompletedBurial)
+                {
+                    // A saved or reloaded grave may not have fired the hauling notification.
+                    // The grave's stored corpse ID restores burial status even when Pawn.Corpse is null.
+                    record.hasCompletedBurial = true;
+                    record.finalStatus = HistoricalBurialStatus.Buried;
+                    record.firstBurialType = grave is Building_Sarcophagus ? "Sarcophagus" : "Grave";
+                    record.burialContainerDefName = grave.def?.defName;
+                    record.burialContainerPersistentId = grave.GetUniqueLoadID();
+                    record.firstBurialTick = Find.TickManager?.TicksAbs ?? -1;
+                    if (participant != null)
+                    {
+                        participant.burialCorpseObserved = true;
+                        participant.burialCorpseThingId = record.corpseThingId;
+                        participant.hasCompletedBurial = true;
+                        participant.firstBurialType = record.firstBurialType;
+                        participant.burialContainerDefName = record.burialContainerDefName;
+                        participant.burialContainerPersistentId = record.burialContainerPersistentId;
+                        participant.firstBurialTick = record.firstBurialTick;
+                    }
+                }
+                return;
+            }
             if (corpse == null)
             {
                 if (participant?.burialCorpseDestroyed == true)
@@ -546,6 +588,16 @@ namespace RimHistory.Core
             else if (corpse.Map != null && corpse.Map.Tile.Valid && (int)corpse.Map.Tile == instance.targetTileId)
                 record.currentPhysicalStatus = HistoricalBurialStatus.AwaitingBurial;
             else if (corpse.Map != null || corpse.Spawned) record.currentPhysicalStatus = HistoricalBurialStatus.Unavailable;
+        }
+
+        private static Building_CorpseCasket FindBurialContainer(HistoricalEventInstance instance, Corpse corpse, string corpseThingId)
+        {
+            if (instance == null || corpse == null && corpseThingId.NullOrEmpty()) return null;
+            Map map = MapFor(instance.targetTileId, false);
+            return map?.listerThings.ThingsInGroup(ThingRequestGroup.BuildingArtificial)
+                .OfType<Building_CorpseCasket>().FirstOrDefault(container => container?.Corpse != null
+                    && (container.Corpse == corpse || !corpseThingId.NullOrEmpty()
+                        && container.Corpse.GetUniqueLoadID() == corpseThingId));
         }
 
         private static void EvaluateCrossSideBonus(HistoricalEventInstance instance, HistoricalBurialTask task, HistoricalBurialDef def)

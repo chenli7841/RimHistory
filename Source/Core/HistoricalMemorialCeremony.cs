@@ -498,7 +498,8 @@ namespace RimHistory.Core
                 first = new HistoricalMemorialCeremonyRecord
                 {
                     recordId = "HistoricalMemorial:" + def.defName, ceremonyDefName = def.defName,
-                    historicalEventId = "HE_LishanBattle", historicalCharacterIds = new List<string>(def.historicalCharacterIds),
+                    historicalEventId = burials.Select(record => record?.historicalEventId).FirstOrDefault(id => !id.NullOrEmpty()) ?? "HE_LishanBattle",
+                    historicalCharacterIds = new List<string>(def.historicalCharacterIds),
                     burialRecordIds = burialIds, historicalDeathYears = burials.Select(record => record?.historicalYear ?? 0).ToList(),
                     historicalYear = historicalYear, ceremonyGameTick = Find.TickManager?.TicksAbs ?? -1,
                     worldTileId = instance.worldTileId, speakerPawnId = host.GetUniqueLoadID(), speakerNameSnapshot = host.LabelShortCap,
@@ -509,6 +510,7 @@ namespace RimHistory.Core
                     isFirstCompletion = true, rewardsSettled = true
                 };
                 WorldComponent_HistoricalMemorialCeremonies.Current?.records.Add(first);
+                HistoricalMemorialLandmarkService.RegisterCompletedCeremony(first);
                 if (!def.achievementDefName.NullOrEmpty()) WorldComponent_HumanitarianLegacy.Current?.UnlockCeremonialAchievement(
                     def.achievementDefName, first.recordId, first.historicalEventId, historicalYear);
                 if (def.ceremonyType == HistoricalMemorialCeremonyType.IndividualBurial)
@@ -524,6 +526,31 @@ namespace RimHistory.Core
                         .FirstOrDefault(record => record != null);
                     if (burial != null) burial.ceremonyPerformed = true;
                 }
+            }
+            else
+            {
+                List<HistoricalCeremonialBurialRecord> burials = def.historicalCharacterIds
+                    .Select(HistoricalCeremonialBurialService.RecordFor).Where(record => record != null).ToList();
+                HistoricalMemorialCeremonyRecord occurrence = new HistoricalMemorialCeremonyRecord
+                {
+                    recordId = "HistoricalMemorialOccurrence:" + instance.instanceId,
+                    ceremonyDefName = def.defName,
+                    historicalEventId = burials.Select(record => record.historicalEventId).FirstOrDefault(id => !id.NullOrEmpty()) ?? "HE_LishanBattle",
+                    historicalCharacterIds = new List<string>(def.historicalCharacterIds),
+                    burialRecordIds = burials.Select(record => record.recordId).Where(id => !id.NullOrEmpty()).ToList(),
+                    historicalDeathYears = burials.Select(record => record.historicalYear).ToList(),
+                    historicalYear = HistoricalCalendar.YearBceAt(Find.TickManager?.TicksAbs ?? 0),
+                    ceremonyGameTick = Find.TickManager?.TicksAbs ?? -1,
+                    worldTileId = instance.worldTileId,
+                    speakerPawnId = host.GetUniqueLoadID(), speakerNameSnapshot = host.LabelShortCap,
+                    participantPawnIds = present.Select(pawn => pawn.GetUniqueLoadID()).ToList(),
+                    participantNameSnapshots = present.Select(pawn => pawn.LabelShortCap).ToList(),
+                    eulogyTextSnapshot = instance.eulogyTextSnapshot ?? BuildEulogyText(def.dialogueDefName, null),
+                    sourceNoteSnapshot = DefDatabase<HistoricalDialogueDef>.GetNamedSilentFail(def.dialogueDefName)?.sourceNote,
+                    isFirstCompletion = false, rewardsSettled = true
+                };
+                WorldComponent_HistoricalMemorialCeremonies.Current?.records.Add(occurrence);
+                HistoricalMemorialLandmarkService.RegisterCompletedCeremony(occurrence);
             }
             instance.firstCompletion = isFirst;
             instance.state = HistoricalMemorialCeremonyState.Completed;

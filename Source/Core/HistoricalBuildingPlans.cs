@@ -56,6 +56,7 @@ namespace RimHistory.Core
         public List<string> buildingLayout = new List<string>();
         public List<string> terrainLayout = new List<string>();
         public List<HistoricalBuildingPlanSymbol> symbols = new List<HistoricalBuildingPlanSymbol>();
+        private bool characterLayoutsBuilt;
 
         public override IEnumerable<string> ConfigErrors()
         {
@@ -104,11 +105,18 @@ namespace RimHistory.Core
             base.PostLoad();
             entries = entries ?? new List<HistoricalBuildingPlanEntry>();
             symbols = symbols ?? new List<HistoricalBuildingPlanSymbol>();
+        }
+
+        public override void ResolveReferences()
+        {
+            base.ResolveReferences();
             BuildCharacterLayouts();
         }
 
         private void BuildCharacterLayouts()
         {
+            if (characterLayoutsBuilt) return;
+            characterLayoutsBuilt = true;
             Dictionary<string, HistoricalBuildingPlanSymbol> bySymbol = symbols.Where(item => item != null && !item.symbol.NullOrEmpty())
                 .GroupBy(item => item.symbol).ToDictionary(group => group.Key, group => group.First());
             AddLayout(buildingLayout, false, bySymbol);

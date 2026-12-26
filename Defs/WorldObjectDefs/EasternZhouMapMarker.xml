@@ -1,6 +1,17 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <Defs>
   <WorldObjectDef>
+    <defName>HR_HistoricalMemorialLandmark</defName>
+    <label>历史纪念陵寝</label>
+    <description>玩家完成重要历史人物正式礼葬后留下的永久纪念地标。</description>
+    <worldObjectClass>RimHistory.Core.HistoricalMemorialLandmarkWorldObject</worldObjectClass>
+    <texture>World/WorldObjects/DefaultSettlement</texture>
+    <expandingIcon>true</expandingIcon>
+    <expandingIconTexture>World/WorldObjects/Expanding/DestroyedSettlement</expandingIconTexture>
+    <expandingIconPriority>85</expandingIconPriority>
+    <canHaveMap>false</canHaveMap>
+  </WorldObjectDef>
+  <WorldObjectDef>
     <defName>RimHistory_EasternZhouMapMarker</defName>
     <label>历史地点</label>
     <description>先秦剧本的历史地点标记。</description>

@@ -272,6 +272,20 @@ namespace RimHistory.Core
                 y += 40f;
             }
 
+            List<HistoricalMemorialLandmarkRecord> memorials = HistoricalMemorialLandmarkService.AllLandmarks
+                .Where(record => record.relatedHistoricalEventIds.Contains(instance.eventId)).ToList();
+            if (memorials.Count > 0)
+            {
+                Widgets.Label(new Rect(0f, y, width, 28f), "玩家留下的历史纪念"); y += 28f;
+                foreach (HistoricalMemorialLandmarkRecord memorial in memorials)
+                {
+                    Widgets.Label(new Rect(0f, y, width * 0.55f, 30f), memorial.landmarkName + " · Tile " + memorial.worldTileId);
+                    if (Widgets.ButtonText(new Rect(width * 0.57f, y, width * 0.42f, 28f), "查看陵寝档案"))
+                        Find.WindowStack.Add(new Dialog_MessageBox(HistoricalMemorialLandmarkService.Describe(memorial.landmarkId)));
+                    y += 32f;
+                }
+            }
+
             if (instance.state == HistoricalEventState.Completed)
             {
                 string outcome = def.outcomeDescription ?? string.Empty;

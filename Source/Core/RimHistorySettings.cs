@@ -86,6 +86,9 @@ namespace RimHistory
         public bool EnableBurialMoodRewards = true;
         public bool ShowBurialStartLetter = true;
         public bool ShowBurialCompletionLetter = true;
+        public bool ShowHistoricalMemorialLandmarks = true;
+        public bool ShowMemorialLandmarkAge = true;
+        public bool EnableLongTermMemorialAchievements = true;
 
         public override void ExposeData()
         {
@@ -167,6 +170,9 @@ namespace RimHistory
             Scribe_Values.Look(ref EnableBurialMoodRewards, "EnableBurialMoodRewards", true);
             Scribe_Values.Look(ref ShowBurialStartLetter, "ShowBurialStartLetter", true);
             Scribe_Values.Look(ref ShowBurialCompletionLetter, "ShowBurialCompletionLetter", true);
+            Scribe_Values.Look(ref ShowHistoricalMemorialLandmarks, "ShowHistoricalMemorialLandmarks", true);
+            Scribe_Values.Look(ref ShowMemorialLandmarkAge, "ShowMemorialLandmarkAge", true);
+            Scribe_Values.Look(ref EnableLongTermMemorialAchievements, "EnableLongTermMemorialAchievements", true);
             if (Scribe.mode == LoadSaveMode.PostLoadInit)
             {
                 SettlementAreaMultiplier = Mathf.Clamp(SettlementAreaMultiplier, 0.25f, 3f);
@@ -313,6 +319,17 @@ namespace RimHistory
             listing.CheckboxLabeled("启用安葬特殊心情", ref EnableBurialMoodRewards);
             listing.CheckboxLabeled("显示安葬任务开始通知", ref ShowBurialStartLetter);
             listing.CheckboxLabeled("显示安葬任务完成通知", ref ShowBurialCompletionLetter);
+            listing.GapLine();
+            listing.Label("历史纪念地标（HRS-006.4）");
+            bool previousMemorialVisibility = ShowHistoricalMemorialLandmarks;
+            bool previousLongTermMemorialAchievements = EnableLongTermMemorialAchievements;
+            listing.CheckboxLabeled("显示历史纪念地标", ref ShowHistoricalMemorialLandmarks);
+            listing.CheckboxLabeled("显示地标历史年龄", ref ShowMemorialLandmarkAge);
+            listing.CheckboxLabeled("启用长期历史纪念成就", ref EnableLongTermMemorialAchievements);
+            if (previousMemorialVisibility != ShowHistoricalMemorialLandmarks)
+                WorldComponent_HistoricalMemorialLandmarks.Current?.MarkPresentationDirty();
+            if (!previousLongTermMemorialAchievements && EnableLongTermMemorialAchievements)
+                HistoricalMemorialLandmarkService.EvaluateAchievements();
             if (burialWasEnabled && !EnableHistoricalBurial)
                 HistoricalBurialUtility.CloseAll("设置中关闭了历史安葬任务");
             string frequencyLabel = GratitudeFrequency switch

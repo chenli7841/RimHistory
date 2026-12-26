@@ -28,6 +28,9 @@ namespace RimHistory.Core
         private string careerStatusFilter = string.Empty;
         private string selectedCareerId;
         private Vector2 careerDetailScroll;
+        private string memorialSearch = string.Empty;
+        private string selectedMemorialId;
+        private Vector2 memorialDetailScroll;
         private string selectedBurialTaskId;
         private readonly bool previewMode;
 
@@ -51,7 +54,7 @@ namespace RimHistory.Core
                 previewMode ? "人道主义档案（模拟预览）" : "人道主义档案");
             Text.Font = GameFont.Small;
             Rect tabRect = new Rect(12f, 42f, inRect.width - 24f, 34f);
-            string[] tabs = { "总览", "历史救援记录", "永久成就", "贡献流水", "获救者故事", "历代医者", "战后安葬", "重要人物礼葬", "纪念仪式" };
+            string[] tabs = { "总览", "历史救援记录", "永久成就", "贡献流水", "获救者故事", "历代医者", "战后安葬", "重要人物礼葬", "纪念仪式", "历史纪念" };
             float tabWidth = tabRect.width / tabs.Length;
             for (int i = 0; i < tabs.Length; i++)
             {
@@ -81,7 +84,131 @@ namespace RimHistory.Core
                 case 6: DrawBurialHistory(pageRect, legacy); break;
                 case 7: DrawCeremonialBurials(pageRect); break;
                 case 8: DrawMemorialCeremonies(pageRect); break;
+                case 9: DrawHistoricalMemorials(pageRect); break;
             }
+        }
+
+        private void DrawHistoricalMemorials(Rect rect)
+        {
+            List<HistoricalMemorialLandmarkRecord> landmarks = HistoricalMemorialLandmarkService.AllLandmarks
+                .Where(record => MatchesMemorialSearch(record, memorialSearch))
+                .OrderByDescending(record => record.createdHistoricalYear).ToList();
+            List<HistoricalCeremonialBurialRecord> burials = WorldComponent_HistoricalCeremonialBurials.Current?.records
+                ?.Where(record => record.formalBurialCompleted && record.eligibleForReward).ToList()
+                ?? new List<HistoricalCeremonialBurialRecord>();
+            List<HistoricalMemorialCeremonyRecord> ceremonies = HistoricalMemorialCeremonyService.Records.ToList();
+            int contributors = landmarks.SelectMany(record => record.contributors ?? new List<HistoricalMemorialContributorSnapshot>())
+                .Select(item => item.colonistPersistentId).Distinct().Count();
+            int personalCeremonyPeople = ceremonies.Where(record => record.isFirstCompletion)
+                .SelectMany(record => record.historicalCharacterIds ?? new List<string>()).Distinct().Count();
+            int combinedCeremonies = ceremonies.Count(record => record.isFirstCompletion
+                && DefDatabase<HistoricalMemorialCeremonyDef>.GetNamedSilentFail(record.ceremonyDefName)?.ceremonyType
+                    == HistoricalMemorialCeremonyType.CombinedMemorial);
+            Rect summary = new Rect(rect.x + 4f, rect.y + 2f, rect.width - 8f, 54f);
+            Widgets.DrawMenuSection(summary);
+            Widgets.Label(summary.ContractedBy(8f), "正式礼葬 " + burials.Count + " 人　世界纪念地标 " + landmarks.Count
+                + "　个人纪念人物 " + personalCeremonyPeople + "　联合仪式 " + combinedCeremonies + "　已确认贡献者 " + contributors);
+            Rect searchRect = new Rect(rect.x + 4f, rect.y + 62f, rect.width - 8f, 30f);
+            memorialSearch = Widgets.TextField(searchRect, memorialSearch ?? string.Empty);
+            Rect left = new Rect(rect.x + 4f, rect.y + 98f, rect.width * 0.40f, rect.height - 102f);
+            Rect right = new Rect(left.xMax + 8f, left.y, rect.width - (left.xMax - rect.x) - 4f, left.height);
+            Widgets.DrawMenuSection(left); Widgets.DrawMenuSection(right);
+            Rect listInner = left.ContractedBy(8f);
+            Rect listView = new Rect(0f, 0f, listInner.width - 18f, Math.Max(listInner.height, landmarks.Count * 70f));
+            Widgets.BeginScrollView(listInner, ref contentScroll, listView);
+            for (int i = 0; i < landmarks.Count; i++)
+            {
+                HistoricalMemorialLandmarkRecord record = landmarks[i];
+                Rect row = new Rect(0f, i * 70f, listView.width, 64f);
+                if (record.landmarkId == selectedMemorialId) Widgets.DrawOptionSelected(row);
+                Widgets.Label(new Rect(row.x + 6f, row.y + 4f, row.width - 12f, 26f), record.landmarkName ?? "历史纪念陵寝");
+                Widgets.Label(new Rect(row.x + 6f, row.y + 30f, row.width - 12f, 28f),
+                    (record.locationNameSnapshot ?? "地点未知") + " · " + HistoricalMemorialLandmarkService.BurialsFor(record).Count() + " 位历史人物");
+                if (Widgets.ButtonInvisible(row)) selectedMemorialId = record.landmarkId;
+            }
+            Widgets.EndScrollView();
+            HistoricalMemorialLandmarkRecord selected = landmarks.FirstOrDefault(item => item.landmarkId == selectedMemorialId)
+                ?? landmarks.FirstOrDefault();
+            if (selected == null)
+            {
+                Widgets.Label(right.ContractedBy(18f), "尚无正式特殊礼葬形成的纪念地标。普通安葬和未完成礼葬不会创建地标。");
+                return;
+            }
+            selectedMemorialId = selected.landmarkId;
+            Rect detailInner = right.ContractedBy(10f);
+            List<HistoricalCeremonialBurialRecord> selectedBurials = HistoricalMemorialLandmarkService.BurialsFor(selected).ToList();
+            List<HistoricalMemorialCeremonyRecord> selectedCeremonies = HistoricalMemorialLandmarkService.CeremoniesFor(selected).ToList();
+            Rect detailView = new Rect(0f, 0f, detailInner.width - 18f,
+                300f + selectedBurials.Count * 150f + selectedCeremonies.Count * 50f + selected.contributors.Count * 26f);
+            Widgets.BeginScrollView(detailInner, ref memorialDetailScroll, detailView);
+            float y = 0f;
+            Text.Font = GameFont.Medium;
+            Widgets.Label(new Rect(0f, y, detailView.width, 34f), selected.landmarkName); y += 38f;
+            Text.Font = GameFont.Small;
+            Widgets.Label(new Rect(0f, y, detailView.width, 80f), (selected.locationNameSnapshot ?? "历史地点未知") + " · Tile " + selected.worldTileId
+                + "\n关联事件：" + string.Join("、", selected.relatedHistoricalEventIds.Select(HistoricalMemorialLandmarkService.EventLabel))
+                + "\n最早纪念工程：公元前" + selected.createdHistoricalYear + "年"
+                + "　实际地图：" + HistoricalMemorialLandmarkService.PhysicalStateLabel(HistoricalMemorialLandmarkService.PhysicalState(selected))
+                + "\n礼葬人物 " + selectedBurials.Count + "　纪念仪式 " + selectedCeremonies.Count); y += 84f;
+            if (Find.World?.grid != null && selected.worldTileId >= 0 && selected.worldTileId < Find.World.grid.TilesCount
+                && Find.Maps?.Any(map => map?.Tile.Valid == true && (int)map.Tile == selected.worldTileId) == true
+                && Widgets.ButtonText(new Rect(0f, y, Math.Min(250f, detailView.width), 30f), "定位实际陵寝"))
+                CameraJumper.TryJump(new PlanetTile(selected.worldTileId), CameraJumper.MovementMode.Pan);
+            y += 38f;
+            foreach (HistoricalCeremonialBurialRecord burial in selectedBurials)
+            {
+                Widgets.DrawLineHorizontal(0f, y, detailView.width); y += 8f;
+                Widgets.Label(new Rect(0f, y, detailView.width, 25f), burial.historicalCharacterNameSnapshot + " · " + burial.burialRank); y += 27f;
+                Widgets.Label(new Rect(0f, y, detailView.width, 94f),
+                    "历史身份：" + (burial.historicalTitleSnapshot ?? "未记录")
+                    + "　历史国家：" + HistoricalMemorialLandmarkService.HistoricalStateLabel(
+                        burial.historicalCountrySnapshot ?? burial.originalHistoricalStateId)
+                    + "　死亡年份：公元前" + (burial.historicalDeathYear > 0 ? burial.historicalDeathYear : burial.historicalYear) + "年"
+                    + "\n礼葬完成：公元前" + (burial.burialHistoricalYear > 0 ? burial.burialHistoricalYear : selected.createdHistoricalYear) + "年"
+                    + "　图纸：" + (burial.buildingPlanDefName ?? "未知")
+                    + "\n主石棺：" + (burial.mainSarcophagusStuff ?? "材料未知") + " / " + (burial.mainSarcophagusQuality ?? "品质未知")
+                    + "\n实际安葬者：" + (burial.burialExecutorNameSnapshot ?? "历史记录未保存")
+                    + "\n建造者：历史记录未保存　声望：" + burial.reputationAwarded); y += 98f;
+            }
+            foreach (HistoricalMemorialCeremonyRecord ceremony in selectedCeremonies)
+            {
+                Widgets.Label(new Rect(0f, y, detailView.width - 150f, 44f), "仪式：" + (DefDatabase<HistoricalMemorialCeremonyDef>.GetNamedSilentFail(ceremony.ceremonyDefName)?.ceremonyTitle ?? ceremony.ceremonyDefName)
+                    + " · " + HistoricalCalendar.FormatDateTime(ceremony.ceremonyGameTick) + " · 主持人 " + ceremony.speakerNameSnapshot);
+                if (Widgets.ButtonText(new Rect(detailView.width - 140f, y + 4f, 136f, 28f), "查看完整悼词"))
+                    Find.WindowStack.Add(new Dialog_MessageBox("主持人：" + ceremony.speakerNameSnapshot
+                        + "\n参与者：" + string.Join("、", ceremony.participantNameSnapshots)
+                        + "\n时间：" + HistoricalCalendar.FormatDateTime(ceremony.ceremonyGameTick)
+                        + "\n\n" + (ceremony.eulogyTextSnapshot ?? "悼词记录未保存。")));
+                y += 48f;
+            }
+            Widgets.Label(new Rect(0f, y, detailView.width, 24f), "已确认贡献者（建造者记录缺失时不会推测）"); y += 26f;
+            foreach (HistoricalMemorialContributorSnapshot contributor in selected.contributors)
+            {
+                Widgets.Label(new Rect(0f, y, detailView.width, 23f), (contributor.nameSnapshot ?? contributor.colonistPersistentId) + " · " + ContributorRoleLabel(contributor.role)
+                    + " · 公元前" + contributor.contributionHistoricalYear + "年 · 当前状态 "
+                    + HistoricalMemorialLandmarkService.ContributorCurrentStatus(contributor.colonistPersistentId));
+                y += 24f;
+            }
+            Widgets.EndScrollView();
+            Text.Font = GameFont.Small;
+        }
+
+        private static string ContributorRoleLabel(HistoricalMemorialContributorRole role) => role switch
+        {
+            HistoricalMemorialContributorRole.BurialExecutor => "实际安葬者",
+            HistoricalMemorialContributorRole.CeremonySpeaker => "仪式主持人",
+            HistoricalMemorialContributorRole.CeremonyParticipant => "仪式参与者",
+            _ => "陵寝建造者"
+        };
+
+        private static bool MatchesMemorialSearch(HistoricalMemorialLandmarkRecord record, string search)
+        {
+            if (search.NullOrEmpty()) return true;
+            if ((record.landmarkName ?? string.Empty).IndexOf(search, StringComparison.OrdinalIgnoreCase) >= 0
+                || (record.locationNameSnapshot ?? string.Empty).IndexOf(search, StringComparison.OrdinalIgnoreCase) >= 0) return true;
+            return HistoricalMemorialLandmarkService.BurialsFor(record).Any(burial =>
+                (burial.historicalCharacterNameSnapshot ?? string.Empty).IndexOf(search, StringComparison.OrdinalIgnoreCase) >= 0
+                || (burial.originalHistoricalStateId ?? string.Empty).IndexOf(search, StringComparison.OrdinalIgnoreCase) >= 0);
         }
 
         private void DrawMemorialCeremonies(Rect rect)
