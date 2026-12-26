@@ -16,6 +16,7 @@ namespace RimHistory.Core
         public string exitZoneMarkerId;
         public string cinematicLeaderActorId;
         public string cinematicEnvoyActorId;
+        public string cinematicEnvoyDisplayName;
         public string mainBattleGroupId;
         public string reserveBattleGroupId;
         public string secondaryReserveBattleGroupId;
@@ -83,6 +84,7 @@ namespace RimHistory.Core
     {
         public PawnKindDef pawnKindDef;
         public string profileDef;
+        public string displayName;
         public int weight;
         public List<HistoricalGearEntry> equipment = new List<HistoricalGearEntry>();
     }
@@ -92,6 +94,7 @@ namespace RimHistory.Core
         public string roleId;
         public string battleGroupId;
         public string profileDef;
+        public string displayName;
         public PawnKindDef pawnKindDef;
         public int count;
         public List<HistoricalGearEntry> equipment = new List<HistoricalGearEntry>();
@@ -179,6 +182,10 @@ namespace RimHistory.Core
         public int historicalDeathYear;
         public string successorUniqueId;
         public bool isImportantHistoricalPerson;
+        public string labelPolicy = "Important";
+        public string labelRank;
+        public UnityEngine.Color labelColor = UnityEngine.Color.white;
+        public bool hasLabelColor;
         public bool eligibleForCeremonialBurial;
         public string burialRank;
         public string burialProfileId;

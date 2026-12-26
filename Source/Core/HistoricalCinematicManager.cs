@@ -110,6 +110,15 @@ namespace RimHistory.Core
         private bool speechBubblesEnabled = true;
         public static HistoricalCinematicManager Current => Verse.Current.Game?.GetComponent<HistoricalCinematicManager>();
 
+        public static bool IsPawnInActiveDialogue(Pawn pawn)
+        {
+            if (pawn == null) return false;
+            return Current?.instances?.Any(instance => instance != null
+                && instance.state == HistoricalCinematicState.Running
+                && instance.dialoguePlayback != null
+                && instance.actors?.Any(actor => actor?.pawn == pawn) == true) == true;
+        }
+
         public HistoricalCinematicManager(Game game) { }
 
         public override void ExposeData()
@@ -1325,6 +1334,12 @@ namespace RimHistory.Core
                         isHistoricalCharacter = historicalPawns.Contains(pawn),
                         controlled = controlActors
                     });
+                    if (pawn == envoy && !string.IsNullOrWhiteSpace(armyDef?.cinematicEnvoyDisplayName))
+                    {
+                        pawn.Name = new NameSingle(armyDef.cinematicEnvoyDisplayName, false);
+                        HistoricalReliefUtility.SetPresentation(historicalEvent, pawn,
+                            armyDef.cinematicEnvoyDisplayName, "CinematicOnly");
+                    }
                 }
             }
         }

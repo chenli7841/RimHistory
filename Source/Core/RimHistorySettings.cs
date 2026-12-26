@@ -62,6 +62,9 @@ namespace RimHistory
         public bool RememberDialoguePlaybackMode = true;
         public bool RememberDialogueReadingSpeed = true;
         public bool RefocusCameraWhenReviewingDialogue = false;
+        public HistoricalPawnLabelMode HistoricalPawnLabelMode = HistoricalPawnLabelMode.ImportantOnly;
+        public bool ShowSelectedHistoricalPawnLabel = true;
+        public bool UseHistoricalRankLabelColor = true;
 
         public override void ExposeData()
         {
@@ -119,6 +122,9 @@ namespace RimHistory
             Scribe_Values.Look(ref RememberDialoguePlaybackMode, "RememberDialoguePlaybackMode", true);
             Scribe_Values.Look(ref RememberDialogueReadingSpeed, "RememberDialogueReadingSpeed", true);
             Scribe_Values.Look(ref RefocusCameraWhenReviewingDialogue, "RefocusCameraWhenReviewingDialogue", false);
+            Scribe_Values.Look(ref HistoricalPawnLabelMode, "HistoricalPawnLabelMode", HistoricalPawnLabelMode.ImportantOnly);
+            Scribe_Values.Look(ref ShowSelectedHistoricalPawnLabel, "ShowSelectedHistoricalPawnLabel", true);
+            Scribe_Values.Look(ref UseHistoricalRankLabelColor, "UseHistoricalRankLabelColor", true);
             if (Scribe.mode == LoadSaveMode.PostLoadInit)
             {
                 SettlementAreaMultiplier = Mathf.Clamp(SettlementAreaMultiplier, 0.25f, 3f);
@@ -130,6 +136,8 @@ namespace RimHistory
                 SettlementRecoverySpeedMultiplier = Mathf.Clamp(SettlementRecoverySpeedMultiplier, 0f, 3f);
                 CinematicMusicVolume = Mathf.Clamp01(CinematicMusicVolume);
                 CinematicSoundVolume = Mathf.Clamp01(CinematicSoundVolume);
+                if (!System.Enum.IsDefined(typeof(HistoricalPawnLabelMode), HistoricalPawnLabelMode))
+                    HistoricalPawnLabelMode = HistoricalPawnLabelMode.ImportantOnly;
                 DefaultDialogueReadingSpeed = HistoricalDialoguePlayback.NormalizeReadingSpeed(DefaultDialogueReadingSpeed);
                 if (!System.Enum.TryParse(DefaultDialoguePlaybackMode, out HistoricalDialoguePlaybackMode _))
                     DefaultDialoguePlaybackMode = "ManualReading";
@@ -209,6 +217,13 @@ namespace RimHistory
             listing.CheckboxLabeled("记住最近使用的阅读模式", ref RememberDialoguePlaybackMode);
             listing.CheckboxLabeled("记住最近使用的阅读速度", ref RememberDialogueReadingSpeed);
             listing.CheckboxLabeled("回顾对白时重新聚焦镜头", ref RefocusCameraWhenReviewingDialogue);
+            listing.GapLine();
+            listing.Label("历史战场显示");
+            Rect historicalNamesRect = listing.GetRect(30f);
+            if (Widgets.ButtonText(historicalNamesRect, "历史人物姓名：" + HistoricalPawnLabelModeLabel(HistoricalPawnLabelMode) + "（点击切换）"))
+                HistoricalPawnLabelMode = (HistoricalPawnLabelMode)(((int)HistoricalPawnLabelMode + 1) % 3);
+            listing.CheckboxLabeled("单独选中时显示普通历史士兵姓名", ref ShowSelectedHistoricalPawnLabel);
+            listing.CheckboxLabeled("重要历史人物姓名使用身份颜色", ref UseHistoricalRankLabelColor);
             listing.CheckboxLabeled("启用演出自动镜头", ref EnableCinematicCamera);
             listing.CheckboxLabeled("对白时自动聚焦说话者", ref AutoFocusDialogueSpeaker);
             listing.CheckboxLabeled("启用历史事件标题", ref EnableCinematicTitles);
@@ -238,5 +253,12 @@ namespace RimHistory
                 HistoricalDialoguePlaybackMode.ContinuousPlayback => "连续演出",
                 _ => "手动阅读"
             } : "手动阅读";
+
+        private static string HistoricalPawnLabelModeLabel(HistoricalPawnLabelMode mode) => mode switch
+        {
+            HistoricalPawnLabelMode.ShowAll => "显示全部",
+            HistoricalPawnLabelMode.HideAll => "全部隐藏",
+            _ => "仅重要人物"
+        };
     }
 }

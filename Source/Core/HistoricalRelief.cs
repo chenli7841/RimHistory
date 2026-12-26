@@ -69,6 +69,11 @@ namespace RimHistory.Core
         public string burialRank;
         public string burialProfileId;
         public bool actualDeathNoticeSent;
+        public string historicalDisplayName;
+        public string historicalLabelPolicy;
+        public string historicalLabelRank;
+        public UnityEngine.Color historicalLabelColor = UnityEngine.Color.white;
+        public bool hasHistoricalLabelColor;
 
         public void ExposeData()
         {
@@ -88,6 +93,11 @@ namespace RimHistory.Core
             Scribe_Values.Look(ref burialRank, "burialRank");
             Scribe_Values.Look(ref burialProfileId, "burialProfileId");
             Scribe_Values.Look(ref actualDeathNoticeSent, "actualDeathNoticeSent", false);
+            Scribe_Values.Look(ref historicalDisplayName, "historicalDisplayName");
+            Scribe_Values.Look(ref historicalLabelPolicy, "historicalLabelPolicy");
+            Scribe_Values.Look(ref historicalLabelRank, "historicalLabelRank");
+            Scribe_Values.Look(ref historicalLabelColor, "historicalLabelColor", UnityEngine.Color.white);
+            Scribe_Values.Look(ref hasHistoricalLabelColor, "hasHistoricalLabelColor", false);
         }
     }
 
@@ -373,6 +383,18 @@ namespace RimHistory.Core
                 record.eligibleForCeremonialBurial = characterDef.eligibleForCeremonialBurial;
                 record.burialRank = characterDef.burialRank;
                 record.burialProfileId = characterDef.burialProfileId;
+                record.historicalDisplayName = characterDef.displayName.NullOrEmpty()
+                    ? characterDef.fullName : characterDef.displayName;
+                record.historicalLabelPolicy = characterDef.labelPolicy.NullOrEmpty()
+                    ? (characterDef.isImportantHistoricalPerson ? "Important" : "Default") : characterDef.labelPolicy;
+                record.historicalLabelRank = characterDef.labelRank;
+                record.historicalLabelColor = characterDef.labelColor;
+                record.hasHistoricalLabelColor = characterDef.hasLabelColor;
+            }
+            else if (record.historicalDisplayName.NullOrEmpty() && pawn.Name != null)
+            {
+                record.historicalDisplayName = pawn.Name.ToStringShort;
+                if (record.historicalLabelPolicy.NullOrEmpty()) record.historicalLabelPolicy = "Default";
             }
             HistoricalReliefDef reliefDef = instance.Definition?.humanitarianReliefDef;
             if (reliefDef != null)
@@ -381,6 +403,23 @@ namespace RimHistory.Core
                 record.eligibleForStrangerDeathThoughtProtection = reliefDef.suppressHistoricalStrangerDeathThoughts;
             }
             participantCache[pawn] = record;
+        }
+
+        public static void SetPresentation(HistoricalEventInstance instance, Pawn pawn, string displayName,
+            string policy, string rank = null, UnityEngine.Color? color = null)
+        {
+            if (instance == null || pawn == null) return;
+            RegisterParticipant(instance, pawn);
+            HistoricalBattleParticipantRecord record = ParticipantFor(pawn);
+            if (record == null) return;
+            if (!displayName.NullOrEmpty()) record.historicalDisplayName = displayName;
+            if (!policy.NullOrEmpty()) record.historicalLabelPolicy = policy;
+            if (!rank.NullOrEmpty()) record.historicalLabelRank = rank;
+            if (color.HasValue)
+            {
+                record.historicalLabelColor = color.Value;
+                record.hasHistoricalLabelColor = true;
+            }
         }
 
         public static bool TryGetHistoricalBurialIdentity(Corpse corpse, out HistoricalBurialIdentity identity)
@@ -414,6 +453,12 @@ namespace RimHistory.Core
                 .FirstOrDefault(item => item?.pawn == pawn);
             if (record != null) participantCache[pawn] = record;
             return record;
+        }
+
+        public static bool TryGetCachedParticipant(Pawn pawn, out HistoricalBattleParticipantRecord record)
+        {
+            record = null;
+            return pawn != null && participantCache.TryGetValue(pawn, out record);
         }
 
         public static bool HasCorpseThoughtExemption(Pawn pawn, bool strangerDeath = false)

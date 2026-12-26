@@ -325,6 +325,7 @@ namespace RimHistory.Core
                 instances.RemoveAll(item => item == null || string.IsNullOrWhiteSpace(item.eventId));
                 historicalPopulation = historicalPopulation ?? new List<HistoricalPopulationRecord>();
                 historicalPopulation.RemoveAll(record => record == null || record.pawn == null);
+                HistoricalPawnPresentationUtility.MigrateLegacyParticipantNames(instances);
             }
         }
 

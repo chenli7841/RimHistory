@@ -187,7 +187,8 @@ namespace RimHistory.Core
                             throw new InvalidOperationException("army '" + army.armyId + "' has an invalid pawn group.");
                         for (int i = 0; i < group.count; i++)
                         {
-                            Pawn pawn = GeneratePawn(group.pawnKindDef, faction, map, null, Gender.Male, null,
+                            Pawn pawn = GeneratePawn(group.pawnKindDef, faction, map, null, Gender.Male,
+                                group.displayName,
                                 group.equipment, ResolveProfile(group.profileDef));
                             Spawn(pawn, cells[cellIndex++], map);
                             runtime.members.Add(pawn);
@@ -225,7 +226,9 @@ namespace RimHistory.Core
                         throw new InvalidOperationException("could not resolve character faction for '"
                             + character.uniqueId + "'.");
                     Pawn pawn = GeneratePawn(character.pawnKindDef, faction, map,
-                        character.biologicalAge, character.gender, character.fullName, character.equipment,
+                        character.biologicalAge, character.gender,
+                        character.displayName.NullOrEmpty() ? character.fullName : character.displayName,
+                        character.equipment,
                         ResolveProfile(character.profileDef));
                     ApplyBiography(pawn, character);
                     Spawn(pawn, characterCells[character], map);
@@ -484,7 +487,7 @@ namespace RimHistory.Core
                     for (int i = 0; i < allocations[groupIndex]; i++)
                     {
                         Pawn pawn = GeneratePawn(group.pawnKindDef, runtime.faction, map,
-                            null, Gender.Male, null, group.equipment, ResolveProfile(group.profileDef));
+                            null, Gender.Male, group.displayName, group.equipment, ResolveProfile(group.profileDef));
                         batch.Add(pawn);
                         Spawn(pawn, cells[cellIndex++], map);
                     }
@@ -616,6 +619,13 @@ namespace RimHistory.Core
             HistoricalReliefUtility.RegisterParticipant(instance, pawn);
             HistoricalEnvironmentalProtectionUtility.RegisterPawn(instance, pawn);
             HistoricalEventManager.Current?.RegisterHistoricalPopulationPawn(pawn);
+        }
+
+        internal static void RegisterPawn(HistoricalEventInstance instance, Pawn pawn,
+            string displayName, string labelPolicy = "Default")
+        {
+            RegisterPawn(instance, pawn);
+            HistoricalReliefUtility.SetPresentation(instance, pawn, displayName, labelPolicy);
         }
     }
 }
