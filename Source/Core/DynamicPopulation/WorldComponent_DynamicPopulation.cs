@@ -1,4 +1,5 @@
 using RimWorld.Planet;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using Verse;
@@ -39,6 +40,57 @@ namespace RimHistory.Core.DynamicPopulation
         public CivilianSettlementState GetBySettlementId(string settlementId) =>
             !string.IsNullOrWhiteSpace(settlementId)
                 && bySettlementId.TryGetValue(settlementId, out CivilianSettlementState state) ? state : null;
+
+        /// <summary>Registers a tile-editor village project in the existing settlement registry.</summary>
+        public bool RegisterVillageProject(CivilianSettlementState state)
+        {
+            if (state?.VillageProject == null || !IsValidSettlementRecord(state)) return false;
+            if (bySettlementId.TryGetValue(state.SettlementId, out CivilianSettlementState sameId)
+                && sameId.TileId != state.TileId)
+            {
+                SettlementLog.Error("Village ID is already registered on another tile. VillageId="
+                    + state.SettlementId + "; requested Tile=" + state.TileId + "; existing Tile=" + sameId.TileId + ".");
+                return false;
+            }
+            CivilianSettlementState existing = GetByTile(state.TileId);
+            if (existing != null)
+            {
+                if (existing.GenerationDecision == SettlementGenerationDecision.NoSettlement
+                    && existing.VillageProject == null)
+                {
+                    existing.SettlementId = state.SettlementId;
+                    existing.SettlementDefName = state.SettlementDefName;
+                    existing.GenerationVersion = Math.Max(1, state.GenerationVersion);
+                    existing.GenerationDecision = SettlementGenerationDecision.HasSettlement;
+                    existing.LifecycleState = SettlementLifecycleState.Reserved;
+                    existing.RuntimeState = SettlementRuntimeState.NeverGenerated;
+                    existing.ResidentCount = state.ResidentCount;
+                    existing.ResidentGenerationVersion = 1;
+                    existing.VillageProject = state.VillageProject;
+                    if (!string.IsNullOrWhiteSpace(existing.SettlementId))
+                        bySettlementId[existing.SettlementId] = existing;
+                    return true;
+                }
+                if (existing.VillageProject != null
+                    && string.Equals(existing.VillageProject.VillageId, state.VillageProject.VillageId,
+                        System.StringComparison.Ordinal))
+                {
+                    existing.VillageProject.UpdateStaticConfigurationFrom(state.VillageProject);
+                    return true;
+                }
+                SettlementLog.Error("Village project conflicts with an existing settlement record. Tile="
+                    + state.TileId + "; VillageId=" + state.VillageProject.VillageId + ".");
+                return false;
+            }
+            state.GenerationDecision = SettlementGenerationDecision.HasSettlement;
+            state.LifecycleState = SettlementLifecycleState.Reserved;
+            state.RuntimeState = SettlementRuntimeState.NeverGenerated;
+            state.ResidentGenerationVersion = 1;
+            settlements.Add(state);
+            byTile.Add(state.TileId, state);
+            bySettlementId.Add(state.SettlementId, state);
+            return true;
+        }
 
         public SettlementGenerationDecision GetDecision(int tileId) =>
             GetByTile(tileId)?.GenerationDecision ?? SettlementGenerationDecision.Undetermined;

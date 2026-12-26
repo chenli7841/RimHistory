@@ -130,6 +130,8 @@ namespace RimHistory.Core.DynamicPopulation
         public string PlacementType;
         public SettlementRegionRecord Region;
         public int ResidentGenerationVersion;
+        // VCS-001 projects share the existing resident identity, population and persistence model.
+        public VillageConstructionProject VillageProject;
         public List<CivilianResidentRecord> Residents = new List<CivilianResidentRecord>();
         public List<SettlementFacilityRecord> Facilities = new List<SettlementFacilityRecord>();
         public List<SettlementBuildingRecord> OriginalBuildings = new List<SettlementBuildingRecord>();
@@ -176,6 +178,7 @@ namespace RimHistory.Core.DynamicPopulation
             Scribe_Values.Look(ref PlacementType, "placementType");
             Scribe_Deep.Look(ref Region, "region");
             Scribe_Values.Look(ref ResidentGenerationVersion, "residentGenerationVersion");
+            Scribe_Deep.Look(ref VillageProject, "villageConstructionProject");
             Scribe_Collections.Look(ref Residents, "residents", LookMode.Deep);
             Scribe_Collections.Look(ref Facilities, "facilities", LookMode.Deep);
             Scribe_Collections.Look(ref OriginalBuildings, "originalBuildings", LookMode.Deep);
@@ -352,6 +355,7 @@ namespace RimHistory.Core.DynamicPopulation
         public string CivilianDiseaseDefName;
         public bool Dead;
         public bool Departed;
+        public bool ArrivalInProgress;
 
         public void ExposeData()
         {
@@ -370,6 +374,7 @@ namespace RimHistory.Core.DynamicPopulation
             Scribe_Values.Look(ref CivilianDiseaseDefName, "civilianDiseaseDefName");
             Scribe_Values.Look(ref Dead, "dead", false);
             Scribe_Values.Look(ref Departed, "departed", false);
+            Scribe_Values.Look(ref ArrivalInProgress, "arrivalInProgress", false);
             Scribe_Values.Look(ref BiologicalAge, "biologicalAge", 0f);
         }
     }

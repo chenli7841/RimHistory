@@ -340,6 +340,9 @@ namespace RimHistory.Core.DynamicPopulation
         {
             if (!CivilianResidentIdentity.TryGetResidentRecord(___pawn, out CivilianResidentRecord record)
                 || !___pawn.Spawned || ___pawn.Downed || ___pawn.Dead || ___pawn.InMentalState) return true;
+            if (record.ArrivalInProgress && SettlementRegionService.IsProtectedCell(___pawn.Map, ___pawn.Position))
+                record.ArrivalInProgress = false;
+            if (record.ArrivalInProgress) return true;
             __0 = null;
             __result = new ThinkResult(CivilianLife.Choose(___pawn, record), null);
             return false;

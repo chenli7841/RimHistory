@@ -8,6 +8,7 @@ using System.Linq;
 using System.Xml;
 using UnityEngine;
 using Verse;
+using RimHistory.Core.DynamicPopulation;
 
 namespace RimHistory.Core
 {
@@ -183,6 +184,21 @@ namespace RimHistory.Core
                 }
 
                 component.SetLayout(tileId, cells, width, height, markers, geyserCells);
+                foreach (XmlNode villageNode in entry.SelectNodes("VillageConstruction"))
+                {
+                    if (!(villageNode is XmlElement villageElement)) continue;
+                    VillageConstructionProject project = ParseVillageConstruction(villageElement, width, height);
+                    if (!VillageConstructionService.Register(world, tileId, project))
+                    {
+                        Log.Error("[RimHistory][VCS] Village configuration '" + (project?.VillageId ?? "<unknown>")
+                            + "' on Tile " + tileId + " was rejected: "
+                            + (project?.ConfigError ?? "existing settlement conflict or missing runtime definition") + ".");
+                    }
+                    else Log.Message("[RimHistory][VCS] Loaded village construction '" + project.DisplayName
+                        + "' (" + project.VillageId + ") on Tile " + tileId + ": construction="
+                        + project.ConstructionCells.Count + " template cells, public=" + project.PublicSpaceCells.Count
+                        + ", reserved=" + project.ReservedCells.Count + ".");
+                }
                 appliedMarkers += markers.Count;
                 Log.Message("[RimHistory] Loaded local terrain layout for Tile " + tileId + " ("
                     + width + "x" + height + "): clear=" + (cells ?? string.Empty).Count(cell => cell == '2')
@@ -200,6 +216,103 @@ namespace RimHistory.Core
                     + " invalid BattleMarker definition(s) in the Eastern Zhou map edit file.");
             Log.Message("[RimHistory] Loaded " + appliedMarkers + " battle marker(s) with local tile map templates.");
             return applied;
+        }
+
+        private static VillageConstructionProject ParseVillageConstruction(XmlElement element, int width, int height)
+        {
+            var project = new VillageConstructionProject
+            {
+                VillageId = element.GetAttribute("villageId"),
+                DisplayName = element.GetAttribute("displayName"),
+                SchemaVersion = ReadVillageInt(element, "schemaVersion", 1),
+                Enabled = !element.HasAttribute("enabled") || !string.Equals(element.GetAttribute("enabled"), "false", StringComparison.OrdinalIgnoreCase),
+                TemplateWidth = width,
+                TemplateHeight = height,
+                ConstructionCells = ParseVillageCells(element.GetAttribute("constructionCells"), width, height),
+                PublicSpaceCells = ParseVillageCells(element.GetAttribute("publicSpaceCells"), width, height),
+                ReservedCells = ParseVillageCells(element.GetAttribute("reservedCells"), width, height),
+                RequiredHomes = ReadVillageInt(element, "requiredHomes", 6),
+                RequiredBeds = ReadVillageInt(element, "requiredBeds", 20),
+                MinRoomArea = ReadVillageInt(element, "minRoomArea", 12),
+                BedsPerHome = ReadVillageInt(element, "bedsPerHome", 4),
+                Population = ReadVillageInt(element, "population", 20),
+                StableTicksRequired = ReadVillageInt(element, "stableTicks", 600)
+            };
+            project.EntranceCell = ReadVillageCell(element, "entranceX", "entranceZ", width, height);
+            project.ArrivalHintCell = ReadVillageCell(element, "arrivalHintX", "arrivalHintZ", width, height);
+            if (string.IsNullOrWhiteSpace(project.DisplayName)) project.DisplayName = project.VillageId;
+            project.Validate();
+            if (HasInvalidVillageCells(element.GetAttribute("constructionCells"), width, height)
+                || HasInvalidVillageCells(element.GetAttribute("publicSpaceCells"), width, height)
+                || HasInvalidVillageCells(element.GetAttribute("reservedCells"), width, height))
+            {
+                project.ConfigError = "村庄区域包含无效或超出范围的格子坐标";
+                project.HasExportError = true;
+                project.Status = VillageConstructionStatus.ConfigurationError;
+            }
+            return project;
+        }
+
+        private static int ReadVillageInt(XmlElement element, string name, int fallback) =>
+            int.TryParse(element.GetAttribute(name), NumberStyles.Integer, Invariant, out int value) ? value : fallback;
+
+        private static int ReadVillageCell(XmlElement element, string xName, string zName, int width, int height)
+        {
+            if (!int.TryParse(element.GetAttribute(xName), NumberStyles.Integer, Invariant, out int x)
+                || !int.TryParse(element.GetAttribute(zName), NumberStyles.Integer, Invariant, out int z)
+                || x < 0 || x >= width || z < 0 || z >= height) return -1;
+            return z * width + x;
+        }
+
+        private static List<int> ParseVillageCells(string value, int width, int height)
+        {
+            var result = new List<int>();
+            var seen = new HashSet<int>();
+            if (string.IsNullOrWhiteSpace(value)) return result;
+            foreach (string token in value.Split(new[] { ';', '|', ' ' }, StringSplitOptions.RemoveEmptyEntries))
+            {
+                string[] endpoints = token.Split(':');
+                string[] pair = endpoints[0].Split(',');
+                if (pair.Length != 2
+                    || !int.TryParse(pair[0], NumberStyles.Integer, Invariant, out int x)
+                    || !int.TryParse(pair[1], NumberStyles.Integer, Invariant, out int z)) continue;
+                int maxX = x, maxZ = z;
+                if (endpoints.Length > 1)
+                {
+                    string[] end = endpoints[1].Split(',');
+                    if (endpoints.Length != 2 || end.Length != 2
+                        || !int.TryParse(end[0], NumberStyles.Integer, Invariant, out maxX)
+                        || !int.TryParse(end[1], NumberStyles.Integer, Invariant, out maxZ)) continue;
+                }
+                if (x < 0 || z < 0 || maxX < x || maxZ < z || maxX >= width || maxZ >= height) continue;
+                for (int cellZ = z; cellZ <= maxZ; cellZ++)
+                for (int cellX = x; cellX <= maxX; cellX++)
+                {
+                    int index = cellZ * width + cellX;
+                    if (seen.Add(index)) result.Add(index);
+                }
+            }
+            return result;
+        }
+
+        private static bool HasInvalidVillageCells(string value, int width, int height)
+        {
+            if (string.IsNullOrWhiteSpace(value)) return false;
+            foreach (string token in value.Split(new[] { ';', '|', ' ' }, StringSplitOptions.RemoveEmptyEntries))
+            {
+                string[] endpoints = token.Split(':');
+                string[] start = endpoints[0].Split(',');
+                if (start.Length != 2 || !int.TryParse(start[0], NumberStyles.Integer, Invariant, out int x)
+                    || !int.TryParse(start[1], NumberStyles.Integer, Invariant, out int z)
+                    || x < 0 || z < 0 || x >= width || z >= height) return true;
+                if (endpoints.Length == 1) continue;
+                string[] end = endpoints[1].Split(',');
+                if (endpoints.Length != 2 || end.Length != 2
+                    || !int.TryParse(end[0], NumberStyles.Integer, Invariant, out int maxX)
+                    || !int.TryParse(end[1], NumberStyles.Integer, Invariant, out int maxZ)
+                    || maxX < x || maxZ < z || maxX >= width || maxZ >= height) return true;
+            }
+            return false;
         }
 
         private static List<IntVec3> ParseSteamGeysers(XmlElement layout, int gridWidth,

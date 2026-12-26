@@ -1115,6 +1115,12 @@ namespace RimHistory.Core.DynamicPopulation
             if (HistoricalEventIntegration.IsReservedHistoricalTile((int)map.Tile)) return;
             WorldComponent_DynamicPopulation registry = Find.World?.GetComponent<WorldComponent_DynamicPopulation>();
             CivilianSettlementState existing = registry?.GetByTile((int)map.Tile);
+            if (existing?.VillageProject != null)
+            {
+                // Explicit tile-editor villages own the footprint and population lifecycle.
+                // Never run random settlement placement or the one-shot resident generator here.
+                return;
+            }
             if (existing != null && existing.LifecycleState == SettlementLifecycleState.Generated)
             {
                 if (existing.RuntimeState == SettlementRuntimeState.Dormant)

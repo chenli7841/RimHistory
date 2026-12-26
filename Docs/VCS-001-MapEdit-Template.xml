@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  VCS-001 runtime export format.
+  Add VillageConstruction as a child of the tile's LocalTerrainLayout entry in
+  Config/HistoricalRimWorld/MapEdits/HR_Scenario_EasternZhou_770BCE.xml.
+  Coordinates use the same gridWidth/gridHeight as the enclosing LocalTerrainLayout.
+  Cell lists are x,z pairs separated by semicolons. A rectangle can be written as
+  x0,z0:x1,z1, inclusive. Replace the sample regions with the cells painted in
+  the tile terrain editor export.
+-->
+<HistoricalMapEdits>
+  <LocalTerrainLayout
+      longitude="111.000000"
+      latitude="34.000000"
+      gridWidth="64"
+      gridHeight="64"
+      cells="">
+    <VillageConstruction
+        schemaVersion="1"
+        villageId="zheng-old-town-01"
+        displayName="郑国旧邑"
+        enabled="true"
+        entranceX="20"
+        entranceZ="20"
+        arrivalHintX="0"
+        arrivalHintZ="20"
+        requiredHomes="6"
+        requiredBeds="20"
+        minRoomArea="12"
+        bedsPerHome="4"
+        population="20"
+        stableTicks="600"
+        constructionCells="10,10:45,45"
+        publicSpaceCells="25,25:30,30"
+        reservedCells="8,10:9,45" />
+  </LocalTerrainLayout>
+</HistoricalMapEdits>

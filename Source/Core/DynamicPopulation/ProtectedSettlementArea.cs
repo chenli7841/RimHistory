@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using RimWorld;
+using UnityEngine;
 using Verse;
 
 namespace RimHistory.Core.DynamicPopulation
@@ -142,6 +144,11 @@ namespace RimHistory.Core.DynamicPopulation
         {
             base.FinalizeInit();
             RebuildFromWorldRecord();
+            if (SettlementState?.VillageProject != null)
+            {
+                SettlementState.LifecycleState = SettlementLifecycleState.Generated;
+                SettlementState.RuntimeState = SettlementRuntimeState.ActiveMap;
+            }
             if (SettlementState != null && SettlementState.RuntimeState == SettlementRuntimeState.NeverGenerated
                 && SettlementState.LifecycleState == SettlementLifecycleState.Generated)
                 SettlementState.RuntimeState = SettlementRuntimeState.ActiveMap;
@@ -158,6 +165,66 @@ namespace RimHistory.Core.DynamicPopulation
             {
                 RebuildFromWorldRecord();
                 RebuildBuildingIndex();
+            }
+        }
+
+        public override void MapComponentTick()
+        {
+            base.MapComponentTick();
+            VillageConstructionProject project = SettlementState?.VillageProject;
+            if (project == null || !project.Enabled || Find.TickManager == null) return;
+            VillageConstructionService.Scan(map);
+            if (!project.DiscoveredNoticeSent && Find.TickManager.TicksGame > 0)
+            {
+                project.DiscoveredNoticeSent = true;
+                Messages.Message("此处旧邑需要修缮。请在标记区域内建设住房，并保留公共空地与通行道路。条件满足后，居民将返回。",
+                    MessageTypeDefOf.NeutralEvent, false);
+            }
+        }
+
+        public override void MapComponentDraw()
+        {
+            base.MapComponentDraw();
+            VillageConstructionService.DrawOverlay(map, SettlementState?.VillageProject);
+        }
+
+        public override void MapComponentOnGUI()
+        {
+            base.MapComponentOnGUI();
+            VillageConstructionProject project = SettlementState?.VillageProject;
+            if (project == null || !project.Enabled) return;
+            Rect panel = new Rect(12f, 110f, 380f, 164f);
+            Widgets.DrawMenuSection(panel);
+            string status = project.Status == VillageConstructionStatus.Active ? "村庄已入住"
+                : project.Status == VillageConstructionStatus.Arriving ? "居民正在抵达"
+                : project.Status == VillageConstructionStatus.ArrivalPending ? "等待居民抵达"
+                : project.Status == VillageConstructionStatus.ReadyPending ? "条件稳定确认中"
+                : project.Status == VillageConstructionStatus.ConfigurationError ? "配置错误" : "建设中";
+            Widgets.Label(new Rect(panel.x + 8f, panel.y + 6f, 360f, 24f), project.DisplayName + " · " + status);
+            Widgets.Label(new Rect(panel.x + 8f, panel.y + 30f, 360f, 23f),
+                "合格住宅 " + project.CachedHomeCount + "/" + project.RequiredHomes
+                + "　有效床位 " + project.CachedBedCount + "/" + project.RequiredBeds);
+            Widgets.Label(new Rect(panel.x + 8f, panel.y + 53f, 360f, 22f),
+                "入口可达 " + (project.CachedReachability ? "通过" : "未通过")
+                + "　公共空地 " + (project.CachedPublicSpaceClear ? "通过" : "被占用")
+                + "　保留区 " + (project.CachedReservedSpaceClear ? "通过" : "被占用"));
+            string checks = project.FailureReasons.Count == 0 ? "所有建设条件已满足"
+                : string.Join("；", project.FailureReasons.Take(2));
+            if (project.Status == VillageConstructionStatus.ReadyPending)
+                checks = "稳定确认 " + Mathf.Min(project.StableTicks, project.StableTicksRequired) + "/" + project.StableTicksRequired + " tick";
+            Widgets.Label(new Rect(panel.x + 8f, panel.y + 76f, 360f, 34f), checks);
+            Widgets.Label(new Rect(panel.x + 8f, panel.y + 109f, 360f, 21f),
+                "居民已创建 " + project.ResidentsCreated + "/" + project.Population
+                + "　已进村 " + project.ResidentsArrived);
+            Rect toggle = new Rect(panel.x + 8f, panel.yMax - 29f, 105f, 24f);
+            if (Widgets.ButtonText(toggle, VillageConstructionService.VillageOverlayVisible ? "隐藏区域" : "显示区域"))
+                VillageConstructionService.VillageOverlayVisible = !VillageConstructionService.VillageOverlayVisible;
+            if (Widgets.ButtonText(new Rect(panel.x + 120f, panel.yMax - 29f, 105f, 24f), "立即检查"))
+                VillageConstructionService.ForceCheck(map);
+            if (Widgets.ButtonText(new Rect(panel.x + 240f, panel.yMax - 29f, 130f, 24f), "定位村庄入口"))
+            {
+                IntVec3 entry = project.MapCell(map, project.EntranceCell);
+                if (entry.InBounds(map)) Find.CameraDriver.JumpToCurrentMapLoc(entry);
             }
         }
 
@@ -225,11 +292,38 @@ namespace RimHistory.Core.DynamicPopulation
             if (state == null || !state.HasSettlement) return;
 
             SettlementState = state;
+            if (state.VillageProject != null && (state.Region == null || !state.Region.IsValidForMap(map.Size.x, map.Size.z)))
+            {
+                VillageConstructionProject project = state.VillageProject;
+                List<IntVec3> cells = project.MapCells(map, project.ConstructionCells);
+                if (cells.Count == 0)
+                {
+                    project.ConfigError = "建设范围投影到实际地图后为空";
+                    project.Status = VillageConstructionStatus.ConfigurationError;
+                    return;
+                }
+                int minX = cells.Min(c => c.x), maxX = cells.Max(c => c.x);
+                int minZ = cells.Min(c => c.z), maxZ = cells.Max(c => c.z);
+                state.Region = new SettlementRegionRecord
+                {
+                    MapWidth = map.Size.x, MapHeight = map.Size.z, MinX = minX, MinZ = minZ,
+                    Width = maxX - minX + 1, Height = maxZ - minZ + 1,
+                    Shape = SettlementRegionShape.CustomMask,
+                    CustomCellIndices = cells.Select(map.cellIndices.CellToIndex).Distinct().ToList()
+                };
+                ResidentGenerationVersionForVillage(state);
+            }
             // Only Reserved or Generated states promise a fixed footprint. If that promise exists
             // but its geometry is missing or damaged, report the problem.
             if (state.Region != null || state.LifecycleState == SettlementLifecycleState.Reserved
                 || state.LifecycleState == SettlementLifecycleState.Generated)
                 RegisterRegion(state);
+        }
+
+        private static void ResidentGenerationVersionForVillage(CivilianSettlementState state)
+        {
+            state.ResidentGenerationVersion = Math.Max(1, state.ResidentGenerationVersion);
+            state.Residents = state.Residents ?? new List<CivilianResidentRecord>();
         }
     }
 

@@ -537,7 +537,14 @@ namespace RimHistory.Core
                 Widgets.Label(new Rect(0f, y, width, 26f), "当前地图墓葬容器：坟墓 " + freeGraves + " / " + (graves.Count - graves.OfType<Building_Sarcophagus>().Count())
                     + "　石棺 " + freeSarcophagi + " / " + graves.OfType<Building_Sarcophagus>().Count()); y += 28f;
             }
-            Widgets.Label(new Rect(0f, y, width, 28f), "安葬贡献者：" + (task.contributors.Count == 0 ? "暂无" : string.Join("、", task.contributors.Select(item => item.nameSnapshot + "（" + item.burialCount + "）")))); y += 34f;
+            int buriedWithKnownContributor = eligibleRecords.Count(record => record.hasCompletedBurial
+                && !record.firstBurialContributorId.NullOrEmpty());
+            int buriedWithoutKnownContributor = eligibleRecords.Count(record => record.hasCompletedBurial)
+                - buriedWithKnownContributor;
+            Widgets.Label(new Rect(0f, y, width, 28f), "已记录贡献者："
+                + (task.contributors.Count == 0 ? "暂无" : string.Join("、", task.contributors.Select(item => item.nameSnapshot + "（" + item.burialCount + "）")))
+                + "　执行者未记录：" + buriedWithoutKnownContributor);
+            y += 34f;
             string[] statusLabels = { "全部状态", "待安葬", "搬运中", "临时存放", "已安葬", "已销毁", "无法处理" };
             if (Widgets.ButtonText(new Rect(0f, y, width * 0.49f, 28f), statusLabels[Mathf.Clamp(state.BurialStatusFilter, 0, statusLabels.Length - 1)] + "（筛选）"))
                 state.BurialStatusFilter = (state.BurialStatusFilter + 1) % statusLabels.Length;

@@ -204,6 +204,7 @@ namespace RimHistory.Core
         public bool completionLetterSent;
         public bool reportFinalized;
         public bool allEligibleDeadBuried;
+        public bool attributionReconciled;
         public List<HistoricalBurialRecord> burialRecords = new List<HistoricalBurialRecord>();
         public List<HistoricalBurialContributorSummary> contributors = new List<HistoricalBurialContributorSummary>();
         public HistoricalBurialReport report;
@@ -225,6 +226,7 @@ namespace RimHistory.Core
             Scribe_Values.Look(ref completionLetterSent, "completionLetterSent", false);
             Scribe_Values.Look(ref reportFinalized, "reportFinalized", false);
             Scribe_Values.Look(ref allEligibleDeadBuried, "allEligibleDeadBuried", false);
+            Scribe_Values.Look(ref attributionReconciled, "attributionReconciled", false);
             Scribe_Collections.Look(ref burialRecords, "burialRecords", LookMode.Deep);
             Scribe_Collections.Look(ref contributors, "contributors", LookMode.Deep);
             Scribe_Deep.Look(ref report, "report");
@@ -291,8 +293,17 @@ namespace RimHistory.Core
                     && instance.humanitarianRelief?.state == HistoricalReliefState.Active)
                     StartAfterBattle(instance, instance.Definition, instance.actualEndTick >= 0 ? instance.actualEndTick : now);
                 HistoricalBurialTask task = instance?.historicalBurial;
-                if (task == null || task.state != HistoricalBurialTaskState.Active) continue;
+                if (task == null) continue;
                 HistoricalBurialDef def = instance.Definition?.humanitarianBurialDef;
+                if (task.state != HistoricalBurialTaskState.Active)
+                {
+                    if (!task.attributionReconciled)
+                    {
+                        ReconcileKnownBurialContributors(instance, task, def);
+                        task.attributionReconciled = true;
+                    }
+                    continue;
+                }
                 if (!Enabled(def)) { Close(instance, "功能已关闭", false); continue; }
                 bool changed = false;
                 bool newlyObservedBurials = false;
@@ -305,6 +316,7 @@ namespace RimHistory.Core
                     UpdatePhysicalStatus(instance, task, record);
                     newlyObservedBurials |= !wasBuried && record.hasCompletedBurial;
                 }
+                ReconcileKnownBurialContributors(instance, task, def);
                 if (newlyObservedBurials)
                 {
                     Log.Message("[RimHistory] Reconciled " + task.burialRecords.Count(record => record.hasCompletedBurial)
@@ -853,11 +865,61 @@ namespace RimHistory.Core
         private static void AddContributor(HistoricalBurialTask task, Pawn pawn)
         {
             if (task == null || pawn == null) return;
-            string id = pawn.GetUniqueLoadID();
+            AddContributor(task, pawn.GetUniqueLoadID(), PawnName(pawn));
+        }
+
+        private static void AddContributor(HistoricalBurialTask task, string id, string name)
+        {
+            if (task == null || id.NullOrEmpty()) return;
             HistoricalBurialContributorSummary contributor = task.contributors.FirstOrDefault(item => item.colonistPersistentId == id);
             if (contributor == null)
-                task.contributors.Add(new HistoricalBurialContributorSummary { colonistPersistentId = id, nameSnapshot = PawnName(pawn), burialCount = 1 });
+                task.contributors.Add(new HistoricalBurialContributorSummary { colonistPersistentId = id, nameSnapshot = name.NullOrEmpty() ? id : name, burialCount = 1 });
             else contributor.burialCount++;
+        }
+
+        private static void ReconcileKnownBurialContributors(HistoricalEventInstance instance, HistoricalBurialTask task, HistoricalBurialDef def)
+        {
+            if (instance == null || task == null) return;
+            foreach (HistoricalBurialRecord record in task.burialRecords.Where(item => item != null && item.hasCompletedBurial))
+            {
+                HistoricalBattleParticipantRecord participant = instance.historicalBattleParticipants?.FirstOrDefault(item =>
+                    item?.pawn?.GetUniqueLoadID() == record.historicalParticipantId);
+                if (record.firstBurialContributorId.NullOrEmpty() && participant != null
+                    && !participant.firstBurialContributorId.NullOrEmpty())
+                {
+                    record.firstBurialContributorId = participant.firstBurialContributorId;
+                    record.firstBurialContributorName = participant.firstBurialContributorName;
+                    if (record.firstBurialTick < 0) record.firstBurialTick = participant.firstBurialTick;
+                    if (record.firstBurialType.NullOrEmpty()) record.firstBurialType = participant.firstBurialType;
+                    if (record.burialContainerDefName.NullOrEmpty()) record.burialContainerDefName = participant.burialContainerDefName;
+                    if (record.burialContainerPersistentId.NullOrEmpty()) record.burialContainerPersistentId = participant.burialContainerPersistentId;
+                }
+                if (!record.eligibleForBurialContribution || record.firstBurialContributorId.NullOrEmpty()) continue;
+                if (!record.hasGrantedBurialContribution)
+                {
+                    record.hasGrantedBurialContribution = true;
+                    AddContributor(task, record.firstBurialContributorId, record.firstBurialContributorName);
+                    WorldComponent_HumanitarianLegacy.Current?.RegisterHistoricalBurial(instance, task, record,
+                        HumanitarianContributionType.HistoricalSoldierBuried, def?.reputationPerBurial ?? 0);
+                }
+            }
+
+            task.contributors = task.burialRecords
+                .Where(record => record?.hasGrantedBurialContribution == true && !record.firstBurialContributorId.NullOrEmpty())
+                .GroupBy(record => record.firstBurialContributorId)
+                .Select(group => new HistoricalBurialContributorSummary
+                {
+                    colonistPersistentId = group.Key,
+                    nameSnapshot = group.Select(record => record.firstBurialContributorName).FirstOrDefault(name => !name.NullOrEmpty()) ?? group.Key,
+                    burialCount = group.Count()
+                }).ToList();
+            if (task.report != null)
+                task.report.contributorSummaries = task.contributors.Select(item => new HistoricalBurialContributorSummary
+                {
+                    colonistPersistentId = item.colonistPersistentId,
+                    nameSnapshot = item.nameSnapshot,
+                    burialCount = item.burialCount
+                }).ToList();
         }
 
         private static string PawnName(Pawn pawn) => pawn?.Name?.ToStringShort ?? pawn?.LabelShortCap ?? "殖民者";
