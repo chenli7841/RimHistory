@@ -33,6 +33,8 @@ namespace RimHistory.Core
         public int targetTileId = -1;
         public List<Faction> historicalArmyFactions = new List<Faction>();
         public List<Pawn> historicalArmyPawns = new List<Pawn>();
+        public List<HistoricalBattleParticipantRecord> historicalBattleParticipants = new List<HistoricalBattleParticipantRecord>();
+        public HistoricalReliefInstance humanitarianRelief;
         public List<string> historicalExecutionTargetsStarted = new List<string>();
         public List<Pawn> initialNeedProtectionAppliedPawns = new List<Pawn>();
         public List<HistoricalArmyRuntime> armies = new List<HistoricalArmyRuntime>();
@@ -69,6 +71,8 @@ namespace RimHistory.Core
             Scribe_Values.Look(ref targetTileId, "targetTileId", -1);
             Scribe_Collections.Look(ref historicalArmyFactions, "historicalArmyFactions", LookMode.Reference);
             Scribe_Collections.Look(ref historicalArmyPawns, "historicalArmyPawns", LookMode.Reference);
+            Scribe_Collections.Look(ref historicalBattleParticipants, "historicalBattleParticipants", LookMode.Deep);
+            Scribe_Deep.Look(ref humanitarianRelief, "humanitarianRelief");
             Scribe_Collections.Look(ref historicalExecutionTargetsStarted, "historicalExecutionTargetsStarted", LookMode.Value);
             Scribe_Collections.Look(ref initialNeedProtectionAppliedPawns, "initialNeedProtectionAppliedPawns", LookMode.Reference);
             Scribe_Collections.Look(ref armies, "historicalArmies", LookMode.Deep);
@@ -80,6 +84,8 @@ namespace RimHistory.Core
                 sentReminderDays = sentReminderDays ?? new List<int>();
                 historicalArmyFactions = historicalArmyFactions ?? new List<Faction>();
                 historicalArmyPawns = historicalArmyPawns ?? new List<Pawn>();
+                historicalBattleParticipants = historicalBattleParticipants ?? new List<HistoricalBattleParticipantRecord>();
+                historicalBattleParticipants.RemoveAll(record => record == null || record.pawn == null);
                 historicalExecutionTargetsStarted = historicalExecutionTargetsStarted ?? new List<string>();
                 initialNeedProtectionAppliedPawns = initialNeedProtectionAppliedPawns ?? new List<Pawn>();
                 historicalArmyFactions.RemoveAll(faction => faction == null);
@@ -283,12 +289,14 @@ namespace RimHistory.Core
         {
             EnsureEventInstances();
             HistoricalEnvironmentalProtectionUtility.RebuildCache(this);
+            HistoricalReliefUtility.RebuildCaches(this);
         }
 
         public override void LoadedGame()
         {
             EnsureEventInstances();
             HistoricalEnvironmentalProtectionUtility.RebuildCache(this);
+            HistoricalReliefUtility.RebuildCaches(this);
             restoreObservationStatePending = true;
         }
 
@@ -329,6 +337,7 @@ namespace RimHistory.Core
             long now = Find.TickManager.TicksAbs;
             HistoricalFactionDiplomacy.Tick();
             HistoricalPopulationController.Tick(this, now);
+            HistoricalReliefUtility.Tick(this, now);
             eventScratch.Clear();
             eventScratch.AddRange(instances);
             foreach (HistoricalEventInstance instance in eventScratch)
@@ -426,6 +435,7 @@ namespace RimHistory.Core
                 || instance.executionMode != HistoricalExecutionMode.LiveSimulation) return false;
             instance.historicalArmyPawns = instance.historicalArmyPawns ?? new List<Pawn>();
             if (!instance.historicalArmyPawns.Contains(pawn)) instance.historicalArmyPawns.Add(pawn);
+            HistoricalReliefUtility.RegisterParticipant(instance, pawn);
             HistoricalEnvironmentalProtectionUtility.RegisterPawn(instance, pawn);
             return true;
         }
@@ -524,6 +534,7 @@ namespace RimHistory.Core
                 foreach (Pawn pawn in army.members ?? new List<Pawn>())
                 {
                     if (pawn == null) continue;
+                    if (HistoricalReliefUtility.IsPatient(instance, pawn)) continue;
                     RegisterHistoricalPopulationPawn(pawn);
                     HistoricalPopulationRecord record = historicalPopulation
                         .FirstOrDefault(item => item?.pawn == pawn);
@@ -561,6 +572,7 @@ namespace RimHistory.Core
             {
                 if (map == null || map.IsPocketMap || !map.Tile.Valid || (int)map.Tile != tileId) continue;
                 if (map.mapPawns?.AllPawnsSpawned?.Any(IsLivingPlayerColonist) == true) return true;
+                if (HasLivingPlayerColonistInLandedShuttle(map)) return true;
 
                 HashSet<IThingHolder> visitedHolders = new HashSet<IThingHolder>();
                 HashSet<Pawn> visitedPawns = new HashSet<Pawn>();
@@ -570,6 +582,20 @@ namespace RimHistory.Core
                     if (thing is IThingHolder holder
                         && HolderContainsPlayerColonist(holder, visitedHolders, visitedPawns)) return true;
                 }
+            }
+            return false;
+        }
+
+        private static bool HasLivingPlayerColonistInLandedShuttle(Map map)
+        {
+            foreach (Thing thing in map?.listerThings?.AllThings ?? new List<Thing>())
+            {
+                CompShuttle shuttle = thing?.TryGetComp<CompShuttle>();
+                if (shuttle == null || !shuttle.IsPlayerShuttle || shuttle.parent == null || !shuttle.parent.Spawned
+                    || shuttle.parent.Map != map) continue;
+                IEnumerable<Pawn> containedPawns = shuttle.GetType()
+                    .GetProperty("ContainedPawns")?.GetValue(shuttle, null) as IEnumerable<Pawn>;
+                if (containedPawns?.Any(IsLivingPlayerColonist) == true) return true;
             }
             return false;
         }
@@ -753,7 +779,7 @@ namespace RimHistory.Core
             HistoricalCinematicManager.Current?.AbortForEvent(instance.eventId,
                 "the historical event switched to abstract resolution");
             CaptureBattleReport(instance, def);
-            HistoricalBattleController.Stop(instance, cancelJobs: true);
+            HistoricalBattleController.Stop(instance, cancelJobs: def.humanitarianReliefDef?.enabled == true);
             MarkHistoricalBattleforceForDeparture(instance);
             instance.state = HistoricalEventState.Resolving;
             instance.executionMode = HistoricalExecutionMode.AbstractResolution;
@@ -796,7 +822,8 @@ namespace RimHistory.Core
             CaptureBattleReport(instance, def);
             if (!instance.resultApplied && !ApplyHistoricalResults(instance, def, now, false)) return;
             instance.resultApplied = true;
-            HistoricalBattleController.Stop(instance, cancelJobs: false);
+            HistoricalBattleController.Stop(instance, cancelJobs: true);
+            HistoricalReliefUtility.StartAfterBattle(instance, def, now);
             HistoricalBattleController.OrderSurvivorsToExit(instance);
             HistoricalObservationController.End(instance);
             instance.state = HistoricalEventState.Resolving;

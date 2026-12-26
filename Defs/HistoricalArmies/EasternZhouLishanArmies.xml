@@ -276,6 +276,7 @@
     <spawnMarkerId>lishan_king_zhou</spawnMarkerId>
     <cinematicActorId>KingYou</cinematicActorId>
     <spawnAtRearOfArmy>false</spawnAtRearOfArmy>
+    <eligibleForHumanitarianRelief>false</eligibleForHumanitarianRelief>
     <equipment>
       <li><thingDef>MeleeWeapon_Gladius</thingDef><stuffDef>HR_HistoricalBronze</stuffDef><slot>Weapon</slot></li>
       <li><thingDef>Apparel_PlateArmor</thingDef><stuffDef>HR_HistoricalBronze</stuffDef><slot>Apparel</slot></li>

@@ -78,6 +78,9 @@ namespace RimHistory.Core
                 }
                 record.prisonerSinceTick = -1;
 
+                // HRS owns local patient stability and departure while relief is active.
+                if (HistoricalReliefUtility.IsActivePatient(pawn)) continue;
+
                 if (!record.departurePending && pawn.Map != null && IsPlayerPresentOnMap(pawn.Map)
                     && !IsLiveHistoricalBattleMap(pawn.Map))
                 {

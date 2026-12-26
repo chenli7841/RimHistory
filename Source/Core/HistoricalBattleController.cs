@@ -301,7 +301,8 @@ namespace RimHistory.Core
                     }
                     foreach (Pawn pawn in (army.members ?? new List<Pawn>()).Where(member =>
                         member != null && !member.Dead && !member.Destroyed && !member.Downed
-                        && member.Spawned && member.Map == map))
+                        && member.Spawned && member.Map == map
+                        && !HistoricalReliefUtility.IsPatient(instance, member)))
                     {
                         IntVec3 exit = exits.Where(cell => map.reachability.CanReach(pawn.Position, cell,
                                 PathEndMode.OnCell, TraverseParms.For(pawn, Danger.Deadly)))

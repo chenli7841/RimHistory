@@ -15,6 +15,7 @@ namespace RimHistory.Core
         public string observationZoneMarkerId;
         public string observationExitGateMarkerId;
         public HistoricalEnvironmentalProtectionDef environmentalProtectionDef;
+        public HistoricalReliefDef humanitarianReliefDef;
         public List<HistoricalArmyDef> armies = new List<HistoricalArmyDef>();
         public List<HistoricalCharacterDef> historicalCharacters = new List<HistoricalCharacterDef>();
         public List<HistoricalVictoryCondition> victoryConditions = new List<HistoricalVictoryCondition>();

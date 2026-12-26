@@ -107,6 +107,11 @@ namespace RimHistory.Core
             def = null;
             if (pawn == null || pawn.Dead || pawn.Destroyed) return false;
             if (!DefByPawn.TryGetValue(pawn, out def) || def?.enabled != true) return false;
+            if (!HistoricalReliefUtility.ShouldPreserveEnvironmentalProtection(pawn))
+            {
+                def = null;
+                return false;
+            }
             if (pawn.Faction?.IsPlayer == true)
             {
                 UnregisterPawn(pawn);
@@ -116,10 +121,14 @@ namespace RimHistory.Core
             return true;
         }
 
-        public static bool ShouldFreezeFood(Pawn pawn) => TryGetProtectionDef(pawn, out HistoricalEnvironmentalProtectionDef def)
-            && def.freezeFoodNeed;
-        public static bool ShouldFreezeRest(Pawn pawn) => TryGetProtectionDef(pawn, out HistoricalEnvironmentalProtectionDef def)
-            && def.freezeRestNeed;
+        public static bool ShouldFreezeFood(Pawn pawn) =>
+            HistoricalReliefUtility.TryGetActiveDef(pawn, out HistoricalReliefDef reliefDef)
+                ? reliefDef.freezeFoodNeed
+                : TryGetProtectionDef(pawn, out HistoricalEnvironmentalProtectionDef def) && def.freezeFoodNeed;
+        public static bool ShouldFreezeRest(Pawn pawn) =>
+            HistoricalReliefUtility.TryGetActiveDef(pawn, out HistoricalReliefDef reliefDef)
+                ? reliefDef.freezeRestNeed
+                : TryGetProtectionDef(pawn, out HistoricalEnvironmentalProtectionDef def) && def.freezeRestNeed;
         public static bool ShouldFreezeJoy(Pawn pawn) => TryGetProtectionDef(pawn, out HistoricalEnvironmentalProtectionDef def)
             && def.freezeJoyNeed;
 

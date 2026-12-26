@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+  <RimHistory.Core.HistoricalReliefDef>
+    <defName>HistoricalRelief_Default</defName>
+    <label>战后人道救援</label>
+    <description>登记历史战役中幸存的倒地或重伤士兵，允许玩家治疗并在康复后撤离。</description>
+    <enabled>true</enabled>
+    <includeDownedSoldiers>true</includeDownedSoldiers>
+    <includeSeriouslyInjuredSoldiers>true</includeSeriouslyInjuredSoldiers>
+    <allowRescue>true</allowRescue>
+    <allowMedicalTreatment>true</allowMedicalTreatment>
+    <allowFeeding>true</allowFeeding>
+    <preventCombatReentry>true</preventCombatReentry>
+    <preventRecruitment>true</preventRecruitment>
+    <suppressHistoricalCorpseThoughts>true</suppressHistoricalCorpseThoughts>
+    <suppressHistoricalStrangerDeathThoughts>true</suppressHistoricalStrangerDeathThoughts>
+    <retainBattlefieldMap>true</retainBattlefieldMap>
+    <preserveEnvironmentalProtection>true</preserveEnvironmentalProtection>
+    <freezeFoodNeed>false</freezeFoodNeed>
+    <freezeRestNeed>false</freezeRestNeed>
+    <stableBeforeDepartureTicks>2500</stableBeforeDepartureTicks>
+  </RimHistory.Core.HistoricalReliefDef>
+</Defs>

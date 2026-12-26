@@ -10,6 +10,7 @@
     <dayOfYear>1</dayOfYear>
     <hourOfDay>14</hourOfDay>
     <environmentalProtectionDef>HistoricalEnvironmentalProtection_Default</environmentalProtectionDef>
+    <humanitarianReliefDef>HistoricalRelief_Default</humanitarianReliefDef>
     <locationId>HR_Landmark_Lishan</locationId>
     <eventType>HistoricalBattle</eventType>
     <observationBeaconMarkerId>lishan_beacon_1</observationBeaconMarkerId>

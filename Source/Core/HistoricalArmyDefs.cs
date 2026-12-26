@@ -171,6 +171,7 @@ namespace RimHistory.Core
         public string defaultPortraitPath;
         public List<HistoricalCharacterPortraitVariant> portraitVariants = new List<HistoricalCharacterPortraitVariant>();
         public bool spawnAtRearOfArmy;
+        public bool eligibleForHumanitarianRelief = true;
         public List<HistoricalSkillEntry> skills = new List<HistoricalSkillEntry>();
         public List<HistoricalTraitEntry> traits = new List<HistoricalTraitEntry>();
         public List<HistoricalGearEntry> equipment = new List<HistoricalGearEntry>();
