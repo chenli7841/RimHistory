@@ -174,6 +174,8 @@ namespace RimHistory.Core
         private HumanitarianLifetimeStatistics statistics = new HumanitarianLifetimeStatistics();
         private List<HumanitarianContributionRecord> contributions = new List<HumanitarianContributionRecord>();
         private List<HumanitarianAchievementUnlockRecord> achievementUnlocks = new List<HumanitarianAchievementUnlockRecord>();
+        private List<HistoricalGratitudeStoryRecord> gratitudeStories = new List<HistoricalGratitudeStoryRecord>();
+        private List<string> settledReliefThoughtKeys = new List<string>();
         private bool initialReportMigrationCompleted;
 
         public WorldComponent_HumanitarianLegacy(World world) : base(world) { }
@@ -181,6 +183,7 @@ namespace RimHistory.Core
         public HumanitarianLifetimeStatistics Statistics => statistics ?? (statistics = new HumanitarianLifetimeStatistics());
         public IReadOnlyList<HumanitarianContributionRecord> Contributions => contributions ?? (contributions = new List<HumanitarianContributionRecord>());
         public IReadOnlyList<HumanitarianAchievementUnlockRecord> AchievementUnlocks => achievementUnlocks ?? (achievementUnlocks = new List<HumanitarianAchievementUnlockRecord>());
+        public IReadOnlyList<HistoricalGratitudeStoryRecord> GratitudeStories => gratitudeStories ?? (gratitudeStories = new List<HistoricalGratitudeStoryRecord>());
         public IReadOnlyList<HumanitarianReliefArchiveEntry> ReliefEntries => BuildReliefEntries();
 
         public override void ExposeData()
@@ -189,12 +192,17 @@ namespace RimHistory.Core
             Scribe_Deep.Look(ref statistics, "humanitarianLifetimeStatistics");
             Scribe_Collections.Look(ref contributions, "humanitarianContributionLedger", LookMode.Deep);
             Scribe_Collections.Look(ref achievementUnlocks, "humanitarianAchievementUnlocks", LookMode.Deep);
+            Scribe_Collections.Look(ref gratitudeStories, "historicalGratitudeStories", LookMode.Deep);
+            Scribe_Collections.Look(ref settledReliefThoughtKeys, "settledReliefThoughtKeys", LookMode.Value);
             Scribe_Values.Look(ref initialReportMigrationCompleted, "humanitarianInitialReportMigrationCompleted", false);
             if (Scribe.mode == LoadSaveMode.PostLoadInit)
             {
                 statistics = statistics ?? new HumanitarianLifetimeStatistics();
                 contributions = contributions ?? new List<HumanitarianContributionRecord>();
                 achievementUnlocks = achievementUnlocks ?? new List<HumanitarianAchievementUnlockRecord>();
+                gratitudeStories = gratitudeStories ?? new List<HistoricalGratitudeStoryRecord>();
+                gratitudeStories.RemoveAll(record => record == null || record.storyId.NullOrEmpty());
+                settledReliefThoughtKeys = settledReliefThoughtKeys ?? new List<string>();
                 contributions.RemoveAll(record => record == null || record.contributionId.NullOrEmpty());
                 achievementUnlocks.RemoveAll(record => record == null || record.achievementDefName.NullOrEmpty());
             }
@@ -279,6 +287,11 @@ namespace RimHistory.Core
                 case "HistoricalYearSpan": return stats.hasSuccessfulReliefYear
                     ? Math.Abs(stats.latestSuccessfulReliefYear - stats.earliestSuccessfulReliefYear) : 0;
                 case "HumanitarianReputationReached": return (int)Math.Min(int.MaxValue, stats.totalReputation);
+                case "GratitudeLettersSent": return GratitudeStories.Count(story => story.letterSent);
+                case "PersonalStoriesRecorded": return GratitudeStories.Count(story => !story.personalNameSnapshot.NullOrEmpty());
+                case "GratitudeStatesSaved": return GratitudeStories.Where(story => !story.historicalStateId.NullOrEmpty())
+                    .Select(story => story.historicalStateId).Distinct().Count();
+                case "GratitudeStoriesRecorded": return GratitudeStories.Count;
                 default: return 0;
             }
         }
@@ -445,6 +458,63 @@ namespace RimHistory.Core
             Log.Message("[RimHistory] Humanitarian statistics rebuilt from " + rebuilt.processedReliefReportIds.Count
                 + " report(s) and " + contributions.Count + " contribution record(s). Previous score " + old.totalReputation
                 + ", ledger score " + reputationFromLedger + ".");
+        }
+
+        public bool AddGratitudeStory(HistoricalGratitudeStoryRecord story)
+        {
+            if (story == null || story.storyId.NullOrEmpty()
+                || GratitudeStories.Any(existing => existing.storyId == story.storyId)) return false;
+            gratitudeStories.Add(story);
+            EvaluateGratitudeStoryAchievements(story);
+            return true;
+        }
+
+        public bool HasSettledReliefThoughts(string reliefId) =>
+            !reliefId.NullOrEmpty() && settledReliefThoughtKeys.Contains("ReliefThoughtReport:" + reliefId);
+
+        public void MarkReliefThoughtsSettled(string reliefId)
+        {
+            string key = "ReliefThoughtReport:" + reliefId;
+            if (!reliefId.NullOrEmpty() && !settledReliefThoughtKeys.Contains(key))
+                settledReliefThoughtKeys.Add(key);
+        }
+
+        public bool HasSettledReliefThoughts(string reliefId, string colonistId) =>
+            !reliefId.NullOrEmpty() && !colonistId.NullOrEmpty()
+            && settledReliefThoughtKeys.Contains("ReliefThought:" + reliefId + ":" + colonistId);
+
+        public void MarkReliefThoughtsSettled(string reliefId, string colonistId)
+        {
+            if (reliefId.NullOrEmpty() || colonistId.NullOrEmpty()) return;
+            string key = "ReliefThought:" + reliefId + ":" + colonistId;
+            if (!settledReliefThoughtKeys.Contains(key)) settledReliefThoughtKeys.Add(key);
+        }
+
+        public void EvaluateGratitudeStoryAchievements(HistoricalGratitudeStoryRecord sourceStory)
+        {
+            RimHistorySettings settings = RimHistory.RimHistoryMod.CurrentSettings;
+            if (settings?.EnableHumanitarianAchievements == false || settings?.EnableGratitudeAchievements == false) return;
+            List<HumanitarianAchievementUnlockRecord> newlyUnlocked = new List<HumanitarianAchievementUnlockRecord>();
+            foreach (HumanitarianAchievementDef def in DefDatabase<HumanitarianAchievementDef>.AllDefsListForReading
+                .Where(def => def?.condition != null).OrderBy(def => def.displayOrder))
+            {
+                if (achievementUnlocks.Any(record => record.achievementDefName == def.defName)
+                    || ProgressFor(def) < Math.Max(1, def.condition.requiredValue)) continue;
+                var unlock = new HumanitarianAchievementUnlockRecord
+                {
+                    achievementDefName = def.defName,
+                    sourceReportId = sourceStory.reliefInstanceId,
+                    historicalEventId = sourceStory.historicalEventId,
+                    historicalYear = sourceStory.historicalYear,
+                    unlockedGameTick = Find.TickManager?.TicksAbs ?? -1
+                };
+                achievementUnlocks.Add(unlock);
+                newlyUnlocked.Add(unlock);
+            }
+            if (newlyUnlocked.Count > 0 && settings?.ShowAchievementNotifications != false)
+                Messages.Message("获救者故事档案新增记录，并解锁成就 " + string.Join("、", newlyUnlocked.Select(record =>
+                    DefDatabase<HumanitarianAchievementDef>.GetNamedSilentFail(record.achievementDefName)?.label
+                        ?? record.achievementDefName)) + "。", MessageTypeDefOf.PositiveEvent, false);
         }
 
         public string ValidateLedger()

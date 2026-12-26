@@ -18,6 +18,11 @@ namespace RimHistory.Core
         private bool onlyCrossFaction;
         private bool onlySuccessful;
         private int reportSortMode;
+        private string storySearch = string.Empty;
+        private string storyStateFilter = string.Empty;
+        private string storyDoctorFilter = string.Empty;
+        private string selectedStoryId;
+        private Vector2 storyDetailScroll;
         private readonly bool previewMode;
 
         public Dialog_HumanitarianArchive(bool previewMode = false)
@@ -40,7 +45,7 @@ namespace RimHistory.Core
                 previewMode ? "人道主义档案（模拟预览）" : "人道主义档案");
             Text.Font = GameFont.Small;
             Rect tabRect = new Rect(12f, 42f, inRect.width - 24f, 34f);
-            string[] tabs = { "总览", "历史救援记录", "永久成就", "贡献流水" };
+            string[] tabs = { "总览", "历史救援记录", "永久成就", "贡献流水", "获救者故事" };
             float tabWidth = tabRect.width / tabs.Length;
             for (int i = 0; i < tabs.Length; i++)
             {
@@ -65,6 +70,7 @@ namespace RimHistory.Core
                 case 1: DrawReliefHistory(pageRect, legacy); break;
                 case 2: DrawAchievements(pageRect, legacy); break;
                 case 3: DrawContributionLedger(pageRect, legacy); break;
+                case 4: DrawGratitudeStories(pageRect, legacy); break;
             }
         }
 
@@ -103,12 +109,19 @@ namespace RimHistory.Core
                 "公元前771年 · 成功救援历史伤员 · 30 · 骊山之变 · 声望 +300",
                 "公元前771年 · 跨交战方医疗救援 · 1 · 骊山之变 · 声望 +20"
             };
+            string[] stories =
+            {
+                "石 · 周王室 · 王室步卒 · 已寄出感恩信",
+                "我在骊山之变中受伤时，最担心的是家中年迈父母。幸而你们救了我，我终于有机会回去照料他们。",
+                "预览内容使用临时模拟数据，不会写入存档。"
+            };
             string[] lines = selectedPage switch
             {
                 0 => overview,
                 1 => reports,
                 2 => achievements,
-                _ => ledger
+                3 => ledger,
+                _ => stories
             };
             float y = 14f;
             foreach (string line in lines)
@@ -308,6 +321,112 @@ namespace RimHistory.Core
             Widgets.EndScrollView();
             if (records.Count == 0) Widgets.Label(new Rect(10f, 12f, rect.width - 20f, 24f), "尚无已结算贡献流水。");
         }
+
+        private void DrawGratitudeStories(Rect rect, WorldComponent_HumanitarianLegacy legacy)
+        {
+            Rect controls = new Rect(8f, 4f, rect.width - 16f, 30f);
+            storySearch = Widgets.TextField(new Rect(controls.x, controls.y, controls.width * 0.34f,
+                controls.height), storySearch ?? string.Empty);
+            storyStateFilter = Widgets.TextField(new Rect(controls.x + controls.width * 0.36f,
+                controls.y, controls.width * 0.22f, controls.height), storyStateFilter ?? string.Empty);
+            storyDoctorFilter = Widgets.TextField(new Rect(controls.x + controls.width * 0.60f,
+                controls.y, controls.width * 0.40f, controls.height), storyDoctorFilter ?? string.Empty);
+            Widgets.Label(new Rect(controls.x, controls.yMax + 2f, controls.width * 0.34f, 20f), "搜索事件、姓名或故事");
+            Widgets.Label(new Rect(controls.x + controls.width * 0.36f, controls.yMax + 2f,
+                controls.width * 0.22f, 20f), "历史国家 ID");
+            Widgets.Label(new Rect(controls.x + controls.width * 0.60f, controls.yMax + 2f,
+                controls.width * 0.40f, 20f), "救治者姓名");
+
+            List<HistoricalGratitudeStoryRecord> stories = legacy.GratitudeStories
+                .OrderBy(story => story.historicalYear).ThenBy(story => story.evacuationGameTick).ToList();
+            if (!storySearch.NullOrEmpty()) stories = stories.Where(story =>
+            {
+                string text = (story.resolvedLetterTitle ?? string.Empty) + " " + (story.resolvedLetterBody ?? string.Empty)
+                    + " " + StoryEventLabel(story) + " " + (story.historicalEventId ?? string.Empty)
+                    + " " + (story.personalNameSnapshot ?? string.Empty);
+                return text.IndexOf(storySearch, StringComparison.OrdinalIgnoreCase) >= 0;
+            }).ToList();
+            if (!storyStateFilter.NullOrEmpty()) stories = stories.Where(story =>
+                (story.historicalStateId ?? string.Empty).IndexOf(storyStateFilter, StringComparison.OrdinalIgnoreCase) >= 0).ToList();
+            if (!storyDoctorFilter.NullOrEmpty()) stories = stories.Where(story =>
+                (story.recipientNameSnapshot ?? string.Empty).IndexOf(storyDoctorFilter, StringComparison.OrdinalIgnoreCase) >= 0).ToList();
+
+            float bodyY = 52f;
+            float listWidth = rect.width * 0.43f;
+            Rect listRect = new Rect(8f, bodyY, listWidth, rect.height - bodyY - 6f);
+            Rect detailRect = new Rect(listRect.xMax + 12f, bodyY, rect.width - listWidth - 28f, listRect.height);
+            Widgets.DrawMenuSection(listRect);
+            Widgets.DrawMenuSection(detailRect);
+            Rect inner = listRect.ContractedBy(6f);
+            Rect view = new Rect(0f, 0f, inner.width - 18f, stories.Count * 62f);
+            Widgets.BeginScrollView(inner, ref contentScroll, view);
+            for (int i = 0; i < stories.Count; i++)
+            {
+                HistoricalGratitudeStoryRecord story = stories[i];
+                Rect row = new Rect(0f, i * 62f, view.width, 58f);
+                if (selectedStoryId == story.storyId) Widgets.DrawBoxSolid(row, new Color(0.35f, 0.29f, 0.19f, 1f));
+                string name = story.personalNameSnapshot.NullOrEmpty() ? story.militaryRoleNameSnapshot : story.personalNameSnapshot;
+                Widgets.Label(new Rect(row.x + 6f, row.y + 4f, row.width - 12f, 23f),
+                    name.NullOrEmpty() ? "一名获救者" : name);
+                Widgets.Label(new Rect(row.x + 6f, row.y + 28f, row.width - 12f, 22f),
+                    StoryEventLabel(story) + " · " + StoryHistoricalStateLabel(story.historicalStateId)
+                    + (story.letterSent ? " · 已寄出" : " · 未寄出"));
+                if (Widgets.ButtonInvisible(row)) selectedStoryId = story.storyId;
+            }
+            Widgets.EndScrollView();
+            HistoricalGratitudeStoryRecord selected = stories.FirstOrDefault(story => story.storyId == selectedStoryId);
+            if (selected == null && stories.Count > 0) selected = stories[0];
+            if (selected == null)
+            {
+                Widgets.Label(detailRect.ContractedBy(12f), "尚无获救者个人故事。成功救援并撤离的伤员可能寄来感恩信。");
+                return;
+            }
+            Rect detail = detailRect.ContractedBy(8f);
+            string bodyText = selected.resolvedLetterBody ?? "故事正文不可用。";
+            float bodyHeight = Mathf.Max(90f, Text.CalcHeight(bodyText, detail.width - 12f));
+            Rect detailView = new Rect(0f, 0f, detail.width - 18f, 390f + bodyHeight);
+            Widgets.BeginScrollView(detail, ref storyDetailScroll, detailView);
+            float y = 0f;
+            Text.Font = GameFont.Medium;
+            Widgets.Label(new Rect(0f, y, detailView.width, 34f), selected.resolvedLetterTitle ?? "获救者的感谢");
+            y += 38f;
+            Text.Font = GameFont.Small;
+            DrawDetail(detailView, ref y, "历史事件", StoryEventLabel(selected));
+            DrawDetail(detailView, ref y, "历史年份", "公元前" + selected.historicalYear + "年");
+            DrawDetail(detailView, ref y, "实际撤离时间", selected.evacuationGameTick >= 0
+                ? HistoricalCalendar.FormatDateTime(selected.evacuationGameTick) : "记录日期未知");
+            DrawDetail(detailView, ref y, "最终撤离结果", "成功获救并离开战场");
+            DrawDetail(detailView, ref y, "原所属历史国家", StoryHistoricalStateLabel(selected.historicalStateId)
+                + "（" + (selected.historicalStateId ?? "未知") + "）");
+            DrawDetail(detailView, ref y, "交战方", selected.originalBattleSideId);
+            DrawDetail(detailView, ref y, "伤员身份", selected.militaryRoleNameSnapshot);
+            DrawDetail(detailView, ref y, "故事姓名", selected.personalNameSnapshot ?? "未显示");
+            DrawDetail(detailView, ref y, "故乡", selected.homelandDescription);
+            DrawDetail(detailView, ref y, "战前生活", selected.occupationDescription);
+            DrawDetail(detailView, ref y, "家庭情况", selected.familyDescription);
+            DrawDetail(detailView, ref y, "战后愿望", selected.aspirationDescription);
+            DrawDetail(detailView, ref y, "主要救治者", selected.recipientNameSnapshot);
+            y += 6f;
+            Rect storyText = new Rect(0f, y, detailView.width, bodyHeight);
+            Widgets.Label(storyText, bodyText);
+            Widgets.EndScrollView();
+        }
+
+        private static string StoryEventLabel(HistoricalGratitudeStoryRecord story)
+        {
+            string label = DefDatabase<HistoricalEventDef>.GetNamedSilentFail(story?.historicalEventId)?.label;
+            return label.NullOrEmpty() ? story?.historicalEventId ?? "历史战役" : label;
+        }
+
+        private static string StoryHistoricalStateLabel(string stateId) => stateId switch
+        {
+            "Zhou" => "周王室",
+            "Zheng" => "郑国",
+            "Shen" => "申国",
+            "Zeng" => "缯国",
+            "Quanrong" => "犬戎",
+            _ => stateId.NullOrEmpty() ? "历史阵营未知" : stateId
+        };
     }
 
     public sealed class Dialog_HumanitarianReportDetail : Window

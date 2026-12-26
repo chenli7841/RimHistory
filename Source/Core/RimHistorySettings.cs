@@ -70,6 +70,12 @@ namespace RimHistory
         public bool ShowAchievementNotifications = true;
         public bool ShowReputationRankLetters = true;
         public bool AutoOpenHumanitarianArchive = false;
+        public bool EnableGratitudeLetters = true;
+        public bool EnablePersonalIdentityReveal = true;
+        public bool EnableReliefThoughts = true;
+        public bool EnableGratitudeAchievements = true;
+        public bool GuaranteeFirstLifetimeGratitude = true;
+        public int GratitudeFrequency = 1;
 
         public override void ExposeData()
         {
@@ -135,6 +141,12 @@ namespace RimHistory
             Scribe_Values.Look(ref ShowAchievementNotifications, "ShowAchievementNotifications", true);
             Scribe_Values.Look(ref ShowReputationRankLetters, "ShowReputationRankLetters", true);
             Scribe_Values.Look(ref AutoOpenHumanitarianArchive, "AutoOpenHumanitarianArchive", false);
+            Scribe_Values.Look(ref EnableGratitudeLetters, "EnableGratitudeLetters", true);
+            Scribe_Values.Look(ref EnablePersonalIdentityReveal, "EnablePersonalIdentityReveal", true);
+            Scribe_Values.Look(ref EnableReliefThoughts, "EnableReliefThoughts", true);
+            Scribe_Values.Look(ref EnableGratitudeAchievements, "EnableGratitudeAchievements", true);
+            Scribe_Values.Look(ref GuaranteeFirstLifetimeGratitude, "GuaranteeFirstLifetimeGratitude", true);
+            Scribe_Values.Look(ref GratitudeFrequency, "GratitudeFrequency", 1);
             if (Scribe.mode == LoadSaveMode.PostLoadInit)
             {
                 SettlementAreaMultiplier = Mathf.Clamp(SettlementAreaMultiplier, 0.25f, 3f);
@@ -146,6 +158,7 @@ namespace RimHistory
                 SettlementRecoverySpeedMultiplier = Mathf.Clamp(SettlementRecoverySpeedMultiplier, 0f, 3f);
                 CinematicMusicVolume = Mathf.Clamp01(CinematicMusicVolume);
                 CinematicSoundVolume = Mathf.Clamp01(CinematicSoundVolume);
+                GratitudeFrequency = Mathf.Clamp(GratitudeFrequency, 0, 2);
                 if (!System.Enum.IsDefined(typeof(HistoricalPawnLabelMode), HistoricalPawnLabelMode))
                     HistoricalPawnLabelMode = HistoricalPawnLabelMode.ImportantOnly;
                 DefaultDialogueReadingSpeed = HistoricalDialoguePlayback.NormalizeReadingSpeed(DefaultDialogueReadingSpeed);
@@ -252,6 +265,21 @@ namespace RimHistory
             listing.CheckboxLabeled("显示成就解锁通知", ref ShowAchievementNotifications);
             listing.CheckboxLabeled("显示荣誉等级提升信件", ref ShowReputationRankLetters);
             listing.CheckboxLabeled("成就解锁后自动打开档案", ref AutoOpenHumanitarianArchive);
+            listing.GapLine();
+            listing.Label("获救者感恩故事");
+            listing.CheckboxLabeled("启用感恩信与个人故事", ref EnableGratitudeLetters);
+            listing.CheckboxLabeled("允许故事显示个人姓名", ref EnablePersonalIdentityReveal);
+            listing.CheckboxLabeled("启用救援者心情", ref EnableReliefThoughts);
+            listing.CheckboxLabeled("启用感恩故事成就", ref EnableGratitudeAchievements);
+            listing.CheckboxLabeled("首次成功救援保证收到一封感恩信", ref GuaranteeFirstLifetimeGratitude);
+            string frequencyLabel = GratitudeFrequency switch
+            {
+                0 => "低（5%，每场最多1封）",
+                2 => "高（30%，每场最多5封）",
+                _ => "标准（15%，每场最多3封）"
+            };
+            if (Widgets.ButtonText(listing.GetRect(30f), "感恩信频率：" + frequencyLabel + "（点击切换）"))
+                GratitudeFrequency = (GratitudeFrequency + 1) % 3;
             listing.End();
             Widgets.EndScrollView();
         }

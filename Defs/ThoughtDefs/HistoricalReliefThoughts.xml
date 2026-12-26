@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<Defs>
+  <ThoughtDef><defName>HRS_ReliefDidMyBest</defName><thoughtClass>Thought_Memory</thoughtClass><durationDays>5</durationDays><stackLimit>1</stackLimit><stages><li><label>尽我所能</label><description>我无法改变这场战争，但至少为那些身处苦难的人做了一些力所能及的事。</description><baseMoodEffect>4</baseMoodEffect></li></stages></ThoughtDef>
+  <ThoughtDef><defName>HRS_ReliefLifeContinues</defName><thoughtClass>Thought_Memory</thoughtClass><durationDays>8</durationDays><stackLimit>1</stackLimit><stages><li><label>生命得以延续</label><description>有人在我们的照料下重新站了起来，并得以踏上返回故乡的道路。</description><baseMoodEffect>6</baseMoodEffect></li></stages></ThoughtDef>
+  <ThoughtDef><defName>HRS_ReliefWithoutDistinction</defName><thoughtClass>Thought_Memory</thoughtClass><durationDays>10</durationDays><stackLimit>1</stackLimit><stages><li><label>不分敌我</label><description>他们曾在战场上彼此为敌，但在我们的医院里，他们都是需要帮助的人。</description><baseMoodEffect>8</baseMoodEffect></li></stages></ThoughtDef>
+  <ThoughtDef><defName>HRS_ReliefHopeInTroubledTimes</defName><thoughtClass>Thought_Memory</thoughtClass><durationDays>15</durationDays><stackLimit>1</stackLimit><stages><li><label>乱世中的希望</label><description>战争给许多人带来了苦难，但我们的努力使其中一些人得以继续生活。</description><baseMoodEffect>12</baseMoodEffect></li></stages></ThoughtDef>
+</Defs>

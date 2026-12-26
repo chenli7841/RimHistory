@@ -1,0 +1,158 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<Defs>
+  <RimHistory.Core.HistoricalPersonalNamePoolDef>
+    <defName>HRS_HistoricalPersonalNames</defName>
+    <label>历史伤员姓名</label>
+    <personalNames>
+      <li>石</li><li>禾</li><li>田</li><li>山</li><li>林</li><li>良</li><li>成</li><li>安</li><li>平</li><li>武</li>
+    </personalNames>
+  </RimHistory.Core.HistoricalPersonalNamePoolDef>
+
+  <RimHistory.Core.HistoricalGratitudeTemplateDef>
+    <defName>HRS_Gratitude_Generic</defName><label>获救者的感谢</label><selectionWeight>5</selectionWeight>
+    <letterTitle>{eventName}之后的一封信</letterTitle>
+    <letterBody>殖民者：
+
+我曾在{eventName}中受伤。你们救治了我，让我能离开战场，继续活下去。
+
+我来自{homeland}，原本靠{occupation}过日子。如今只盼着回去，重新开始平静的生活。
+
+请替我向{doctorName}和所有照料过我的人道谢。
+
+——一名获救的{historicalState}{militaryRole}</letterBody>
+  </RimHistory.Core.HistoricalGratitudeTemplateDef>
+  <RimHistory.Core.HistoricalGratitudeTemplateDef>
+    <defName>HRS_Gratitude_PersonalName</defName><label>以姓名致谢</label><selectionWeight>2</selectionWeight><requiresPersonalName>true</requiresPersonalName>
+    <letterTitle>{personalName}的感谢</letterTitle>
+    <letterBody>殖民者：
+
+我叫{personalName}，是{historicalState}的一名{militaryRole}。在{eventName}之后，你们仍愿意救治我。
+
+我会记住你们的善意，也会记住{doctorName}尽力照料我的情形。愿这份恩情有一天能以平静生活来偿还。</letterBody>
+  </RimHistory.Core.HistoricalGratitudeTemplateDef>
+  <RimHistory.Core.HistoricalGratitudeTemplateDef>
+    <defName>HRS_Gratitude_ElderlyParents</defName><label>牵挂父母</label><selectionWeight>2</selectionWeight><requiresFamilyBackground>true</requiresFamilyBackground><requiredStoryTypes><li>ElderlyParents</li></requiredStoryTypes>
+    <letterTitle>给家中父母的归信</letterTitle>
+    <letterBody>殖民者：
+
+我在{eventName}中受伤时，最担心的是家中年迈父母。幸而你们救了我，我终于有机会回到{homeland}，照料他们。
+
+请替我感谢{doctorName}。这份恩情，我会一直记着。</letterBody>
+  </RimHistory.Core.HistoricalGratitudeTemplateDef>
+  <RimHistory.Core.HistoricalGratitudeTemplateDef>
+    <defName>HRS_Gratitude_WifeAtHome</defName><label>等待归家的伴侣</label><selectionWeight>2</selectionWeight><requiresFamilyBackground>true</requiresFamilyBackground><requiredStoryTypes><li>WifeAtHome</li></requiredStoryTypes>
+    <letterTitle>归家之约</letterTitle>
+    <letterBody>殖民者：
+
+我曾以为自己再也见不到家中等待我的妻子。你们在{eventName}之后救治了我，让我还能回到{homeland}。
+
+愿你们也能平安回家。请接受我和家人的谢意。</letterBody>
+  </RimHistory.Core.HistoricalGratitudeTemplateDef>
+  <RimHistory.Core.HistoricalGratitudeTemplateDef>
+    <defName>HRS_Gratitude_YoungSoldier</defName><label>年轻士兵</label><selectionWeight>2</selectionWeight><minimumAge>13</minimumAge><maximumAge>29</maximumAge><requiredStoryTypes><li>YoungConscript</li></requiredStoryTypes>
+    <letterTitle>还未走完的人生</letterTitle>
+    <letterBody>殖民者：
+
+我还年轻，原以为{eventName}就是人生的尽头。你们把我从伤痛中救了出来，我想再看看故乡，也想学会一门能安稳谋生的手艺。
+
+谢谢{doctorName}和每一位伸出援手的人。</letterBody>
+  </RimHistory.Core.HistoricalGratitudeTemplateDef>
+  <RimHistory.Core.HistoricalGratitudeTemplateDef>
+    <defName>HRS_Gratitude_Veteran</defName><label>老兵的谢意</label><selectionWeight>2</selectionWeight><minimumAge>45</minimumAge><requiredStoryTypes><li>VeteranSoldier</li></requiredStoryTypes>
+    <letterTitle>老兵的谢意</letterTitle>
+    <letterBody>殖民者：
+
+我见过许多战事，也以为自己早已不再期待别人相助。{eventName}之后，你们仍救治了我。
+
+我会记住这份善意。愿往后的日子里，少一些人需要在战场上等待救援。</letterBody>
+  </RimHistory.Core.HistoricalGratitudeTemplateDef>
+  <RimHistory.Core.HistoricalGratitudeTemplateDef>
+    <defName>HRS_Gratitude_CrossFaction</defName><label>不问阵营的救援</label><selectionWeight>2</selectionWeight><requiresCrossFactionRelief>true</requiresCrossFactionRelief><requiredStoryTypes><li>CrossFactionRelief</li></requiredStoryTypes>
+    <letterTitle>不问我们曾为谁而战</letterTitle>
+    <letterBody>殖民者：
+
+我原以为你们只会救治与我同一阵营的人。可在{eventName}之后，我看到来自不同交战方的伤员都得到了照料。
+
+你们没有先问我们曾为谁而战。这样的善意，我会记在心里。</letterBody>
+  </RimHistory.Core.HistoricalGratitudeTemplateDef>
+  <RimHistory.Core.HistoricalGratitudeTemplateDef>
+    <defName>HRS_Gratitude_OrdinaryLife</defName><label>想念平常日子</label><selectionWeight>2</selectionWeight>
+    <letterTitle>想念平常日子</letterTitle>
+    <letterBody>殖民者：
+
+我想念的不是战功，而是清晨的田地、熟悉的路和能够安稳吃饭的日子。你们在{eventName}之后救了我，让这些平常愿望又有机会实现。
+
+谢谢你们。</letterBody>
+  </RimHistory.Core.HistoricalGratitudeTemplateDef>
+  <RimHistory.Core.HistoricalGratitudeTemplateDef>
+    <defName>HRS_Gratitude_Farmer</defName><label>农人的归田心愿</label><selectionWeight>1</selectionWeight><requiredStoryTypes><li>Farmer</li></requiredStoryTypes>
+    <letterTitle>等我回去耕种</letterTitle>
+    <letterBody>殖民者：
+
+我原本靠耕种生活。若能回到{homeland}，我想把荒下来的田重新种起来。是你们让我还能盼着这一天。
+
+愿你们的土地也能远离战火。</letterBody>
+  </RimHistory.Core.HistoricalGratitudeTemplateDef>
+  <RimHistory.Core.HistoricalGratitudeTemplateDef>
+    <defName>HRS_Gratitude_Herdsman</defName><label>牧人的归途</label><selectionWeight>1</selectionWeight><requiredStoryTypes><li>Herdsman</li></requiredStoryTypes>
+    <letterTitle>想念故乡的牲畜</letterTitle>
+    <letterBody>殖民者：
+
+我曾照料牲畜，最熟悉的是归栏时的声音。受伤以后，我以为再也回不去了。感谢你们让我有机会回到{homeland}，重新过上普通日子。</letterBody>
+  </RimHistory.Core.HistoricalGratitudeTemplateDef>
+  <RimHistory.Core.HistoricalGratitudeTemplateDef>
+    <defName>HRS_Gratitude_Artisan</defName><label>工匠的手艺</label><selectionWeight>1</selectionWeight><requiredStoryTypes><li>Artisan</li></requiredStoryTypes>
+    <letterTitle>重新拿起工具</letterTitle>
+    <letterBody>殖民者：
+
+我过去制作农具谋生。等伤势好些，我想回到{homeland}，重新拿起工具。你们救下的不只是我的性命，也救下了我继续生活的可能。</letterBody>
+  </RimHistory.Core.HistoricalGratitudeTemplateDef>
+  <RimHistory.Core.HistoricalGratitudeTemplateDef>
+    <defName>HRS_Gratitude_ChildrenAtHome</defName><label>思念孩子</label><selectionWeight>1</selectionWeight><requiresFamilyBackground>true</requiresFamilyBackground><requiredStoryTypes><li>YoungChildren</li></requiredStoryTypes>
+    <letterTitle>回去陪伴孩子</letterTitle>
+    <letterBody>殖民者：
+
+我家中还有年幼的孩子。每次醒来，我都在想还能不能回去陪伴他们。你们在{eventName}之后救了我，我会把这份恩情讲给孩子听。</letterBody>
+  </RimHistory.Core.HistoricalGratitudeTemplateDef>
+  <RimHistory.Core.HistoricalGratitudeTemplateDef>
+    <defName>HRS_Gratitude_ReturnHome</defName><label>回乡的愿望</label><selectionWeight>1</selectionWeight>
+    <letterTitle>想回到故乡</letterTitle>
+    <letterBody>殖民者：
+
+我只想回到{homeland}，过上安稳的日子。是你们让我有机会继续追求这个愿望。谢谢你们没有把我留在战场上。</letterBody>
+  </RimHistory.Core.HistoricalGratitudeTemplateDef>
+  <RimHistory.Core.HistoricalGratitudeTemplateDef>
+    <defName>HRS_Gratitude_QuietHope</defName><label>安稳度日</label><selectionWeight>1</selectionWeight>
+    <letterTitle>一份安稳生活的盼望</letterTitle>
+    <letterBody>殖民者：
+
+我不再奢望什么，只希望往后能安稳度日。{eventName}之后，你们给了我这个机会。愿你们也能守住自己的家园。</letterBody>
+  </RimHistory.Core.HistoricalGratitudeTemplateDef>
+  <RimHistory.Core.HistoricalGratitudeTemplateDef>
+    <defName>HRS_Gratitude_YoungCraft</defName><label>年轻人的新打算</label><selectionWeight>1</selectionWeight><minimumAge>13</minimumAge><maximumAge>29</maximumAge><requiredStoryTypes><li>YoungConscript</li></requiredStoryTypes>
+    <letterTitle>等伤好后学门手艺</letterTitle>
+    <letterBody>殖民者：
+
+我原本不知道离开军伍以后能做什么。经历{eventName}后，是你们让我还能自己选择将来的路。等身体恢复，我想回到{homeland}，学一门手艺，靠自己的双手生活。
+
+谢谢你们把选择的机会还给我。</letterBody>
+  </RimHistory.Core.HistoricalGratitudeTemplateDef>
+  <RimHistory.Core.HistoricalGratitudeTemplateDef>
+    <defName>HRS_Gratitude_VeteranHomecoming</defName><label>老兵盼归</label><selectionWeight>1</selectionWeight><minimumAge>45</minimumAge><requiredStoryTypes><li>VeteranSoldier</li></requiredStoryTypes>
+    <letterTitle>走完最后一段归途</letterTitle>
+    <letterBody>殖民者：
+
+我在军中待了很多年。本以为自己会倒在{eventName}的战场上，没想到还能活着离开。若能回到{homeland}，我想在那里安静地度过余生。
+
+感谢你们给一个老兵这样的机会。</letterBody>
+  </RimHistory.Core.HistoricalGratitudeTemplateDef>
+  <RimHistory.Core.HistoricalGratitudeTemplateDef>
+    <defName>HRS_Gratitude_CrossFactionCare</defName><label>同一处伤病</label><selectionWeight>1</selectionWeight><requiresCrossFactionRelief>true</requiresCrossFactionRelief><requiredStoryTypes><li>CrossFactionRelief</li></requiredStoryTypes>
+    <letterTitle>伤病面前没有敌我</letterTitle>
+    <letterBody>殖民者：
+
+我曾把另一方的人都当作敌人。可在{eventName}之后，我看到你们同样照料着不同交战方的伤员。伤口并不分阵营，活下去的愿望也是如此。
+
+我会记得你们做过的事。</letterBody>
+  </RimHistory.Core.HistoricalGratitudeTemplateDef>
+</Defs>

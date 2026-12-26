@@ -119,6 +119,21 @@ namespace RimHistory.Core
     {
         public Pawn pawn;
         public Faction originalFaction;
+        public string patientPersistentId;
+        public string historicalStateId;
+        public string originalBattleSideId;
+        public string militaryRoleNameSnapshot;
+        public string personalNameSnapshot;
+        public float biologicalAgeSnapshot;
+        public bool hasBiologicalAgeSnapshot;
+        public bool gratitudeEligibilityProcessed;
+        public bool gratitudeSelected;
+        public bool gratitudeSkippedByLimit;
+        public bool gratitudeSkippedByInterval;
+        public bool gratitudeStoryCreated;
+        public bool gratitudeLetterAttempted;
+        public bool gratitudeLetterSent;
+        public string gratitudeStoryId;
         public HistoricalReliefPatientState state = HistoricalReliefPatientState.AwaitingRescue;
         public bool receivedPlayerTreatment;
         public Pawn firstTreatmentDoctor;
@@ -135,6 +150,21 @@ namespace RimHistory.Core
         {
             Scribe_References.Look(ref pawn, "pawn");
             Scribe_References.Look(ref originalFaction, "originalFaction");
+            Scribe_Values.Look(ref patientPersistentId, "patientPersistentId");
+            Scribe_Values.Look(ref historicalStateId, "historicalStateId");
+            Scribe_Values.Look(ref originalBattleSideId, "originalBattleSideId");
+            Scribe_Values.Look(ref militaryRoleNameSnapshot, "militaryRoleNameSnapshot");
+            Scribe_Values.Look(ref personalNameSnapshot, "personalNameSnapshot");
+            Scribe_Values.Look(ref biologicalAgeSnapshot, "biologicalAgeSnapshot", 0f);
+            Scribe_Values.Look(ref hasBiologicalAgeSnapshot, "hasBiologicalAgeSnapshot", false);
+            Scribe_Values.Look(ref gratitudeEligibilityProcessed, "gratitudeEligibilityProcessed", false);
+            Scribe_Values.Look(ref gratitudeSelected, "gratitudeSelected", false);
+            Scribe_Values.Look(ref gratitudeSkippedByLimit, "gratitudeSkippedByLimit", false);
+            Scribe_Values.Look(ref gratitudeSkippedByInterval, "gratitudeSkippedByInterval", false);
+            Scribe_Values.Look(ref gratitudeStoryCreated, "gratitudeStoryCreated", false);
+            Scribe_Values.Look(ref gratitudeLetterAttempted, "gratitudeLetterAttempted", false);
+            Scribe_Values.Look(ref gratitudeLetterSent, "gratitudeLetterSent", false);
+            Scribe_Values.Look(ref gratitudeStoryId, "gratitudeStoryId");
             Scribe_Values.Look(ref state, "state", HistoricalReliefPatientState.AwaitingRescue);
             Scribe_Values.Look(ref receivedPlayerTreatment, "receivedPlayerTreatment", false);
             Scribe_References.Look(ref firstTreatmentDoctor, "firstTreatmentDoctor");
@@ -157,10 +187,14 @@ namespace RimHistory.Core
     public sealed class HistoricalReliefDoctorTreatmentRecord : IExposable
     {
         public Pawn doctor;
+        public string doctorPersistentId;
+        public string doctorNameSnapshot;
         public int effectiveTreatments;
         public void ExposeData()
         {
             Scribe_References.Look(ref doctor, "doctor");
+            Scribe_Values.Look(ref doctorPersistentId, "doctorPersistentId");
+            Scribe_Values.Look(ref doctorNameSnapshot, "doctorNameSnapshot");
             Scribe_Values.Look(ref effectiveTreatments, "effectiveTreatments", 0);
         }
     }
@@ -183,6 +217,8 @@ namespace RimHistory.Core
         public int patientsDeceased;
         public int patientsWithdrawn;
         public int medicineConsumed;
+        public int gratitudeLettersSent;
+        public int lastGratitudeLetterTick = -1;
         public HistoricalReliefReport report;
         public List<HistoricalReliefPatientRecord> patients = new List<HistoricalReliefPatientRecord>();
 
@@ -204,6 +240,8 @@ namespace RimHistory.Core
             Scribe_Values.Look(ref patientsDeceased, "patientsDeceased", 0);
             Scribe_Values.Look(ref patientsWithdrawn, "patientsWithdrawn", 0);
             Scribe_Values.Look(ref medicineConsumed, "medicineConsumed", 0);
+            Scribe_Values.Look(ref gratitudeLettersSent, "gratitudeLettersSent", 0);
+            Scribe_Values.Look(ref lastGratitudeLetterTick, "lastGratitudeLetterTick", -1);
             Scribe_Deep.Look(ref report, "report");
             Scribe_Collections.Look(ref patients, "patients", LookMode.Deep);
             if (Scribe.mode == LoadSaveMode.PostLoadInit)
@@ -552,6 +590,13 @@ namespace RimHistory.Core
                 {
                     pawn = pawn,
                     originalFaction = participant.originalFaction,
+                    patientPersistentId = pawn.GetUniqueLoadID(),
+                    historicalStateId = participant.originalHistoricalStateId,
+                    originalBattleSideId = participant.originalBattleSideId,
+                    militaryRoleNameSnapshot = participant.historicalDisplayName.NullOrEmpty()
+                        ? pawn.LabelShortCap : participant.historicalDisplayName,
+                    biologicalAgeSnapshot = pawn.ageTracker?.AgeBiologicalYearsFloat ?? 0f,
+                    hasBiologicalAgeSnapshot = pawn.ageTracker != null,
                     state = HistoricalReliefPatientState.AwaitingRescue
                 };
                 relief.patients.Add(patient);
@@ -638,6 +683,7 @@ namespace RimHistory.Core
                     {
                         patient.successfullyEvacuated = true;
                         relief.patientsSuccessfullyEvacuated++;
+                        HistoricalGratitudeService.OnPatientSuccessfullyEvacuated(instance, relief, patient);
                         if (!relief.firstEvacuationNoticeSent)
                         {
                             Messages.Message("第一名接受你方医疗援助的历史伤员已经成功撤离战场。",
@@ -745,7 +791,12 @@ namespace RimHistory.Core
                 .FirstOrDefault(item => item?.doctor == doctor);
             if (doctorRecord == null)
             {
-                doctorRecord = new HistoricalReliefDoctorTreatmentRecord { doctor = doctor };
+                doctorRecord = new HistoricalReliefDoctorTreatmentRecord
+                {
+                    doctor = doctor,
+                    doctorPersistentId = doctor.GetUniqueLoadID(),
+                    doctorNameSnapshot = doctor.Name?.ToStringShort ?? doctor.LabelShortCap
+                };
                 record.doctorTreatmentRecords.Add(doctorRecord);
             }
             doctorRecord.effectiveTreatments++;
@@ -877,6 +928,7 @@ namespace RimHistory.Core
             if (relief.report != null)
             {
                 WorldComponent_HumanitarianLegacy.Current?.ProcessReliefReport(instance, relief, relief.report);
+                HistoricalGratitudeService.SettleReliefThoughts(instance, relief, relief.report);
                 return relief.report;
             }
             HistoricalReliefReport report = new HistoricalReliefReport
@@ -949,6 +1001,7 @@ namespace RimHistory.Core
             report.medicineConsumed = relief.medicineConsumed;
             relief.report = report;
             WorldComponent_HumanitarianLegacy.Current?.ProcessReliefReport(instance, relief, report);
+            HistoricalGratitudeService.SettleReliefThoughts(instance, relief, report);
             if (!relief.completionNoticeSent)
             {
                 if (report.initialPatients == 0)
