@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+  <ThoughtDef><defName>HRS_Burial_RestInPeaceMood</defName><thoughtClass>Thought_Memory</thoughtClass><durationDays>5</durationDays><stackLimit>1</stackLimit><stages><li><label>入土为安</label><description>我为一名历史士兵安葬遗体，给了逝者最后的尊重。</description><baseMoodEffect>3</baseMoodEffect></li></stages></ThoughtDef>
+  <ThoughtDef><defName>HRS_Burial_RespectTheDeadMood</defName><thoughtClass>Thought_Memory</thoughtClass><durationDays>10</durationDays><stackLimit>1</stackLimit><stages><li><label>逝者安息</label><description>我们为战场上许多逝者找到了安息之处。</description><baseMoodEffect>6</baseMoodEffect></li></stages></ThoughtDef>
+  <ThoughtDef><defName>HRS_Burial_NoSidesMood</defName><thoughtClass>Thought_Memory</thoughtClass><durationDays>12</durationDays><stackLimit>1</stackLimit><stages><li><label>死亡面前不分敌我</label><description>他们曾属于不同的交战方，但都得到了安葬。</description><baseMoodEffect>8</baseMoodEffect></li></stages></ThoughtDef>
+  <ThoughtDef><defName>HRS_Burial_BattlefieldCalmMood</defName><thoughtClass>Thought_Memory</thoughtClass><durationDays>15</durationDays><stackLimit>1</stackLimit><stages><li><label>战火之后的宁静</label><description>战场上所有符合条件的士兵都已安葬。</description><baseMoodEffect>10</baseMoodEffect></li></stages></ThoughtDef>
+  <ThoughtDef><defName>HRS_Burial_LifeAndDeathMood</defName><thoughtClass>Thought_Memory</thoughtClass><durationDays>15</durationDays><stackLimit>1</stackLimit><stages><li><label>生死皆有尊严</label><description>我们既救助了生者，也安葬了逝者。</description><baseMoodEffect>12</baseMoodEffect></li></stages></ThoughtDef>
+</Defs>

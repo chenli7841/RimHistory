@@ -27,6 +27,7 @@ namespace RimHistory.Core
         private string careerStatusFilter = string.Empty;
         private string selectedCareerId;
         private Vector2 careerDetailScroll;
+        private string selectedBurialTaskId;
         private readonly bool previewMode;
 
         public Dialog_HumanitarianArchive(bool previewMode = false)
@@ -49,7 +50,7 @@ namespace RimHistory.Core
                 previewMode ? "人道主义档案（模拟预览）" : "人道主义档案");
             Text.Font = GameFont.Small;
             Rect tabRect = new Rect(12f, 42f, inRect.width - 24f, 34f);
-            string[] tabs = { "总览", "历史救援记录", "永久成就", "贡献流水", "获救者故事", "历代医者" };
+            string[] tabs = { "总览", "历史救援记录", "永久成就", "贡献流水", "获救者故事", "历代医者", "战后安葬" };
             float tabWidth = tabRect.width / tabs.Length;
             for (int i = 0; i < tabs.Length; i++)
             {
@@ -76,7 +77,74 @@ namespace RimHistory.Core
                 case 3: DrawContributionLedger(pageRect, legacy); break;
                 case 4: DrawGratitudeStories(pageRect, legacy); break;
                 case 5: DrawMedicalCareers(pageRect, legacy); break;
+                case 6: DrawBurialHistory(pageRect, legacy); break;
             }
+        }
+
+        private void DrawBurialHistory(Rect rect, WorldComponent_HumanitarianLegacy legacy)
+        {
+            List<HistoricalEventInstance> entries = (HistoricalEventManager.Current?.AllInstances ?? new List<HistoricalEventInstance>())
+                .Where(instance => instance?.historicalBurial != null)
+                .OrderByDescending(instance => instance.historicalBurial.startTick).ToList();
+            float leftWidth = rect.width * 0.36f;
+            Rect list = new Rect(rect.x, rect.y, leftWidth, rect.height);
+            Rect detail = new Rect(list.xMax + 12f, rect.y, rect.width - leftWidth - 12f, rect.height);
+            Widgets.DrawMenuSection(list);
+            Widgets.DrawMenuSection(detail);
+            Rect listInner = list.ContractedBy(8f);
+            Rect listView = new Rect(0f, 0f, listInner.width - 18f, entries.Count * 58f);
+            Widgets.BeginScrollView(listInner, ref contentScroll, listView);
+            for (int i = 0; i < entries.Count; i++)
+            {
+                HistoricalEventInstance instance = entries[i];
+                HistoricalBurialTask task = instance.historicalBurial;
+                Rect row = new Rect(0f, i * 58f, listView.width, 54f);
+                if (task.burialTaskId == selectedBurialTaskId) Widgets.DrawOptionSelected(row);
+                Widgets.Label(new Rect(row.x + 6f, row.y + 3f, row.width - 12f, 24f), instance.Definition?.label ?? instance.eventId);
+                int buried = task.burialRecords.Count(record => record.eligibleForBurialContribution && record.hasCompletedBurial);
+                int total = task.burialRecords.Count(record => record.eligibleForBurialContribution);
+                Widgets.Label(new Rect(row.x + 6f, row.y + 28f, row.width - 12f, 22f), buried + " / " + total + " 已安葬 · " + task.state);
+                if (Widgets.ButtonInvisible(row)) selectedBurialTaskId = task.burialTaskId;
+            }
+            Widgets.EndScrollView();
+            HistoricalEventInstance selected = entries.FirstOrDefault(instance => instance.historicalBurial?.burialTaskId == selectedBurialTaskId)
+                ?? entries.FirstOrDefault();
+            HistoricalBurialTask selectedTask = selected?.historicalBurial;
+            if (selectedTask == null)
+            {
+                Widgets.Label(detail.ContractedBy(16f), "尚无历史战后安葬记录。");
+                return;
+            }
+            selectedBurialTaskId = selectedTask.burialTaskId;
+            Rect detailInner = detail.ContractedBy(12f);
+            Rect detailView = new Rect(0f, 0f, detailInner.width - 18f, 520f + selectedTask.burialRecords.Count * 30f);
+            Widgets.BeginScrollView(detailInner, ref careerDetailScroll, detailView);
+            float y = 0f;
+            Text.Font = GameFont.Medium;
+            Widgets.Label(new Rect(0f, y, detailView.width, 34f), (selected.Definition?.label ?? selected.eventId) + " · 逝者的安息"); y += 38f;
+            Text.Font = GameFont.Small;
+            HistoricalBurialReport report = selectedTask.report;
+            int burialReputation = legacy.Contributions.Where(item => item.sourceReportId == selectedTask.burialTaskId).Sum(item => item.reputationAwarded);
+            Widgets.Label(new Rect(0f, y, detailView.width, 26f), "状态：" + selectedTask.state + "　日期：" + HistoricalCalendar.FormatDateTime(selected.scheduledTick)); y += 30f;
+            Widgets.Label(new Rect(0f, y, detailView.width, 26f), "正式安葬：" + selectedTask.burialRecords.Count(record => record.eligibleForBurialContribution && record.hasCompletedBurial)
+                + " / " + selectedTask.burialRecords.Count(record => record.eligibleForBurialContribution) + "　声望：" + burialReputation); y += 30f;
+            Widgets.Label(new Rect(0f, y, detailView.width, 26f), "坟墓：" + (report?.graveBurials ?? 0) + "　石棺：" + (report?.sarcophagusBurials ?? 0)
+                + "　不同交战方：" + selectedTask.burialRecords.Where(record => record.eligibleForBurialContribution && record.hasCompletedBurial)
+                    .Select(record => record.originalBattleSideId).Where(id => !id.NullOrEmpty()).Distinct().Count()); y += 34f;
+            foreach (HistoricalBurialContributorSummary contributor in selectedTask.contributors)
+            {
+                Widgets.Label(new Rect(0f, y, detailView.width, 24f), (contributor.nameSnapshot ?? "殖民者") + " · 安葬 " + contributor.burialCount + " 人"); y += 26f;
+            }
+            Widgets.Label(new Rect(0f, y, detailView.width, 26f), "遗体结算记录"); y += 28f;
+            foreach (HistoricalBurialRecord record in selectedTask.burialRecords.Where(record => record.eligibleForBurialContribution))
+            {
+                Widgets.Label(new Rect(0f, y, detailView.width, 24f), (record.roleDisplayNameSnapshot ?? "历史士兵") + " · "
+                    + (record.originalHistoricalStateId ?? "未知国家") + " · " + (record.originalBattleSideId ?? "交战方未知")
+                    + " · " + record.currentPhysicalStatus + (record.hasCompletedBurial ? " · " + (record.firstBurialContributorName ?? "贡献者未知") : string.Empty));
+                y += 26f;
+            }
+            Widgets.EndScrollView();
+            Text.Font = GameFont.Small;
         }
 
         private void DrawMedicalCareers(Rect rect, WorldComponent_HumanitarianLegacy legacy)

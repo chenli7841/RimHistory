@@ -7,6 +7,18 @@
     <reputationPerUnit>10</reputationPerUnit>
   </RimHistory.Core.HumanitarianContributionRuleDef>
   <RimHistory.Core.HumanitarianContributionRuleDef>
+    <defName>HRS_Rule_HistoricalSoldierBuried</defName><label>安葬一名历史士兵</label>
+    <contributionType>HistoricalSoldierBuried</contributionType><reputationPerUnit>2</reputationPerUnit>
+  </RimHistory.Core.HumanitarianContributionRuleDef>
+  <RimHistory.Core.HumanitarianContributionRuleDef>
+    <defName>HRS_Rule_CrossFactionBurial</defName><label>安葬不同交战方士兵</label>
+    <contributionType>CrossFactionBurial</contributionType><reputationPerUnit>20</reputationPerUnit>
+  </RimHistory.Core.HumanitarianContributionRuleDef>
+  <RimHistory.Core.HumanitarianContributionRuleDef>
+    <defName>HRS_Rule_BattlefieldBurialCompleted</defName><label>完成本场战役安葬</label>
+    <contributionType>BattlefieldBurialCompleted</contributionType><reputationPerUnit>50</reputationPerUnit>
+  </RimHistory.Core.HumanitarianContributionRuleDef>
+  <RimHistory.Core.HumanitarianContributionRuleDef>
     <defName>HRS_Rule_CrossFactionRelief</defName>
     <label>单场跨交战方救援</label>
     <contributionType>CrossFactionMedicalRelief</contributionType>

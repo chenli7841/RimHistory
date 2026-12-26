@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+  <RimHistory.Core.HistoricalBurialDef>
+    <defName>HistoricalBurial_Default</defName>
+    <label>历史战后安葬</label>
+    <enabled>true</enabled>
+    <allowVanillaGraves>true</allowVanillaGraves>
+    <allowVanillaSarcophagi>true</allowVanillaSarcophagi>
+    <includeReliefPatientDeaths>true</includeReliefPatientDeaths>
+    <excludeSpecialBurialCharacters>true</excludeSpecialBurialCharacters>
+    <retainBattlefieldMap>true</retainBattlefieldMap>
+    <allowCrossMapBurial>false</allowCrossMapBurial>
+    <reputationPerBurial>2</reputationPerBurial>
+    <crossSideBurialBonus>20</crossSideBurialBonus>
+    <completeBattleBurialBonus>50</completeBattleBurialBonus>
+    <minimumBurialsForCompleteBattleBonus>10</minimumBurialsForCompleteBattleBonus>
+    <enableBurialAchievements>true</enableBurialAchievements>
+    <enableBurialMoodRewards>true</enableBurialMoodRewards>
+    <showStartLetter>true</showStartLetter>
+    <showCompletionLetter>true</showCompletionLetter>
+    <taskLabel>逝者的安息</taskLabel>
+  </RimHistory.Core.HistoricalBurialDef>
+</Defs>

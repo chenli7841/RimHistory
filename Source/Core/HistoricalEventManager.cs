@@ -35,6 +35,7 @@ namespace RimHistory.Core
         public List<Pawn> historicalArmyPawns = new List<Pawn>();
         public List<HistoricalBattleParticipantRecord> historicalBattleParticipants = new List<HistoricalBattleParticipantRecord>();
         public HistoricalReliefInstance humanitarianRelief;
+        public HistoricalBurialTask historicalBurial;
         public List<string> historicalExecutionTargetsStarted = new List<string>();
         public List<Pawn> initialNeedProtectionAppliedPawns = new List<Pawn>();
         public List<HistoricalArmyRuntime> armies = new List<HistoricalArmyRuntime>();
@@ -73,6 +74,7 @@ namespace RimHistory.Core
             Scribe_Collections.Look(ref historicalArmyPawns, "historicalArmyPawns", LookMode.Reference);
             Scribe_Collections.Look(ref historicalBattleParticipants, "historicalBattleParticipants", LookMode.Deep);
             Scribe_Deep.Look(ref humanitarianRelief, "humanitarianRelief");
+            Scribe_Deep.Look(ref historicalBurial, "historicalBurial");
             Scribe_Collections.Look(ref historicalExecutionTargetsStarted, "historicalExecutionTargetsStarted", LookMode.Value);
             Scribe_Collections.Look(ref initialNeedProtectionAppliedPawns, "initialNeedProtectionAppliedPawns", LookMode.Reference);
             Scribe_Collections.Look(ref armies, "historicalArmies", LookMode.Deep);
@@ -347,6 +349,7 @@ namespace RimHistory.Core
             HistoricalFactionDiplomacy.Tick();
             HistoricalPopulationController.Tick(this, now);
             HistoricalReliefUtility.Tick(this, now);
+            HistoricalBurialUtility.Tick(this, now);
             eventScratch.Clear();
             eventScratch.AddRange(instances);
             foreach (HistoricalEventInstance instance in eventScratch)
@@ -833,6 +836,7 @@ namespace RimHistory.Core
             instance.resultApplied = true;
             HistoricalBattleController.Stop(instance, cancelJobs: true);
             HistoricalReliefUtility.StartAfterBattle(instance, def, now);
+            HistoricalBurialUtility.StartAfterBattle(instance, def, now);
             HistoricalBattleController.OrderSurvivorsToExit(instance);
             HistoricalObservationController.End(instance);
             instance.state = HistoricalEventState.Resolving;

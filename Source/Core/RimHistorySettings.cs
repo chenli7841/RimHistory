@@ -80,6 +80,12 @@ namespace RimHistory
         public bool EnableMedicalExperienceBonuses = true;
         public bool EnableMedicalHonorLetters = true;
         public bool EnableMedicalCareerAchievements = true;
+        public bool EnableHistoricalBurial = true;
+        public bool EnableBurialReputation = true;
+        public bool EnableBurialAchievements = true;
+        public bool EnableBurialMoodRewards = true;
+        public bool ShowBurialStartLetter = true;
+        public bool ShowBurialCompletionLetter = true;
 
         public override void ExposeData()
         {
@@ -155,6 +161,12 @@ namespace RimHistory
             Scribe_Values.Look(ref EnableMedicalExperienceBonuses, "EnableMedicalExperienceBonuses", true);
             Scribe_Values.Look(ref EnableMedicalHonorLetters, "EnableMedicalHonorLetters", true);
             Scribe_Values.Look(ref EnableMedicalCareerAchievements, "EnableMedicalCareerAchievements", true);
+            Scribe_Values.Look(ref EnableHistoricalBurial, "EnableHistoricalBurial", true);
+            Scribe_Values.Look(ref EnableBurialReputation, "EnableBurialReputation", true);
+            Scribe_Values.Look(ref EnableBurialAchievements, "EnableBurialAchievements", true);
+            Scribe_Values.Look(ref EnableBurialMoodRewards, "EnableBurialMoodRewards", true);
+            Scribe_Values.Look(ref ShowBurialStartLetter, "ShowBurialStartLetter", true);
+            Scribe_Values.Look(ref ShowBurialCompletionLetter, "ShowBurialCompletionLetter", true);
             if (Scribe.mode == LoadSaveMode.PostLoadInit)
             {
                 SettlementAreaMultiplier = Mathf.Clamp(SettlementAreaMultiplier, 0.25f, 3f);
@@ -292,6 +304,17 @@ namespace RimHistory
             listing.CheckboxLabeled("启用医生个人成就", ref EnableMedicalCareerAchievements);
             if (!previousMedicalAchievementSetting && EnableMedicalCareerAchievements)
                 HistoricalMedicalCareerService.ReevaluateAchievements();
+            listing.GapLine();
+            listing.Label("历史战后安葬（HRS-006）");
+            bool burialWasEnabled = EnableHistoricalBurial;
+            listing.CheckboxLabeled("启用历史安葬任务", ref EnableHistoricalBurial);
+            listing.CheckboxLabeled("启用安葬声望奖励", ref EnableBurialReputation);
+            listing.CheckboxLabeled("启用安葬成就", ref EnableBurialAchievements);
+            listing.CheckboxLabeled("启用安葬特殊心情", ref EnableBurialMoodRewards);
+            listing.CheckboxLabeled("显示安葬任务开始通知", ref ShowBurialStartLetter);
+            listing.CheckboxLabeled("显示安葬任务完成通知", ref ShowBurialCompletionLetter);
+            if (burialWasEnabled && !EnableHistoricalBurial)
+                HistoricalBurialUtility.CloseAll("设置中关闭了历史安葬任务");
             string frequencyLabel = GratitudeFrequency switch
             {
                 0 => "低（5%，每场最多1封）",

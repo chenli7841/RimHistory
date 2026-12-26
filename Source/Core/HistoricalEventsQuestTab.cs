@@ -16,6 +16,7 @@ namespace RimHistory.Core
         public string Search = string.Empty;
         public string SelectedEventId;
         public bool SelectedRelief;
+        public bool SelectedBurial;
         public Vector2 ListScroll;
         public Vector2 DetailScroll;
         public HistoricalReliefViewSnapshot ReliefSnapshot;
@@ -26,6 +27,8 @@ namespace RimHistory.Core
         public int ReliefStatusFilter;
         public int ReliefFactionFilter;
         public int ReliefTreatmentFilter = -1;
+        public int BurialStatusFilter;
+        public int BurialSideFilter;
         public readonly HashSet<TabRecord> WrappedTabs = new HashSet<TabRecord>();
         public TabRecord MainlineTab;
     }
@@ -34,6 +37,7 @@ namespace RimHistory.Core
     {
         public HistoricalEventInstance Instance;
         public bool Relief;
+        public bool Burial;
     }
 
     /// <summary>Adds the historical mainline as a fourth native quest-window tab.</summary>
@@ -132,12 +136,15 @@ namespace RimHistory.Core
                     && instance.humanitarianRelief.initialEligiblePatients > 0
                     && MatchesReliefSearch(instance, state.Search))
                     entries.Add(new HistoricalQuestEntry { Instance = instance, Relief = true });
+                if (instance?.historicalBurial != null && MatchesReliefSearch(instance, state.Search))
+                    entries.Add(new HistoricalQuestEntry { Instance = instance, Burial = true });
             }
             if (entries.All(entry => entry.Instance?.eventId != state.SelectedEventId
-                || entry.Relief != state.SelectedRelief))
+                || entry.Relief != state.SelectedRelief || entry.Burial != state.SelectedBurial))
             {
                 state.SelectedEventId = entries.FirstOrDefault()?.Instance?.eventId;
                 state.SelectedRelief = false;
+                state.SelectedBurial = entries.FirstOrDefault()?.Burial ?? false;
             }
 
             float rowHeight = 58f;
@@ -150,21 +157,25 @@ namespace RimHistory.Core
                 HistoricalEventDef def = instance.Definition;
                 if (def == null) continue;
                 Rect row = new Rect(0f, i * rowHeight, viewRect.width, rowHeight - 2f);
-                if (instance.eventId == state.SelectedEventId && entry.Relief == state.SelectedRelief) Widgets.DrawOptionSelected(row);
+                if (instance.eventId == state.SelectedEventId && entry.Relief == state.SelectedRelief && entry.Burial == state.SelectedBurial) Widgets.DrawOptionSelected(row);
                 else Widgets.DrawHighlightIfMouseover(row);
                 if (Widgets.ButtonInvisible(row))
                 {
                     state.SelectedEventId = instance.eventId;
                     state.SelectedRelief = entry.Relief;
+                    state.SelectedBurial = entry.Burial;
                 }
 
                 Text.Font = GameFont.Small;
-                string title = entry.Relief ? instance.Definition?.humanitarianReliefDef?.taskLabel ?? "战火之后的仁慈" : def.label;
-                Widgets.Label(new Rect(row.x + (entry.Relief ? 18f : 6f), row.y + 4f,
-                    row.width - (entry.Relief ? 24f : 12f), 24f), entry.Relief ? "└ " + title : title);
+                string title = entry.Burial ? instance.Definition?.humanitarianBurialDef?.taskLabel ?? "逝者的安息"
+                    : entry.Relief ? instance.Definition?.humanitarianReliefDef?.taskLabel ?? "战火之后的仁慈" : def.label;
+                bool child = entry.Relief || entry.Burial;
+                Widgets.Label(new Rect(row.x + (child ? 18f : 6f), row.y + 4f,
+                    row.width - (child ? 24f : 12f), 24f), child ? "└ " + title : title);
                 Text.Font = GameFont.Tiny;
                 Widgets.Label(new Rect(row.x + 6f, row.y + 29f, row.width - 12f, 21f),
-                    entry.Relief ? ReliefEntryStatus(instance) + " · " + HistoricalCalendar.FormatDateTime(instance.scheduledTick)
+                    entry.Burial ? BurialEntryStatus(instance) + " · " + HistoricalCalendar.FormatDateTime(instance.scheduledTick)
+                        : entry.Relief ? ReliefEntryStatus(instance) + " · " + HistoricalCalendar.FormatDateTime(instance.scheduledTick)
                         : HistoricalCalendar.FormatDateTime(instance.scheduledTick));
             }
             Widgets.EndScrollView();
@@ -185,6 +196,11 @@ namespace RimHistory.Core
             if (instance == null || def == null)
             {
                 Widgets.Label(rect, "从左侧选择一项历史事件，查看详情。");
+                return;
+            }
+            if (state.SelectedBurial && instance.historicalBurial != null)
+            {
+                DrawBurialDetails(rect, instance, state);
                 return;
             }
             if (state.SelectedRelief && instance.humanitarianRelief != null)
@@ -292,7 +308,8 @@ namespace RimHistory.Core
         {
             if (search.NullOrEmpty()) return true;
             string label = instance?.Definition?.humanitarianReliefDef?.taskLabel ?? "战火之后的仁慈";
-            string haystack = label + " " + instance?.eventId + " " + instance?.Definition?.label;
+            string burial = instance?.Definition?.humanitarianBurialDef?.taskLabel ?? "逝者的安息";
+            string haystack = label + " " + burial + " " + instance?.eventId + " " + instance?.Definition?.label;
             return haystack.IndexOf(search, StringComparison.CurrentCultureIgnoreCase) >= 0;
         }
 
@@ -307,6 +324,110 @@ namespace RimHistory.Core
                 default: return "救援记录";
             }
         }
+
+        private static string BurialEntryStatus(HistoricalEventInstance instance) => instance?.historicalBurial?.state switch
+        {
+            HistoricalBurialTaskState.Active => "安葬进行中",
+            HistoricalBurialTaskState.Completed => "安葬已完成",
+            HistoricalBurialTaskState.Closed => "安葬已结束",
+            HistoricalBurialTaskState.Aborted => "安葬已中止",
+            _ => "安葬记录"
+        };
+
+        private static void DrawBurialDetails(Rect rect, HistoricalEventInstance instance, HistoricalEventsQuestTabState state)
+        {
+            HistoricalBurialTask task = instance.historicalBurial;
+            HistoricalBurialReport report = task.report;
+            float width = rect.width - 18f;
+            float y = 0f;
+            List<HistoricalBurialRecord> eligibleRecords = task.burialRecords.Where(record => record.eligibleForBurialContribution).ToList();
+            Rect view = new Rect(0f, 0f, width, Mathf.Max(rect.height, 500f + eligibleRecords.Count * 36f));
+            Widgets.BeginScrollView(rect, ref state.DetailScroll, view);
+            Text.Font = GameFont.Medium;
+            Widgets.Label(new Rect(0f, y, width, 34f), instance.Definition?.label + " · " + (instance.Definition?.humanitarianBurialDef?.taskLabel ?? "逝者的安息"));
+            y += 38f;
+            Text.Font = GameFont.Small;
+            Widgets.Label(new Rect(0f, y, width, 28f), "历史日期：" + HistoricalCalendar.FormatDateTime(instance.scheduledTick)); y += 30f;
+            Widgets.Label(new Rect(0f, y, width, 28f), "任务状态：" + BurialEntryStatus(instance)); y += 30f;
+            Widgets.Label(new Rect(0f, y, width, 28f), "登记遗体：" + eligibleRecords.Count + "　已安葬：" + eligibleRecords.Count(record => record.hasCompletedBurial)); y += 30f;
+            Widgets.Label(new Rect(0f, y, width, 28f), "待安葬：" + eligibleRecords.Count(record => !record.hasCompletedBurial && record.currentPhysicalStatus == HistoricalBurialStatus.AwaitingBurial)
+                + "　搬运中：" + eligibleRecords.Count(record => record.currentPhysicalStatus == HistoricalBurialStatus.BeingTransported)
+                + "　临时存放：" + eligibleRecords.Count(record => record.currentPhysicalStatus == HistoricalBurialStatus.StoredTemporarily)); y += 30f;
+            Widgets.Label(new Rect(0f, y, width, 28f), "已销毁：" + eligibleRecords.Count(record => !record.hasCompletedBurial && record.currentPhysicalStatus == HistoricalBurialStatus.Destroyed)
+                + "　坟墓：" + (report?.graveBurials ?? eligibleRecords.Count(record => record.firstBurialType == "Grave"))
+                + "　石棺：" + (report?.sarcophagusBurials ?? eligibleRecords.Count(record => record.firstBurialType == "Sarcophagus"))); y += 34f;
+            foreach (var side in eligibleRecords.GroupBy(record => record.originalBattleSideId.NullOrEmpty() ? "交战方未知" : record.originalBattleSideId))
+            {
+                Widgets.Label(new Rect(0f, y, width, 25f), side.Key + "：已安葬 " + side.Count(record => record.hasCompletedBurial)
+                    + " / 登记 " + side.Count());
+                y += 25f;
+            }
+            Map battleMap = Find.Maps?.FirstOrDefault(map => map?.Tile.Valid == true && (int)map.Tile == instance.targetTileId);
+            if (battleMap != null)
+            {
+                List<Building_Grave> graves = battleMap.listerThings.ThingsInGroup(ThingRequestGroup.BuildingArtificial).OfType<Building_Grave>().ToList();
+                int freeSarcophagi = graves.OfType<Building_Sarcophagus>().Count(grave => !grave.HasCorpse);
+                int freeGraves = graves.Count(grave => !grave.HasCorpse) - freeSarcophagi;
+                Widgets.Label(new Rect(0f, y, width, 26f), "当前地图墓葬容器：坟墓 " + freeGraves + " / " + (graves.Count - graves.OfType<Building_Sarcophagus>().Count())
+                    + "　石棺 " + freeSarcophagi + " / " + graves.OfType<Building_Sarcophagus>().Count()); y += 28f;
+            }
+            Widgets.Label(new Rect(0f, y, width, 28f), "安葬贡献者：" + (task.contributors.Count == 0 ? "暂无" : string.Join("、", task.contributors.Select(item => item.nameSnapshot + "（" + item.burialCount + "）")))); y += 34f;
+            string[] statusLabels = { "全部状态", "待安葬", "搬运中", "临时存放", "已安葬", "已销毁", "无法处理" };
+            if (Widgets.ButtonText(new Rect(0f, y, width * 0.49f, 28f), statusLabels[Mathf.Clamp(state.BurialStatusFilter, 0, statusLabels.Length - 1)] + "（筛选）"))
+                state.BurialStatusFilter = (state.BurialStatusFilter + 1) % statusLabels.Length;
+            List<string> sides = eligibleRecords.Select(record => record.originalBattleSideId).Where(id => !id.NullOrEmpty()).Distinct().ToList();
+            if (Widgets.ButtonText(new Rect(width * 0.51f, y, width * 0.49f, 28f), state.BurialSideFilter > 0 && state.BurialSideFilter <= sides.Count
+                ? sides[state.BurialSideFilter - 1] + "（筛选）" : "全部交战方（筛选）"))
+                state.BurialSideFilter = (state.BurialSideFilter + 1) % (sides.Count + 1);
+            y += 34f;
+            Widgets.Label(new Rect(0f, y, width, 28f), "遗体记录"); y += 28f;
+            IEnumerable<HistoricalBurialRecord> records = eligibleRecords;
+            if (state.BurialStatusFilter > 0)
+            {
+                HistoricalBurialStatus status = state.BurialStatusFilter switch
+                {
+                    1 => HistoricalBurialStatus.AwaitingBurial, 2 => HistoricalBurialStatus.BeingTransported,
+                    3 => HistoricalBurialStatus.StoredTemporarily, 4 => HistoricalBurialStatus.Buried,
+                    5 => HistoricalBurialStatus.Destroyed, _ => HistoricalBurialStatus.Unavailable
+                };
+                records = records.Where(record => record.currentPhysicalStatus == status);
+            }
+            if (state.BurialSideFilter > 0 && state.BurialSideFilter <= sides.Count)
+                records = records.Where(record => record.originalBattleSideId == sides[state.BurialSideFilter - 1]);
+            foreach (HistoricalBurialRecord record in records)
+            {
+                string line = (record.roleDisplayNameSnapshot ?? "历史士兵") + " · " + (record.originalHistoricalStateId ?? "未知国家")
+                    + " · " + (record.originalBattleSideId ?? "交战方未知") + " · " + BurialStatusLabel(record.currentPhysicalStatus)
+                    + (record.hasCompletedBurial ? " · 安葬者：" + (record.firstBurialContributorName ?? "未知") : string.Empty);
+                Widgets.Label(new Rect(0f, y, width - 78f, 30f), line);
+                HistoricalBattleParticipantRecord participant = instance.historicalBattleParticipants?.FirstOrDefault(item => item?.pawn?.GetUniqueLoadID() == record.historicalParticipantId);
+                Thing target = participant?.pawn?.Corpse;
+                if (target?.Spawned != true) target = target?.ParentHolder as Thing;
+                if (target?.Spawned == true && target.Map != null
+                    && Widgets.ButtonText(new Rect(width - 72f, y, 68f, 26f), "定位"))
+                    CameraJumper.TryJumpAndSelect(new GlobalTargetInfo(target), CameraJumper.MovementMode.Pan);
+                y += 32f;
+            }
+            y += 12f;
+            if (task.state == HistoricalBurialTaskState.Active && Widgets.ButtonText(new Rect(0f, y, width, 34f), "结束安葬任务"))
+            {
+                Find.WindowStack.Add(Dialog_MessageBox.CreateConfirmation("结束后将保留已经完成的安葬贡献，并把未完成遗体记为未处理。任务关闭后，救援期间新死亡的伤员不会重新开启此任务。是否继续？",
+                    () => HistoricalBurialUtility.Close(instance), destructive: true));
+            }
+            Widgets.EndScrollView();
+            Text.Font = GameFont.Small;
+        }
+
+        private static string BurialStatusLabel(HistoricalBurialStatus status) => status switch
+        {
+            HistoricalBurialStatus.AwaitingBurial => "待安葬",
+            HistoricalBurialStatus.BeingTransported => "搬运中",
+            HistoricalBurialStatus.StoredTemporarily => "临时存放",
+            HistoricalBurialStatus.Buried => "已安葬",
+            HistoricalBurialStatus.Destroyed => "已销毁",
+            HistoricalBurialStatus.Unavailable => "无法处理",
+            _ => "未处理"
+        };
 
         private static void DrawReliefDetails(Rect rect, HistoricalEventInstance instance,
             HistoricalEventManager manager, HistoricalEventsQuestTabState state)

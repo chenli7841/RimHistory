@@ -129,6 +129,13 @@ namespace RimHistory.Core
         public List<string> historicalStateIds = new List<string>();
         public List<string> battleSideIds = new List<string>();
         public List<string> processedReliefReportIds = new List<string>();
+        public int totalSoldiersBuried;
+        public int earliestBurialYear;
+        public int latestBurialYear;
+        public bool hasBurialYear;
+        public List<string> successfulBurialBattleIds = new List<string>();
+        public List<string> burialHistoricalStateIds = new List<string>();
+        public List<string> processedBurialReportIds = new List<string>();
 
         public void ExposeData()
         {
@@ -151,12 +158,22 @@ namespace RimHistory.Core
             Scribe_Collections.Look(ref historicalStateIds, "historicalStateIds", LookMode.Value);
             Scribe_Collections.Look(ref battleSideIds, "battleSideIds", LookMode.Value);
             Scribe_Collections.Look(ref processedReliefReportIds, "processedReliefReportIds", LookMode.Value);
+            Scribe_Values.Look(ref totalSoldiersBuried, "totalSoldiersBuried", 0);
+            Scribe_Values.Look(ref earliestBurialYear, "earliestBurialYear", 0);
+            Scribe_Values.Look(ref latestBurialYear, "latestBurialYear", 0);
+            Scribe_Values.Look(ref hasBurialYear, "hasBurialYear", false);
+            Scribe_Collections.Look(ref successfulBurialBattleIds, "successfulBurialBattleIds", LookMode.Value);
+            Scribe_Collections.Look(ref burialHistoricalStateIds, "burialHistoricalStateIds", LookMode.Value);
+            Scribe_Collections.Look(ref processedBurialReportIds, "processedBurialReportIds", LookMode.Value);
             if (Scribe.mode == LoadSaveMode.PostLoadInit)
             {
                 successfulBattleIds = successfulBattleIds ?? new List<string>();
                 historicalStateIds = historicalStateIds ?? new List<string>();
                 battleSideIds = battleSideIds ?? new List<string>();
                 processedReliefReportIds = processedReliefReportIds ?? new List<string>();
+                successfulBurialBattleIds = successfulBurialBattleIds ?? new List<string>();
+                burialHistoricalStateIds = burialHistoricalStateIds ?? new List<string>();
+                processedBurialReportIds = processedBurialReportIds ?? new List<string>();
             }
         }
     }
@@ -335,6 +352,100 @@ namespace RimHistory.Core
             return true;
         }
 
+        public void RegisterHistoricalBurial(HistoricalEventInstance instance, HistoricalBurialTask task,
+            HistoricalBurialRecord burial, HumanitarianContributionType type, int requestedReward)
+        {
+            if (instance == null || task == null || burial == null || !burial.eligibleForBurialContribution
+                || burial.playerResponsibleForDeath || burial.historicalParticipantId.NullOrEmpty()) return;
+            string id = "HistoricalBurial:" + task.burialTaskId + ":" + burial.historicalParticipantId + ":" + type;
+            if (contributions.Any(item => item.contributionId == id)) return;
+            bool reputationEnabled = RimHistory.RimHistoryMod.CurrentSettings?.EnableHumanitarianReputation != false
+                && RimHistory.RimHistoryMod.CurrentSettings?.EnableBurialReputation != false;
+            int reward = reputationEnabled ? Math.Max(0, requestedReward) : 0;
+            int year = HistoricalCalendar.YearBceAt(instance.scheduledTick);
+            contributions.Add(new HumanitarianContributionRecord
+            {
+                contributionId = id, sourceReportId = task.burialTaskId, historicalEventId = instance.eventId,
+                historicalBattleId = instance.eventId, battleInstanceId = task.battleInstanceId,
+                contributionType = type, historicalYear = year, recordedGameTick = Find.TickManager?.TicksAbs ?? -1,
+                quantity = 1, reputationAwarded = reward, targetTileId = instance.targetTileId,
+                descriptionKey = type.ToString(), historicalStateIds = new List<string> { burial.originalHistoricalStateId },
+                battleSideIds = new List<string> { burial.originalBattleSideId }
+            });
+            Statistics.totalReputation += reward;
+            if (type == HumanitarianContributionType.HistoricalSoldierBuried)
+            {
+                Statistics.totalSoldiersBuried++;
+                if (!burial.originalHistoricalStateId.NullOrEmpty() && !Statistics.burialHistoricalStateIds.Contains(burial.originalHistoricalStateId))
+                    Statistics.burialHistoricalStateIds.Add(burial.originalHistoricalStateId);
+                if (!Statistics.successfulBurialBattleIds.Contains(instance.eventId)) Statistics.successfulBurialBattleIds.Add(instance.eventId);
+                if (!Statistics.hasBurialYear) { Statistics.earliestBurialYear = year; Statistics.latestBurialYear = year; Statistics.hasBurialYear = true; }
+                else { Statistics.earliestBurialYear = Math.Max(Statistics.earliestBurialYear, year); Statistics.latestBurialYear = Math.Min(Statistics.latestBurialYear, year); }
+                EvaluateBurialLifetimeAchievements(instance, task);
+            }
+        }
+
+        public void RegisterBurialBonus(HistoricalEventInstance instance, HistoricalBurialTask task,
+            HumanitarianContributionType type, int requestedReward, string suffix)
+        {
+            if (instance == null || task == null || suffix.NullOrEmpty()) return;
+            string id = "HistoricalBurial:" + task.burialTaskId + ":Bonus:" + suffix;
+            if (contributions.Any(item => item.contributionId == id)) return;
+            bool reputationEnabled = RimHistory.RimHistoryMod.CurrentSettings?.EnableHumanitarianReputation != false
+                && RimHistory.RimHistoryMod.CurrentSettings?.EnableBurialReputation != false;
+            int reward = reputationEnabled ? Math.Max(0, requestedReward) : 0;
+            contributions.Add(new HumanitarianContributionRecord { contributionId = id, sourceReportId = task.burialTaskId,
+                historicalEventId = instance.eventId, historicalBattleId = instance.eventId, battleInstanceId = task.battleInstanceId,
+                contributionType = type, historicalYear = HistoricalCalendar.YearBceAt(instance.scheduledTick),
+                recordedGameTick = Find.TickManager?.TicksAbs ?? -1, quantity = 1, reputationAwarded = reward,
+                targetTileId = instance.targetTileId, descriptionKey = suffix });
+            Statistics.totalReputation += reward;
+        }
+
+        public void ProcessBurialReport(HistoricalEventInstance instance, HistoricalBurialTask task, HistoricalBurialReport report)
+        {
+            if (instance == null || task == null || report == null || report.burialTaskId.NullOrEmpty()
+                || Statistics.processedBurialReportIds.Contains(report.burialTaskId)) return;
+            Statistics.processedBurialReportIds.Add(report.burialTaskId);
+            if (RimHistory.RimHistoryMod.CurrentSettings?.EnableHumanitarianAchievements != false
+                && RimHistory.RimHistoryMod.CurrentSettings?.EnableBurialAchievements != false)
+                EvaluateBurialLifetimeAchievements(instance, task);
+        }
+
+        public void UnlockBurialAchievement(HumanitarianAchievementDef def, HistoricalBurialTask task, HistoricalEventInstance instance)
+        {
+            if (def == null || task == null || instance == null
+                || RimHistory.RimHistoryMod.CurrentSettings?.EnableHumanitarianAchievements == false
+                || achievementUnlocks.Any(item => item.achievementDefName == def.defName)) return;
+            achievementUnlocks.Add(new HumanitarianAchievementUnlockRecord { achievementDefName = def.defName,
+                sourceReportId = task.burialTaskId, historicalEventId = instance.eventId,
+                historicalYear = HistoricalCalendar.YearBceAt(instance.scheduledTick), unlockedGameTick = Find.TickManager?.TicksAbs ?? -1 });
+            if (RimHistory.RimHistoryMod.CurrentSettings?.ShowAchievementNotifications != false)
+                Messages.Message("解锁历史人道主义成就：" + def.label, MessageTypeDefOf.PositiveEvent, false);
+        }
+
+        public bool HasBurialMood(string taskId, string pawnId, int atLeastRank) =>
+            settledReliefThoughtKeys.Any(key => key.StartsWith("BurialThought:" + taskId + ":" + pawnId + ":", StringComparison.Ordinal)
+                && int.TryParse(key.Substring(key.LastIndexOf(':') + 1), out int rank) && rank >= atLeastRank);
+
+        public void MarkBurialMood(string taskId, string pawnId, int rank)
+        {
+            if (taskId.NullOrEmpty() || pawnId.NullOrEmpty()) return;
+            string key = "BurialThought:" + taskId + ":" + pawnId + ":" + rank;
+            if (!settledReliefThoughtKeys.Contains(key)) settledReliefThoughtKeys.Add(key);
+        }
+
+        private void EvaluateBurialLifetimeAchievements(HistoricalEventInstance instance, HistoricalBurialTask task)
+        {
+            if (RimHistory.RimHistoryMod.CurrentSettings?.EnableHumanitarianAchievements == false
+                || RimHistory.RimHistoryMod.CurrentSettings?.EnableBurialAchievements == false) return;
+            foreach (HumanitarianAchievementDef achievement in DefDatabase<HumanitarianAchievementDef>.AllDefsListForReading
+                .Where(def => def?.category == "HistoricalBurialLifetime" && def.condition != null))
+                if (!achievementUnlocks.Any(item => item.achievementDefName == achievement.defName)
+                    && ProgressFor(achievement) >= Math.Max(1, achievement.condition.requiredValue))
+                    UnlockBurialAchievement(achievement, task, instance);
+        }
+
         public long GetTotalReputation() => Statistics.totalReputation;
         public HumanitarianLifetimeStatistics GetStatistics() => Statistics;
 
@@ -349,10 +460,15 @@ namespace RimHistory.Core
         public int ProgressFor(HumanitarianAchievementDef def)
         {
             if (def?.condition == null) return 0;
+            if (achievementUnlocks.Any(record => record.achievementDefName == def.defName)) return Math.Max(1, def.condition.requiredValue);
             string type = def.condition.type;
             HumanitarianLifetimeStatistics stats = Statistics;
             switch (type)
             {
+                case "TotalSoldiersBuried": return stats.totalSoldiersBuried;
+                case "DistinctBurialHistoricalStates": return stats.burialHistoricalStateIds.Count;
+                case "DistinctBurialBattles": return stats.successfulBurialBattleIds.Count;
+                case "BurialHistoricalYearSpan": return stats.hasBurialYear ? Math.Abs(stats.latestBurialYear - stats.earliestBurialYear) : 0;
                 case "TotalPatientsSaved": return stats.totalPatientsSuccessfullyEvacuated;
                 case "PatientsSavedInSingleBattle": return stats.bestSingleBattleSuccessfulEvacuations;
                 case "DistinctBattlesWithSuccessfulRelief": return stats.successfulBattleIds.Count;
@@ -516,6 +632,26 @@ namespace RimHistory.Core
             {
                 foreach (HistoricalEventInstance instance in manager.AllInstances)
                 {
+                    HistoricalBurialTask burialTask = instance?.historicalBurial;
+                    if (burialTask != null)
+                    {
+                        foreach (HistoricalBurialRecord burial in burialTask.burialRecords.Where(record => record.eligibleForBurialContribution
+                            && record.hasGrantedBurialContribution))
+                        {
+                            rebuilt.totalSoldiersBuried++;
+                            if (!burial.originalHistoricalStateId.NullOrEmpty() && !rebuilt.burialHistoricalStateIds.Contains(burial.originalHistoricalStateId))
+                                rebuilt.burialHistoricalStateIds.Add(burial.originalHistoricalStateId);
+                        }
+                        if (burialTask.burialRecords.Any(record => record.eligibleForBurialContribution && record.hasGrantedBurialContribution))
+                        {
+                            rebuilt.successfulBurialBattleIds.Add(instance.eventId);
+                            int burialYear = HistoricalCalendar.YearBceAt(instance.scheduledTick);
+                            if (!rebuilt.hasBurialYear) { rebuilt.earliestBurialYear = burialYear; rebuilt.latestBurialYear = burialYear; rebuilt.hasBurialYear = true; }
+                            else { rebuilt.earliestBurialYear = Math.Max(rebuilt.earliestBurialYear, burialYear); rebuilt.latestBurialYear = Math.Min(rebuilt.latestBurialYear, burialYear); }
+                        }
+                        if (burialTask.reportFinalized && !burialTask.burialTaskId.NullOrEmpty())
+                            rebuilt.processedBurialReportIds.Add(burialTask.burialTaskId);
+                    }
                     HistoricalReliefReport report = instance?.humanitarianRelief?.report;
                     if (report == null) continue;
                     HistoricalReliefInstance relief = instance.humanitarianRelief;
@@ -600,7 +736,7 @@ namespace RimHistory.Core
                 .Where(group => group.Count() > 1).Select(group => group.Key).ToList();
             long calculatedReputation = contributions.Sum(record => (long)Math.Max(0, record.reputationAwarded));
             List<string> missingReports = contributions.Select(record => record.sourceReportId).Distinct()
-                .Where(id => FindReport(id) == null).ToList();
+                .Where(id => FindReport(id) == null && FindBurialTask(id) == null).ToList();
             return "声望存档值：" + Statistics.totalReputation + "\n流水合计：" + calculatedReputation
                 + "\n已处理报告：" + Statistics.processedReliefReportIds.Count
                 + "\n重复贡献键：" + duplicateIds.Count + "\n找不到来源报告：" + missingReports.Count;
@@ -703,6 +839,10 @@ namespace RimHistory.Core
         private HistoricalReliefReport FindReport(string reportId) =>
             HistoricalEventManager.Current?.AllInstances.Select(instance => instance?.humanitarianRelief?.report)
                 .FirstOrDefault(report => report?.reliefInstanceId == reportId);
+
+        private static HistoricalBurialTask FindBurialTask(string taskId) =>
+            HistoricalEventManager.Current?.AllInstances.Select(instance => instance?.historicalBurial)
+                .FirstOrDefault(task => task?.burialTaskId == taskId);
 
         private List<string> ResolveBattleSides(string reportId)
         {

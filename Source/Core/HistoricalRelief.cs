@@ -75,6 +75,16 @@ namespace RimHistory.Core
         public string historicalLabelRank;
         public UnityEngine.Color historicalLabelColor = UnityEngine.Color.white;
         public bool hasHistoricalLabelColor;
+        public bool burialCorpseObserved;
+        public bool burialCorpseDestroyed;
+        public string burialCorpseThingId;
+        public bool hasCompletedBurial;
+        public int firstBurialTick = -1;
+        public string firstBurialContributorId;
+        public string firstBurialContributorName;
+        public string firstBurialType;
+        public string burialContainerDefName;
+        public string burialContainerPersistentId;
 
         public void ExposeData()
         {
@@ -100,6 +110,16 @@ namespace RimHistory.Core
             Scribe_Values.Look(ref historicalLabelRank, "historicalLabelRank");
             Scribe_Values.Look(ref historicalLabelColor, "historicalLabelColor", UnityEngine.Color.white);
             Scribe_Values.Look(ref hasHistoricalLabelColor, "hasHistoricalLabelColor", false);
+            Scribe_Values.Look(ref burialCorpseObserved, "burialCorpseObserved", false);
+            Scribe_Values.Look(ref burialCorpseDestroyed, "burialCorpseDestroyed", false);
+            Scribe_Values.Look(ref burialCorpseThingId, "burialCorpseThingId");
+            Scribe_Values.Look(ref hasCompletedBurial, "hasCompletedBurial", false);
+            Scribe_Values.Look(ref firstBurialTick, "firstBurialTick", -1);
+            Scribe_Values.Look(ref firstBurialContributorId, "firstBurialContributorId");
+            Scribe_Values.Look(ref firstBurialContributorName, "firstBurialContributorName");
+            Scribe_Values.Look(ref firstBurialType, "firstBurialType");
+            Scribe_Values.Look(ref burialContainerDefName, "burialContainerDefName");
+            Scribe_Values.Look(ref burialContainerPersistentId, "burialContainerPersistentId");
         }
     }
 
@@ -557,7 +577,8 @@ namespace RimHistory.Core
         public static bool ShouldPreserveEnvironmentalProtection(Pawn pawn) =>
             !TryGetActiveDef(pawn, out HistoricalReliefDef def) || def.preserveEnvironmentalProtection;
 
-        public static bool ShouldRetainMap(int tileId) => HistoricalEventManager.Current?.AllInstances.Any(instance =>
+        public static bool ShouldRetainMap(int tileId) => HistoricalBurialUtility.ShouldRetainMap(tileId)
+            || HistoricalEventManager.Current?.AllInstances.Any(instance =>
         {
             HistoricalReliefInstance relief = instance?.humanitarianRelief;
             return instance?.targetTileId == tileId && relief?.state == HistoricalReliefState.Active

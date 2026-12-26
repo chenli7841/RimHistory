@@ -236,8 +236,16 @@ namespace RimHistory.Core
             "HRS_ReliefLifeContinues" => 2,
             "HRS_ReliefWithoutDistinction" => 3,
             "HRS_ReliefHopeInTroubledTimes" => 4,
+            "HRS_Burial_RestInPeaceMood" => 1,
+            "HRS_Burial_RespectTheDeadMood" => 2,
+            "HRS_Burial_NoSidesMood" => 3,
+            "HRS_Burial_BattlefieldCalmMood" => 4,
+            "HRS_Burial_LifeAndDeathMood" => 5,
             _ => 0
         };
+
+        public static bool IsHumanitarianThought(string defName) => ThoughtRank(defName) > 0;
+        public static int HumanitarianThoughtRank(string defName) => ThoughtRank(defName);
 
         private static HistoricalGratitudeStoryRecord BuildStory(HistoricalEventInstance instance,
             HistoricalReliefInstance relief, HistoricalReliefPatientRecord patient,
