@@ -19,5 +19,14 @@
     <freezeFoodNeed>false</freezeFoodNeed>
     <freezeRestNeed>false</freezeRestNeed>
     <stableBeforeDepartureTicks>2500</stableBeforeDepartureTicks>
+    <taskLabel>战火之后的仁慈</taskLabel>
+    <taskDescription>战争已经结束，但战场上仍有许多尚未死亡的伤员。&#10;他们来自不同的国家，曾经彼此为敌，如今却同样需要医治。&#10;你无法改变这场战争的结果，但仍然可以帮助那些活下来的人。</taskDescription>
+    <criticalBleedRate>0.25</criticalBleedRate>
+    <urgentBleedRate>0.08</urgentBleedRate>
+    <showMedicalResources>true</showMedicalResources>
+    <showFactionBreakdown>true</showFactionBreakdown>
+    <showDoctorContributions>true</showDoctorContributions>
+    <showCriticalPatientAlert>true</showCriticalPatientAlert>
+    <showReliefCompletionLetter>true</showReliefCompletionLetter>
   </RimHistory.Core.HistoricalReliefDef>
 </Defs>

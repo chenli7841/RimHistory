@@ -33,6 +33,15 @@ namespace RimHistory.Core
         public bool freezeFoodNeed;
         public bool freezeRestNeed;
         public int stableBeforeDepartureTicks = 2500;
+        public string taskLabel = "战火之后的仁慈";
+        public string taskDescription = "战争已经结束，但战场上仍有许多尚未死亡的伤员。\n他们来自不同的国家，曾经彼此为敌，如今却同样需要医治。\n你无法改变这场战争的结果，但仍然可以帮助那些活下来的人。";
+        public float criticalBleedRate = 0.25f;
+        public float urgentBleedRate = 0.08f;
+        public bool showMedicalResources = true;
+        public bool showFactionBreakdown = true;
+        public bool showDoctorContributions = true;
+        public bool showCriticalPatientAlert = true;
+        public bool showReliefCompletionLetter = true;
 
         public override IEnumerable<string> ConfigErrors()
         {
@@ -74,6 +83,7 @@ namespace RimHistory.Core
         public bool receivedPlayerTreatment;
         public Pawn firstTreatmentDoctor;
         public List<Pawn> treatmentDoctors = new List<Pawn>();
+        public List<HistoricalReliefDoctorTreatmentRecord> doctorTreatmentRecords = new List<HistoricalReliefDoctorTreatmentRecord>();
         public int effectiveTreatmentCount;
         public int firstTreatmentTick = -1;
         public int lastTreatmentTick = -1;
@@ -89,6 +99,7 @@ namespace RimHistory.Core
             Scribe_Values.Look(ref receivedPlayerTreatment, "receivedPlayerTreatment", false);
             Scribe_References.Look(ref firstTreatmentDoctor, "firstTreatmentDoctor");
             Scribe_Collections.Look(ref treatmentDoctors, "treatmentDoctors", LookMode.Reference);
+            Scribe_Collections.Look(ref doctorTreatmentRecords, "doctorTreatmentRecords", LookMode.Deep);
             Scribe_Values.Look(ref effectiveTreatmentCount, "effectiveTreatmentCount", 0);
             Scribe_Values.Look(ref firstTreatmentTick, "firstTreatmentTick", -1);
             Scribe_Values.Look(ref lastTreatmentTick, "lastTreatmentTick", -1);
@@ -96,7 +107,21 @@ namespace RimHistory.Core
             Scribe_Values.Look(ref stableSinceTick, "stableSinceTick", -1);
             Scribe_Values.Look(ref lastDepartureAttemptTick, "lastDepartureAttemptTick", -1);
             if (Scribe.mode == LoadSaveMode.PostLoadInit)
+            {
                 treatmentDoctors = treatmentDoctors ?? new List<Pawn>();
+                doctorTreatmentRecords = doctorTreatmentRecords ?? new List<HistoricalReliefDoctorTreatmentRecord>();
+            }
+        }
+    }
+
+    public sealed class HistoricalReliefDoctorTreatmentRecord : IExposable
+    {
+        public Pawn doctor;
+        public int effectiveTreatments;
+        public void ExposeData()
+        {
+            Scribe_References.Look(ref doctor, "doctor");
+            Scribe_Values.Look(ref effectiveTreatments, "effectiveTreatments", 0);
         }
     }
 
@@ -110,11 +135,15 @@ namespace RimHistory.Core
         public int endTick = -1;
         public bool startNoticeSent;
         public bool completionNoticeSent;
+        public bool criticalNoticeSent;
+        public bool firstEvacuationNoticeSent;
         public int initialEligiblePatients;
         public int patientsTendedByPlayer;
         public int patientsSuccessfullyEvacuated;
         public int patientsDeceased;
         public int patientsWithdrawn;
+        public int medicineConsumed;
+        public HistoricalReliefReport report;
         public List<HistoricalReliefPatientRecord> patients = new List<HistoricalReliefPatientRecord>();
 
         public void ExposeData()
@@ -127,11 +156,15 @@ namespace RimHistory.Core
             Scribe_Values.Look(ref endTick, "endTick", -1);
             Scribe_Values.Look(ref startNoticeSent, "startNoticeSent", false);
             Scribe_Values.Look(ref completionNoticeSent, "completionNoticeSent", false);
+            Scribe_Values.Look(ref criticalNoticeSent, "criticalNoticeSent", false);
+            Scribe_Values.Look(ref firstEvacuationNoticeSent, "firstEvacuationNoticeSent", false);
             Scribe_Values.Look(ref initialEligiblePatients, "initialEligiblePatients", 0);
             Scribe_Values.Look(ref patientsTendedByPlayer, "patientsTendedByPlayer", 0);
             Scribe_Values.Look(ref patientsSuccessfullyEvacuated, "patientsSuccessfullyEvacuated", 0);
             Scribe_Values.Look(ref patientsDeceased, "patientsDeceased", 0);
             Scribe_Values.Look(ref patientsWithdrawn, "patientsWithdrawn", 0);
+            Scribe_Values.Look(ref medicineConsumed, "medicineConsumed", 0);
+            Scribe_Deep.Look(ref report, "report");
             Scribe_Collections.Look(ref patients, "patients", LookMode.Deep);
             if (Scribe.mode == LoadSaveMode.PostLoadInit)
             {
@@ -141,9 +174,140 @@ namespace RimHistory.Core
         }
     }
 
+    public sealed class HistoricalReliefReport : IExposable
+    {
+        public int version = 1;
+        public string reliefInstanceId;
+        public string historicalEventId;
+        public string eventLabel;
+        public string historicalDate;
+        public string locationLabel;
+        public HistoricalReliefState finalState;
+        public int startTick = -1;
+        public int endTick = -1;
+        public int initialPatients;
+        public int treatedPatients;
+        public int successfullyEvacuatedPatients;
+        public int naturallyEvacuatedPatients;
+        public int deceasedPatients;
+        public int withdrawnPatients;
+        public int unresolvedPatients;
+        public int participatingColonists;
+        public int medicineConsumed;
+        public List<HistoricalReliefFactionReport> factions = new List<HistoricalReliefFactionReport>();
+        public List<HistoricalReliefDoctorReport> doctors = new List<HistoricalReliefDoctorReport>();
+
+        public void ExposeData()
+        {
+            Scribe_Values.Look(ref version, "version", 1);
+            Scribe_Values.Look(ref reliefInstanceId, "reliefInstanceId");
+            Scribe_Values.Look(ref historicalEventId, "historicalEventId");
+            Scribe_Values.Look(ref eventLabel, "eventLabel");
+            Scribe_Values.Look(ref historicalDate, "historicalDate");
+            Scribe_Values.Look(ref locationLabel, "locationLabel");
+            Scribe_Values.Look(ref finalState, "finalState", HistoricalReliefState.Pending);
+            Scribe_Values.Look(ref startTick, "startTick", -1);
+            Scribe_Values.Look(ref endTick, "endTick", -1);
+            Scribe_Values.Look(ref initialPatients, "initialPatients", 0);
+            Scribe_Values.Look(ref treatedPatients, "treatedPatients", 0);
+            Scribe_Values.Look(ref successfullyEvacuatedPatients, "successfullyEvacuatedPatients", 0);
+            Scribe_Values.Look(ref naturallyEvacuatedPatients, "naturallyEvacuatedPatients", 0);
+            Scribe_Values.Look(ref deceasedPatients, "deceasedPatients", 0);
+            Scribe_Values.Look(ref withdrawnPatients, "withdrawnPatients", 0);
+            Scribe_Values.Look(ref unresolvedPatients, "unresolvedPatients", 0);
+            Scribe_Values.Look(ref participatingColonists, "participatingColonists", 0);
+            Scribe_Values.Look(ref medicineConsumed, "medicineConsumed", 0);
+            Scribe_Collections.Look(ref factions, "factions", LookMode.Deep);
+            Scribe_Collections.Look(ref doctors, "doctors", LookMode.Deep);
+            if (Scribe.mode == LoadSaveMode.PostLoadInit)
+            {
+                factions = factions ?? new List<HistoricalReliefFactionReport>();
+                doctors = doctors ?? new List<HistoricalReliefDoctorReport>();
+            }
+        }
+    }
+
+    public sealed class HistoricalReliefFactionReport : IExposable
+    {
+        public Faction originalFaction;
+        public string factionLabel;
+        public int registered;
+        public int treated;
+        public int evacuatedAfterTreatment;
+        public int naturallyEvacuated;
+        public int deceased;
+        public int withdrawn;
+        public int unresolved;
+        public void ExposeData()
+        {
+            Scribe_References.Look(ref originalFaction, "originalFaction");
+            Scribe_Values.Look(ref factionLabel, "factionLabel");
+            Scribe_Values.Look(ref registered, "registered", 0);
+            Scribe_Values.Look(ref treated, "treated", 0);
+            Scribe_Values.Look(ref evacuatedAfterTreatment, "evacuatedAfterTreatment", 0);
+            Scribe_Values.Look(ref naturallyEvacuated, "naturallyEvacuated", 0);
+            Scribe_Values.Look(ref deceased, "deceased", 0);
+            Scribe_Values.Look(ref withdrawn, "withdrawn", 0);
+            Scribe_Values.Look(ref unresolved, "unresolved", 0);
+        }
+    }
+
+    public sealed class HistoricalReliefDoctorReport : IExposable
+    {
+        public Pawn doctor;
+        public int effectiveTreatments;
+        public int differentPatients;
+        public int treatedPatientsEvacuated;
+        public void ExposeData()
+        {
+            Scribe_References.Look(ref doctor, "doctor");
+            Scribe_Values.Look(ref effectiveTreatments, "effectiveTreatments", 0);
+            Scribe_Values.Look(ref differentPatients, "differentPatients", 0);
+            Scribe_Values.Look(ref treatedPatientsEvacuated, "treatedPatientsEvacuated", 0);
+        }
+    }
+
+    public enum HistoricalReliefUrgency { Critical, Urgent, Stable, Recovering, ReadyToDepart, Terminal }
+
+    public sealed class HistoricalReliefPatientView
+    {
+        public HistoricalReliefPatientRecord record;
+        public HistoricalReliefUrgency urgency;
+        public string status;
+        public float bleedRate;
+        public string injurySummary;
+    }
+
+    public sealed class HistoricalReliefViewSnapshot
+    {
+        public int generatedAtTick;
+        public bool mapAvailable;
+        public int initialPatientCount;
+        public int criticalPatientCount;
+        public int urgentPatientCount;
+        public int awaitingPatientCount;
+        public int beingRescuedPatientCount;
+        public int treatingPatientCount;
+        public int recoveringPatientCount;
+        public int departingPatientCount;
+        public int evacuatedPatientCount;
+        public int deceasedPatientCount;
+        public int withdrawnPatientCount;
+        public int unresolvedPatientCount;
+        public int doctorsWithWorkEnabled;
+        public int availableDoctors;
+        public int doctorsTreating;
+        public int medicalBeds;
+        public int occupiedMedicalBeds;
+        public int freeMedicalBeds;
+        public Dictionary<string, int> medicineCounts = new Dictionary<string, int>();
+        public List<HistoricalReliefPatientView> patients = new List<HistoricalReliefPatientView>();
+    }
+
     /// <summary>Persistent HRS records are attached to the existing event instance and roster.</summary>
     public static class HistoricalReliefUtility
     {
+        public static event System.Action<HistoricalReliefReport> ReportFinalized;
         private const int UpdateIntervalTicks = 120;
         private static readonly Dictionary<Pawn, HistoricalBattleParticipantRecord> participantCache =
             new Dictionary<Pawn, HistoricalBattleParticipantRecord>();
@@ -278,6 +442,7 @@ namespace RimHistory.Core
             relief.state = relief.patients.Count == 0
                 ? HistoricalReliefState.Completed : HistoricalReliefState.Active;
             relief.endTick = relief.state == HistoricalReliefState.Completed ? (int)now : -1;
+            if (relief.state == HistoricalReliefState.Completed) FinalizeReport(instance, relief);
             if (!relief.startNoticeSent && relief.patients.Count > 0)
             {
                 Messages.Message("骊山之战已经结束。战场仍有 " + relief.patients.Count
@@ -296,6 +461,15 @@ namespace RimHistory.Core
             {
                 HistoricalReliefInstance relief = instance?.humanitarianRelief;
                 if (relief?.state != HistoricalReliefState.Active) continue;
+                bool mapAvailable = Find.Maps?.Any(map => map?.Tile.Valid == true
+                    && (int)map.Tile == relief.targetTileId) == true;
+                if (!mapAvailable)
+                {
+                    relief.state = HistoricalReliefState.Aborted;
+                    relief.endTick = (int)now;
+                    FinalizeReport(instance, relief);
+                    continue;
+                }
                 HistoricalReliefDef def = instance.Definition?.humanitarianReliefDef;
                 foreach (HistoricalReliefPatientRecord patient in relief.patients.ToList())
                     UpdatePatient(instance, relief, patient, def, (int)now);
@@ -303,12 +477,18 @@ namespace RimHistory.Core
                 {
                     relief.state = HistoricalReliefState.Completed;
                     relief.endTick = (int)now;
-                    if (!relief.completionNoticeSent)
+                    FinalizeReport(instance, relief);
+                }
+                HistoricalReliefDef config = instance.Definition?.humanitarianReliefDef;
+                if (config?.showCriticalPatientAlert == true && !relief.criticalNoticeSent)
+                {
+                    HistoricalReliefViewSnapshot snapshot = BuildSnapshot(instance);
+                    int urgent = (snapshot?.criticalPatientCount ?? 0) + (snapshot?.urgentPatientCount ?? 0);
+                    if (urgent > 0)
                     {
-                        Messages.Message("骊山战后救援阶段已结束。成功撤离 "
-                            + relief.patientsSuccessfullyEvacuated + " 人，死亡 "
-                            + relief.patientsDeceased + " 人。", MessageTypeDefOf.NeutralEvent, false);
-                        relief.completionNoticeSent = true;
+                        Messages.Message("历史伤员需要紧急救治：当前有 " + urgent
+                            + " 名伤员存在较高失血风险。", MessageTypeDefOf.NeutralEvent, false);
+                        relief.criticalNoticeSent = true;
                     }
                 }
             }
@@ -336,6 +516,12 @@ namespace RimHistory.Core
                     {
                         patient.successfullyEvacuated = true;
                         relief.patientsSuccessfullyEvacuated++;
+                        if (!relief.firstEvacuationNoticeSent)
+                        {
+                            Messages.Message("第一名接受你方医疗援助的历史伤员已经成功撤离战场。",
+                                MessageTypeDefOf.NeutralEvent, false);
+                            relief.firstEvacuationNoticeSent = true;
+                        }
                     }
                     SetState(relief, patient, HistoricalReliefPatientState.Evacuated);
                 }
@@ -369,7 +555,9 @@ namespace RimHistory.Core
                 || !map.reachability.CanReach(pawn.Position, exit, PathEndMode.OnCell,
                     TraverseParms.For(pawn, Danger.Some))) return;
             pawn.jobs?.StopAll(false, true);
-            pawn.jobs?.TryTakeOrderedJob(JobMaker.MakeJob(JobDefOf.Goto, exit), JobTag.Misc);
+            Job departureJob = JobMaker.MakeJob(JobDefOf.Goto, exit);
+            departureJob.exitMapOnArrival = true;
+            pawn.jobs?.TryTakeOrderedJob(departureJob, JobTag.Misc);
             patient.state = HistoricalReliefPatientState.Departing;
         }
 
@@ -430,6 +618,15 @@ namespace RimHistory.Core
             }
             record.treatmentDoctors = record.treatmentDoctors ?? new List<Pawn>();
             if (!record.treatmentDoctors.Contains(doctor)) record.treatmentDoctors.Add(doctor);
+            record.doctorTreatmentRecords = record.doctorTreatmentRecords ?? new List<HistoricalReliefDoctorTreatmentRecord>();
+            HistoricalReliefDoctorTreatmentRecord doctorRecord = record.doctorTreatmentRecords
+                .FirstOrDefault(item => item?.doctor == doctor);
+            if (doctorRecord == null)
+            {
+                doctorRecord = new HistoricalReliefDoctorTreatmentRecord { doctor = doctor };
+                record.doctorTreatmentRecords.Add(doctorRecord);
+            }
+            doctorRecord.effectiveTreatments++;
             if (!record.receivedPlayerTreatment)
             {
                 record.receivedPlayerTreatment = true;
@@ -444,6 +641,8 @@ namespace RimHistory.Core
             HistoricalBattleParticipantRecord record = ParticipantFor(pawn);
             if (record != null) record.playerResponsibleForDeath = true;
         }
+
+        public static HistoricalReliefInstance ReliefForPatient(Pawn pawn) => FindRelief(pawn);
 
         public static void RecordDeath(Pawn pawn)
         {
@@ -536,6 +735,201 @@ namespace RimHistory.Core
                 patient.stableSinceTick = patient.stableSinceTick < 0 ? now : patient.stableSinceTick;
                 TryOrderDeparture(pawn, patient, now);
             }
+            FinalizeReport(instance, relief);
+        }
+
+        public static HistoricalReliefReport FinalizeReport(HistoricalEventInstance instance,
+            HistoricalReliefInstance relief)
+        {
+            if (instance == null || relief == null || relief.report != null) return relief?.report;
+            HistoricalReliefReport report = new HistoricalReliefReport
+            {
+                reliefInstanceId = relief.reliefId,
+                historicalEventId = relief.eventId,
+                eventLabel = instance.Definition?.label,
+                historicalDate = HistoricalCalendar.FormatDateTime(instance.scheduledTick),
+                locationLabel = HistoricalEventManager.Current?.GetLocationLabel(instance),
+                finalState = relief.state,
+                startTick = relief.startTick,
+                endTick = relief.endTick,
+                initialPatients = relief.patients?.Count ?? 0
+            };
+            Dictionary<string, HistoricalReliefFactionReport> factions = new Dictionary<string, HistoricalReliefFactionReport>();
+            Dictionary<Pawn, HistoricalReliefDoctorReport> doctors = new Dictionary<Pawn, HistoricalReliefDoctorReport>();
+            foreach (HistoricalReliefPatientRecord patient in relief.patients ?? new List<HistoricalReliefPatientRecord>())
+            {
+                if (patient == null) continue;
+                if (patient.receivedPlayerTreatment) report.treatedPatients++;
+                if (patient.state == HistoricalReliefPatientState.Evacuated)
+                {
+                    if (patient.receivedPlayerTreatment) report.successfullyEvacuatedPatients++;
+                    else report.naturallyEvacuatedPatients++;
+                }
+                else if (patient.state == HistoricalReliefPatientState.Deceased) report.deceasedPatients++;
+                else if (patient.state == HistoricalReliefPatientState.Withdrawn) report.withdrawnPatients++;
+                else if (relief.state == HistoricalReliefState.Closed || relief.state == HistoricalReliefState.Aborted)
+                    report.unresolvedPatients++;
+                Faction faction = patient.originalFaction;
+                string factionKey = faction?.def?.defName ?? "UnknownFaction";
+                if (!factions.TryGetValue(factionKey, out HistoricalReliefFactionReport factionReport))
+                {
+                    factionReport = new HistoricalReliefFactionReport
+                    {
+                        originalFaction = faction,
+                        factionLabel = faction?.Name ?? "未知阵营"
+                    };
+                    factions[factionKey] = factionReport;
+                }
+                factionReport.registered++;
+                if (patient.receivedPlayerTreatment) factionReport.treated++;
+                if (patient.state == HistoricalReliefPatientState.Evacuated)
+                {
+                    if (patient.receivedPlayerTreatment) factionReport.evacuatedAfterTreatment++;
+                    else factionReport.naturallyEvacuated++;
+                }
+                if (patient.state == HistoricalReliefPatientState.Deceased) factionReport.deceased++;
+                if (patient.state == HistoricalReliefPatientState.Withdrawn) factionReport.withdrawn++;
+                if (!IsTerminal(patient.state)) factionReport.unresolved++;
+                foreach (HistoricalReliefDoctorTreatmentRecord contribution in patient.doctorTreatmentRecords
+                    ?? new List<HistoricalReliefDoctorTreatmentRecord>())
+                {
+                    Pawn doctor = contribution?.doctor;
+                    if (doctor == null) continue;
+                    if (!doctors.TryGetValue(doctor, out HistoricalReliefDoctorReport doctorReport))
+                        doctors[doctor] = doctorReport = new HistoricalReliefDoctorReport { doctor = doctor };
+                    doctorReport.differentPatients++;
+                    doctorReport.effectiveTreatments += contribution.effectiveTreatments;
+                    if (patient.state == HistoricalReliefPatientState.Evacuated && patient.receivedPlayerTreatment)
+                        doctorReport.treatedPatientsEvacuated++;
+                }
+            }
+            report.factions = factions.Values.ToList();
+            report.doctors = doctors.Values.ToList();
+            report.participatingColonists = report.doctors.Count;
+            report.medicineConsumed = relief.medicineConsumed;
+            relief.report = report;
+            if (!relief.completionNoticeSent)
+            {
+                if (report.initialPatients == 0)
+                {
+                    relief.completionNoticeSent = true;
+                    return report;
+                }
+                string ending = report.finalState == HistoricalReliefState.Aborted
+                    ? "救援因战场地图已不可用而终止。" : "救援已结束。";
+                string summary = ending + "登记伤员 " + report.initialPatients + " 人，获救并撤离 "
+                    + report.successfullyEvacuatedPatients + " 人，自行康复撤离 " + report.naturallyEvacuatedPatients
+                    + " 人，死亡 " + report.deceasedPatients + " 人，结束时未完成 " + report.unresolvedPatients + " 人。";
+                HistoricalReliefDef config = instance.Definition?.humanitarianReliefDef;
+                if (config?.showReliefCompletionLetter == true)
+                {
+                    ChoiceLetter letter = LetterMaker.MakeLetter(config.taskLabel ?? "战火之后的仁慈", summary,
+                        LetterDefOf.NeutralEvent, (Faction)null, (Quest)null);
+                    Find.LetterStack?.ReceiveLetter(letter);
+                }
+                else Messages.Message(summary, MessageTypeDefOf.NeutralEvent, false);
+                relief.completionNoticeSent = true;
+            }
+            ReportFinalized?.Invoke(report);
+            return report;
+        }
+
+        public static HistoricalReliefViewSnapshot BuildSnapshot(HistoricalEventInstance instance)
+        {
+            HistoricalReliefInstance relief = instance?.humanitarianRelief;
+            if (relief == null) return null;
+            HistoricalReliefDef def = instance.Definition?.humanitarianReliefDef;
+            Map map = Find.Maps?.FirstOrDefault(candidate => candidate?.Tile.Valid == true
+                && (int)candidate.Tile == relief.targetTileId);
+            HistoricalReliefViewSnapshot snapshot = new HistoricalReliefViewSnapshot
+            {
+                generatedAtTick = Find.TickManager?.TicksAbs ?? -1,
+                mapAvailable = map != null,
+                initialPatientCount = relief.initialEligiblePatients
+            };
+            foreach (HistoricalReliefPatientRecord record in relief.patients ?? new List<HistoricalReliefPatientRecord>())
+            {
+                HistoricalReliefPatientView patient = BuildPatientView(record, def);
+                snapshot.patients.Add(patient);
+                switch (patient.urgency)
+                {
+                    case HistoricalReliefUrgency.Critical: snapshot.criticalPatientCount++; break;
+                    case HistoricalReliefUrgency.Urgent: snapshot.urgentPatientCount++; break;
+                }
+                if (record.state == HistoricalReliefPatientState.AwaitingRescue) snapshot.awaitingPatientCount++;
+                if (patient.status == "正在搬运") snapshot.beingRescuedPatientCount++;
+                if (record.state == HistoricalReliefPatientState.ReceivingTreatment) snapshot.treatingPatientCount++;
+                if (record.state == HistoricalReliefPatientState.Recovering) snapshot.recoveringPatientCount++;
+                if (record.state == HistoricalReliefPatientState.ReadyToDepart || record.state == HistoricalReliefPatientState.Departing)
+                    snapshot.departingPatientCount++;
+                if (record.state == HistoricalReliefPatientState.Evacuated) snapshot.evacuatedPatientCount++;
+                if (record.state == HistoricalReliefPatientState.Deceased) snapshot.deceasedPatientCount++;
+                if (record.state == HistoricalReliefPatientState.Withdrawn) snapshot.withdrawnPatientCount++;
+                if (!IsTerminal(record.state)) snapshot.unresolvedPatientCount++;
+            }
+            snapshot.patients = snapshot.patients.OrderBy(patient => patient.urgency)
+                .ThenByDescending(patient => patient.bleedRate)
+                .ThenBy(patient => patient.record?.pawn?.thingIDNumber ?? int.MaxValue).ToList();
+            if (map == null) return snapshot;
+            List<Pawn> doctors = map.mapPawns?.FreeColonistsSpawned?.ToList() ?? new List<Pawn>();
+            foreach (Pawn doctor in doctors)
+            {
+                bool enabled = doctor.workSettings?.WorkIsActive(WorkTypeDefOf.Doctor) == true;
+                if (enabled) snapshot.doctorsWithWorkEnabled++;
+                if (enabled && !doctor.Downed && !doctor.InMentalState && !doctor.Dead && !doctor.Destroyed)
+                    snapshot.availableDoctors++;
+                if (doctor.CurJob?.def?.defName == "TendPatient") snapshot.doctorsTreating++;
+            }
+            List<Building_Bed> beds = map.listerBuildings?.allBuildingsColonist?.OfType<Building_Bed>()
+                .Where(bed => bed != null && bed.Medical).ToList() ?? new List<Building_Bed>();
+            snapshot.medicalBeds = beds.Count;
+            snapshot.occupiedMedicalBeds = beds.Count(bed => bed.CurOccupants?.Any() == true);
+            snapshot.freeMedicalBeds = snapshot.medicalBeds - snapshot.occupiedMedicalBeds;
+            foreach (Thing thing in map.listerThings?.AllThings ?? new List<Thing>())
+            {
+                if (thing?.def?.IsMedicine != true || (thing.Faction != null && thing.Faction.IsPlayer != true)) continue;
+                string label = thing.LabelNoCount;
+                snapshot.medicineCounts[label] = snapshot.medicineCounts.TryGetValue(label, out int count)
+                    ? count + thing.stackCount : thing.stackCount;
+            }
+            return snapshot;
+        }
+
+        private static HistoricalReliefPatientView BuildPatientView(HistoricalReliefPatientRecord record,
+            HistoricalReliefDef def)
+        {
+            Pawn pawn = record?.pawn;
+            float bleedRate = pawn?.health?.hediffSet?.BleedRateTotal ?? 0f;
+            bool terminal = record == null || IsTerminal(record.state) || pawn == null || pawn.Dead || pawn.Destroyed;
+            HistoricalReliefUrgency urgency;
+            if (terminal) urgency = HistoricalReliefUrgency.Terminal;
+            else if (record.state == HistoricalReliefPatientState.ReadyToDepart || record.state == HistoricalReliefPatientState.Departing)
+                urgency = HistoricalReliefUrgency.ReadyToDepart;
+            else if (record.state == HistoricalReliefPatientState.Recovering) urgency = HistoricalReliefUrgency.Recovering;
+            else if (bleedRate >= (def?.criticalBleedRate ?? 0.25f)) urgency = HistoricalReliefUrgency.Critical;
+            else if (bleedRate >= (def?.urgentBleedRate ?? 0.08f)) urgency = HistoricalReliefUrgency.Urgent;
+            else urgency = HistoricalReliefUrgency.Stable;
+            string status = record?.state switch
+            {
+                HistoricalReliefPatientState.AwaitingRescue => "等待救援",
+                HistoricalReliefPatientState.BeingRescued => "正在搬运",
+                HistoricalReliefPatientState.ReceivingTreatment => "接受治疗",
+                HistoricalReliefPatientState.Recovering => "康复中",
+                HistoricalReliefPatientState.ReadyToDepart => "准备撤离",
+                HistoricalReliefPatientState.Departing => "正在撤离",
+                HistoricalReliefPatientState.Evacuated => record.receivedPlayerTreatment ? "获救撤离" : "自行康复撤离",
+                HistoricalReliefPatientState.Deceased => "已死亡",
+                HistoricalReliefPatientState.Withdrawn => "已退出救援",
+                _ => "未知"
+            };
+            if (!terminal && pawn?.ParentHolder is Pawn_CarryTracker) status = "正在搬运";
+            if (terminal && pawn?.Dead == true) status = "已死亡";
+            string injurySummary = pawn == null ? "伤势未知"
+                : (pawn.Downed ? "倒地" : string.Empty)
+                    + (bleedRate > 0f ? (pawn.Downed ? " · " : string.Empty) + "失血 " + bleedRate.ToString("0.00") : string.Empty);
+            if (injurySummary.NullOrEmpty()) injurySummary = "当前无明显失血";
+            return new HistoricalReliefPatientView { record = record, urgency = urgency, status = status,
+                bleedRate = bleedRate, injurySummary = injurySummary };
         }
     }
 
@@ -616,8 +1010,16 @@ namespace RimHistory.Core
     [HarmonyPatch(typeof(TendUtility), "DoTend", new[] { typeof(Pawn), typeof(Pawn), typeof(Medicine) })]
     internal static class HistoricalReliefTendRecordPatch
     {
-        private static void Postfix(Pawn doctor, Pawn patient) =>
+        private static void Prefix(Medicine medicine, out int __state) => __state = medicine?.stackCount ?? 0;
+
+        private static void Postfix(Pawn doctor, Pawn patient, Medicine medicine, int __state)
+        {
             HistoricalReliefUtility.RecordPlayerTreatment(patient, doctor);
+            if (doctor?.Faction?.IsPlayer != true || __state <= 0) return;
+            int remaining = medicine == null || medicine.Destroyed ? 0 : medicine.stackCount;
+            HistoricalReliefInstance relief = HistoricalReliefUtility.ReliefForPatient(patient);
+            if (relief != null) relief.medicineConsumed += System.Math.Max(0, __state - remaining);
+        }
     }
 
     [HarmonyPatch(typeof(MemoryThoughtHandler), "TryGainMemory", new[] { typeof(Thought_Memory), typeof(Pawn) })]
@@ -655,6 +1057,13 @@ namespace RimHistory.Core
                 + " tended=" + relief.patientsTendedByPlayer + " evacuated=" + relief.patientsSuccessfullyEvacuated
                 + " deceased=" + relief.patientsDeceased + " withdrawn=" + relief.patientsWithdrawn
                 + " mapRetained=" + HistoricalReliefUtility.ShouldRetainMap(tileId) + ".");
+            HistoricalReliefViewSnapshot snapshot = HistoricalReliefUtility.BuildSnapshot(instance);
+            if (snapshot != null)
+                Log.Message("[RimHistory] HRS snapshot critical=" + snapshot.criticalPatientCount
+                    + " urgent=" + snapshot.urgentPatientCount + " awaiting=" + snapshot.awaitingPatientCount
+                    + " treating=" + snapshot.treatingPatientCount + " recovering=" + snapshot.recoveringPatientCount
+                    + " departed=" + snapshot.departingPatientCount + " unresolved=" + snapshot.unresolvedPatientCount
+                    + " mapAvailable=" + snapshot.mapAvailable + ".");
         }
 
         [DebugAction("HRS", "Close historical relief")]
@@ -664,6 +1073,28 @@ namespace RimHistory.Core
             HistoricalEventInstance instance = HistoricalEventManager.Current?.AllInstances
                 .FirstOrDefault(item => item?.targetTileId == tileId && item.humanitarianRelief != null);
             HistoricalReliefUtility.Close(instance);
+        }
+
+        [DebugAction("HRS", "Validate historical relief reports")]
+        public static void ValidateHistoricalReliefReports()
+        {
+            int checkedReports = 0;
+            foreach (HistoricalEventInstance instance in HistoricalEventManager.Current?.AllInstances
+                ?? new List<HistoricalEventInstance>())
+            {
+                HistoricalReliefReport report = instance?.humanitarianRelief?.report;
+                if (report == null) continue;
+                checkedReports++;
+                int finalCount = report.successfullyEvacuatedPatients + report.naturallyEvacuatedPatients
+                    + report.deceasedPatients + report.withdrawnPatients + report.unresolvedPatients;
+                bool duplicatePatients = instance.humanitarianRelief.patients
+                    .Where(patient => patient?.pawn != null).GroupBy(patient => patient.pawn).Any(group => group.Count() > 1);
+                bool valid = finalCount == report.initialPatients && !duplicatePatients;
+                Log.Message("[RimHistory] HRS report " + report.reliefInstanceId + " valid=" + valid
+                    + " registered=" + report.initialPatients + " finalCategories=" + finalCount
+                    + " duplicatePatients=" + duplicatePatients + ".");
+            }
+            if (checkedReports == 0) Log.Message("[RimHistory] No finalized HRS reports to validate.");
         }
     }
 }

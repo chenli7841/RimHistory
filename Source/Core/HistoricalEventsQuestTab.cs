@@ -15,10 +15,25 @@ namespace RimHistory.Core
         public bool MainlineSelected;
         public string Search = string.Empty;
         public string SelectedEventId;
+        public bool SelectedRelief;
         public Vector2 ListScroll;
         public Vector2 DetailScroll;
+        public HistoricalReliefViewSnapshot ReliefSnapshot;
+        public string ReliefSnapshotId;
+        public int ReliefSnapshotTick = -1;
+        public Vector2 ReliefPatientScroll;
+        public string ReliefPatientFilter = string.Empty;
+        public int ReliefStatusFilter;
+        public int ReliefFactionFilter;
+        public int ReliefTreatmentFilter = -1;
         public readonly HashSet<TabRecord> WrappedTabs = new HashSet<TabRecord>();
         public TabRecord MainlineTab;
+    }
+
+    internal sealed class HistoricalQuestEntry
+    {
+        public HistoricalEventInstance Instance;
+        public bool Relief;
     }
 
     /// <summary>Adds the historical mainline as a fourth native quest-window tab.</summary>
@@ -102,32 +117,52 @@ namespace RimHistory.Core
             Rect listRect = new Rect(rect.x, searchRect.yMax + 6f, rect.width,
                 Mathf.Max(0f, rect.height - 36f));
 
-            List<HistoricalEventInstance> filtered = events.Where(instance => MatchesSearch(instance, manager,
-                state.Search)).ToList();
-            if (filtered.All(instance => instance.eventId != state.SelectedEventId))
-                state.SelectedEventId = filtered.FirstOrDefault()?.eventId;
+            List<HistoricalQuestEntry> entries = new List<HistoricalQuestEntry>();
+            foreach (HistoricalEventInstance instance in events)
+            {
+                if (MatchesSearch(instance, manager, state.Search))
+                    entries.Add(new HistoricalQuestEntry { Instance = instance });
+                if (instance?.humanitarianRelief != null
+                    && instance.humanitarianRelief.initialEligiblePatients > 0
+                    && MatchesReliefSearch(instance, state.Search))
+                    entries.Add(new HistoricalQuestEntry { Instance = instance, Relief = true });
+            }
+            if (entries.All(entry => entry.Instance?.eventId != state.SelectedEventId
+                || entry.Relief != state.SelectedRelief))
+            {
+                state.SelectedEventId = entries.FirstOrDefault()?.Instance?.eventId;
+                state.SelectedRelief = false;
+            }
 
             float rowHeight = 58f;
-            Rect viewRect = new Rect(0f, 0f, listRect.width - 16f, filtered.Count * rowHeight);
+            Rect viewRect = new Rect(0f, 0f, listRect.width - 16f, entries.Count * rowHeight);
             Widgets.BeginScrollView(listRect, ref state.ListScroll, viewRect);
-            for (int i = 0; i < filtered.Count; i++)
+            for (int i = 0; i < entries.Count; i++)
             {
-                HistoricalEventInstance instance = filtered[i];
+                HistoricalQuestEntry entry = entries[i];
+                HistoricalEventInstance instance = entry.Instance;
                 HistoricalEventDef def = instance.Definition;
                 if (def == null) continue;
                 Rect row = new Rect(0f, i * rowHeight, viewRect.width, rowHeight - 2f);
-                if (instance.eventId == state.SelectedEventId) Widgets.DrawOptionSelected(row);
+                if (instance.eventId == state.SelectedEventId && entry.Relief == state.SelectedRelief) Widgets.DrawOptionSelected(row);
                 else Widgets.DrawHighlightIfMouseover(row);
-                if (Widgets.ButtonInvisible(row)) state.SelectedEventId = instance.eventId;
+                if (Widgets.ButtonInvisible(row))
+                {
+                    state.SelectedEventId = instance.eventId;
+                    state.SelectedRelief = entry.Relief;
+                }
 
                 Text.Font = GameFont.Small;
-                Widgets.Label(new Rect(row.x + 6f, row.y + 4f, row.width - 12f, 24f), def.label);
+                string title = entry.Relief ? instance.Definition?.humanitarianReliefDef?.taskLabel ?? "战火之后的仁慈" : def.label;
+                Widgets.Label(new Rect(row.x + (entry.Relief ? 18f : 6f), row.y + 4f,
+                    row.width - (entry.Relief ? 24f : 12f), 24f), entry.Relief ? "└ " + title : title);
                 Text.Font = GameFont.Tiny;
                 Widgets.Label(new Rect(row.x + 6f, row.y + 29f, row.width - 12f, 21f),
-                    HistoricalCalendar.FormatDateTime(instance.scheduledTick));
+                    entry.Relief ? ReliefEntryStatus(instance) + " · " + HistoricalCalendar.FormatDateTime(instance.scheduledTick)
+                        : HistoricalCalendar.FormatDateTime(instance.scheduledTick));
             }
             Widgets.EndScrollView();
-            if (filtered.Count == 0)
+            if (entries.Count == 0)
             {
                 Text.Font = GameFont.Small;
                 Widgets.Label(new Rect(listRect.x, listRect.y + 42f, listRect.width, 40f),
@@ -144,6 +179,11 @@ namespace RimHistory.Core
             if (instance == null || def == null)
             {
                 Widgets.Label(rect, "从左侧选择一项历史事件，查看详情。");
+                return;
+            }
+            if (state.SelectedRelief && instance.humanitarianRelief != null)
+            {
+                DrawReliefDetails(rect, instance, manager, state);
                 return;
             }
 
@@ -241,6 +281,366 @@ namespace RimHistory.Core
                 + " " + (manager?.GetLocationLabel(instance) ?? string.Empty);
             return haystack.IndexOf(search, StringComparison.CurrentCultureIgnoreCase) >= 0;
         }
+
+        private static bool MatchesReliefSearch(HistoricalEventInstance instance, string search)
+        {
+            if (search.NullOrEmpty()) return true;
+            string label = instance?.Definition?.humanitarianReliefDef?.taskLabel ?? "战火之后的仁慈";
+            string haystack = label + " " + instance?.eventId + " " + instance?.Definition?.label;
+            return haystack.IndexOf(search, StringComparison.CurrentCultureIgnoreCase) >= 0;
+        }
+
+        private static string ReliefEntryStatus(HistoricalEventInstance instance)
+        {
+            switch (instance?.humanitarianRelief?.state)
+            {
+                case HistoricalReliefState.Active: return "救援进行中";
+                case HistoricalReliefState.Completed: return "救援已完成";
+                case HistoricalReliefState.Closed: return "救援已结束";
+                case HistoricalReliefState.Aborted: return "救援已中止";
+                default: return "救援记录";
+            }
+        }
+
+        private static void DrawReliefDetails(Rect rect, HistoricalEventInstance instance,
+            HistoricalEventManager manager, HistoricalEventsQuestTabState state)
+        {
+            HistoricalReliefInstance relief = instance.humanitarianRelief;
+            HistoricalReliefDef def = instance.Definition?.humanitarianReliefDef;
+            int now = Find.TickManager?.TicksAbs ?? 0;
+            if (state.ReliefSnapshot == null || state.ReliefSnapshotId != relief.reliefId
+                || now - state.ReliefSnapshotTick >= 120)
+            {
+                state.ReliefSnapshot = HistoricalReliefUtility.BuildSnapshot(instance);
+                state.ReliefSnapshotId = relief.reliefId;
+                state.ReliefSnapshotTick = now;
+            }
+            HistoricalReliefViewSnapshot snapshot = state.ReliefSnapshot;
+            float width = rect.width - 20f;
+            float y = 0f;
+            float listHeight = Mathf.Clamp(rect.height * 0.40f, 180f, 350f);
+            int factionRows = (relief.patients ?? new List<HistoricalReliefPatientRecord>())
+                .Select(patient => patient?.originalFaction?.Name ?? "未知阵营").Distinct().Count();
+            int doctorRows = relief.report?.doctors?.Count ?? BuildDoctorReports(relief).Count;
+            float estimatedContentHeight = (relief.report != null ? 560f : 980f)
+                + Mathf.Max(40f, Text.CalcHeight(def?.taskDescription ?? string.Empty, width))
+                + (def?.showFactionBreakdown == false ? 0f : factionRows * 23f)
+                + (def?.showDoctorContributions == false ? 0f : doctorRows * 23f);
+            Rect viewRect = new Rect(0f, 0f, width, Mathf.Max(rect.height, estimatedContentHeight));
+            Widgets.BeginScrollView(rect, ref state.DetailScroll, viewRect);
+            Text.Font = GameFont.Medium;
+            Widgets.Label(new Rect(0f, y, width, 36f), def?.taskLabel ?? "战火之后的仁慈");
+            y += 38f;
+            Text.Font = GameFont.Small;
+            Widgets.Label(new Rect(0f, y, width, 24f), (instance.Definition?.label ?? "历史事件")
+                + " · " + HistoricalCalendar.FormatDateTime(instance.scheduledTick));
+            y += 25f;
+            Widgets.Label(new Rect(0f, y, width, 24f), "地点：" + (manager?.GetLocationLabel(instance) ?? "未知"));
+            y += 25f;
+            Widgets.Label(new Rect(0f, y, width, 24f), "救援状态：" + ReliefEntryStatus(instance));
+            y += 25f;
+            if (relief.startTick >= 0)
+            {
+                int duration = Math.Max(0, (relief.endTick >= 0 ? relief.endTick : now) - relief.startTick);
+                Widgets.Label(new Rect(0f, y, width, 24f), "已持续：" + (duration / 60000) + "天 " + ((duration % 60000) / 2500) + "小时");
+                y += 25f;
+            }
+            string description = def?.taskDescription ?? string.Empty;
+            float descHeight = Mathf.Max(40f, Text.CalcHeight(description, width));
+            Widgets.Label(new Rect(0f, y, width, descHeight), description);
+            y += descHeight + 8f;
+
+            if (relief.report != null)
+            {
+                DrawReliefReport(rect, width, ref y, relief.report);
+                Widgets.EndScrollView();
+                Text.Font = GameFont.Small;
+                return;
+            }
+
+            int initial = Math.Max(0, snapshot?.initialPatientCount ?? 0);
+            int treated = relief.patients?.Count(patient => patient?.receivedPlayerTreatment == true) ?? 0;
+            Widgets.Label(new Rect(0f, y, width, 24f), "登记伤员：" + initial + "　急需救治："
+                + ((snapshot?.criticalPatientCount ?? 0) + (snapshot?.urgentPatientCount ?? 0))
+                + "　获救撤离：" + relief.patientsSuccessfullyEvacuated);
+            y += 25f;
+            Widgets.Label(new Rect(0f, y, width, 24f), "已接受治疗：" + treated + "　待处理："
+                + (snapshot?.unresolvedPatientCount ?? 0) + "　死亡：" + (snapshot?.deceasedPatientCount ?? 0));
+            y += 27f;
+            DrawProgressBar(new Rect(0f, y, width, 18f), snapshot);
+            y += 27f;
+
+            if (def?.showFactionBreakdown != false)
+            {
+                Widgets.Label(new Rect(0f, y, width, 24f), "各方伤员");
+                y += 24f;
+                foreach (IGrouping<Faction, HistoricalReliefPatientRecord> group in (relief.patients
+                    ?? new List<HistoricalReliefPatientRecord>()).GroupBy(patient => patient?.originalFaction))
+                {
+                    if (group.Key == null) continue;
+                    int factionTreated = group.Count(patient => patient?.receivedPlayerTreatment == true);
+                    int factionEvacuated = group.Count(patient => patient?.state == HistoricalReliefPatientState.Evacuated
+                        && patient.receivedPlayerTreatment);
+                    int factionDead = group.Count(patient => patient?.state == HistoricalReliefPatientState.Deceased);
+                    int factionAwaiting = group.Count(patient => patient?.state == HistoricalReliefPatientState.AwaitingRescue
+                        || patient?.state == HistoricalReliefPatientState.BeingRescued);
+                    int factionRecovering = group.Count(patient => patient?.state == HistoricalReliefPatientState.Recovering);
+                    int factionNatural = group.Count(patient => patient?.state == HistoricalReliefPatientState.Evacuated
+                        && !patient.receivedPlayerTreatment);
+                    int factionUnresolved = group.Count(patient => patient != null
+                        && patient.state != HistoricalReliefPatientState.Evacuated
+                        && patient.state != HistoricalReliefPatientState.Deceased
+                        && patient.state != HistoricalReliefPatientState.Withdrawn);
+                    Widgets.Label(new Rect(4f, y, width - 4f, 23f), group.Key.Name + "　登记 " + group.Count()
+                        + "　治疗 " + factionTreated + "　待救 " + factionAwaiting + "　康复 " + factionRecovering
+                        + "　获救撤离 " + factionEvacuated + "　自行撤离 " + factionNatural + "　死亡 " + factionDead
+                        + "　未完成 " + factionUnresolved);
+                    y += 23f;
+                }
+            }
+
+            if (def?.showMedicalResources != false)
+            {
+                Widgets.Label(new Rect(0f, y, width, 24f), "医疗资源");
+                y += 24f;
+                if (snapshot?.mapAvailable != true)
+                {
+                    Widgets.Label(new Rect(4f, y, width - 4f, 23f), "战场地图当前不可用，无法读取现场医疗资源。");
+                    y += 25f;
+                }
+                else
+                {
+                Widgets.Label(new Rect(4f, y, width - 4f, 23f), "可工作医生：" + (snapshot?.availableDoctors ?? 0)
+                    + " / 医疗工作已启用：" + (snapshot?.doctorsWithWorkEnabled ?? 0)
+                    + " / 正在治疗：" + (snapshot?.doctorsTreating ?? 0));
+                y += 23f;
+                Widgets.Label(new Rect(4f, y, width - 4f, 23f), "医疗床位：" + (snapshot?.medicalBeds ?? 0)
+                    + "　已占用：" + (snapshot?.occupiedMedicalBeds ?? 0)
+                    + "　空闲：" + (snapshot?.freeMedicalBeds ?? 0));
+                y += 23f;
+                string medicines = snapshot?.medicineCounts?.Count > 0
+                    ? string.Join("，", snapshot.medicineCounts.Select(pair => pair.Key + " " + pair.Value)) : "未发现玩家医药库存";
+                float medicineHeight = Mathf.Max(22f, Text.CalcHeight("医药：" + medicines, width - 4f));
+                Widgets.Label(new Rect(4f, y, width - 4f, medicineHeight), "医药：" + medicines);
+                y += medicineHeight + 4f;
+                }
+            }
+
+            if (def?.showDoctorContributions != false)
+            {
+                List<HistoricalReliefDoctorReport> doctorReports = BuildDoctorReports(relief);
+                if (doctorReports.Count > 0)
+                {
+                    Widgets.Label(new Rect(0f, y, width, 24f), "医疗人员贡献");
+                    y += 24f;
+                    foreach (HistoricalReliefDoctorReport doctor in doctorReports)
+                    {
+                        Widgets.Label(new Rect(4f, y, width - 4f, 23f), doctor.doctor?.LabelShort + "　医疗技能 "
+                            + (doctor.doctor?.skills?.GetSkill(SkillDefOf.Medicine)?.Level ?? 0)
+                            + "　治疗伤员 " + doctor.differentPatients + "　有效治疗 " + doctor.effectiveTreatments);
+                        y += 23f;
+                    }
+                }
+            }
+
+            Widgets.Label(new Rect(0f, y, width, 26f), "伤员列表");
+            y += 27f;
+            state.ReliefPatientFilter = Widgets.TextField(new Rect(0f, y, width, 28f), state.ReliefPatientFilter ?? string.Empty);
+            y += 34f;
+            List<string> factionNames = (relief.patients ?? new List<HistoricalReliefPatientRecord>())
+                .Select(patient => patient?.originalFaction?.Name ?? "未知阵营").Distinct().OrderBy(name => name).ToList();
+            string[] statusOptions = { "全部状态", "急需救治", "等待救援", "正在搬运", "接受治疗", "康复中", "准备撤离", "已获救撤离", "已死亡" };
+            string[] factionOptions = new[] { "全部阵营" }.Concat(factionNames).ToArray();
+            state.ReliefStatusFilter = Mathf.Clamp(state.ReliefStatusFilter, 0, statusOptions.Length - 1);
+            state.ReliefFactionFilter = Mathf.Clamp(state.ReliefFactionFilter, 0, factionOptions.Length - 1);
+            float filterGap = 6f;
+            float statusWidth = Mathf.Min(142f, width * 0.34f);
+            float factionWidth = Mathf.Min(148f, width * 0.34f);
+            if (Widgets.ButtonText(new Rect(0f, y, statusWidth, 28f), statusOptions[state.ReliefStatusFilter]))
+                state.ReliefStatusFilter = (state.ReliefStatusFilter + 1) % statusOptions.Length;
+            if (Widgets.ButtonText(new Rect(statusWidth + filterGap, y, factionWidth, 28f), factionOptions[state.ReliefFactionFilter]))
+                state.ReliefFactionFilter = (state.ReliefFactionFilter + 1) % factionOptions.Length;
+            float treatmentWidth = Mathf.Min(150f, Mathf.Max(80f, width - statusWidth - factionWidth - filterGap * 2f));
+            string treatmentLabel = state.ReliefTreatmentFilter < 0 ? "治疗：全部" : state.ReliefTreatmentFilter == 0
+                ? "尚未治疗" : "已接受治疗";
+            if (Widgets.ButtonText(new Rect(width - treatmentWidth, y, treatmentWidth, 28f), treatmentLabel))
+                state.ReliefTreatmentFilter = (state.ReliefTreatmentFilter + 2) % 3 - 1;
+            y += 34f;
+            Rect patientListRect = new Rect(0f, y, width, listHeight);
+            List<HistoricalReliefPatientView> patients = (snapshot?.patients ?? new List<HistoricalReliefPatientView>())
+                .Where(patient => MatchesPatientFilter(patient, state.ReliefPatientFilter, statusOptions[state.ReliefStatusFilter],
+                    state.ReliefFactionFilter == 0 ? null : factionOptions[state.ReliefFactionFilter], state.ReliefTreatmentFilter)).ToList();
+            float rowHeight = 58f;
+            Rect patientViewRect = new Rect(0f, 0f, Mathf.Max(1f, width - 16f), patients.Count * rowHeight);
+            Widgets.BeginScrollView(patientListRect, ref state.ReliefPatientScroll, patientViewRect);
+            int firstRow = Mathf.Clamp(Mathf.FloorToInt(state.ReliefPatientScroll.y / rowHeight), 0, Math.Max(0, patients.Count - 1));
+            int visibleRows = Mathf.CeilToInt(listHeight / rowHeight) + 1;
+            for (int i = firstRow; i < Mathf.Min(patients.Count, firstRow + visibleRows); i++)
+            {
+                HistoricalReliefPatientView patientView = patients[i];
+                HistoricalReliefPatientRecord patient = patientView.record;
+                Rect row = new Rect(0f, i * rowHeight, patientViewRect.width, rowHeight - 2f);
+                Widgets.DrawLightHighlight(row);
+                string name = patient?.pawn?.LabelShort ?? "历史伤员（身份记录保留）";
+                if (patient?.pawn != null)
+                    Widgets.ThingIcon(new Rect(row.x + 2f, row.y + 7f, 36f, 36f), patient.pawn,
+                        1f, Rot4.South, false, 1f, false);
+                Widgets.Label(new Rect(row.x + 42f, row.y + 2f, row.width - 122f, 22f), name + " · "
+                    + (patient?.originalFaction?.Name ?? "未知阵营"));
+                Widgets.Label(new Rect(row.x + 42f, row.y + 24f, row.width - 122f, 30f),
+                    UrgencyLabel(patientView.urgency) + " · " + patientView.status + " · " + patientView.injurySummary);
+                Pawn pawn = patient?.pawn;
+                Thing locationTarget = pawn;
+                if (pawn?.Spawned != true && pawn?.ParentHolder is Pawn_CarryTracker carryTracker)
+                    locationTarget = carryTracker.ParentHolder as Thing;
+                if (locationTarget?.Spawned == true && locationTarget.Map != null
+                    && Widgets.ButtonText(new Rect(row.xMax - 74f, row.y + 12f, 68f, 28f), "定位"))
+                    CameraJumper.TryJumpAndSelect(new GlobalTargetInfo(locationTarget), CameraJumper.MovementMode.Pan);
+            }
+            Widgets.EndScrollView();
+            y += listHeight + 8f;
+            if (relief.state == HistoricalReliefState.Active
+                && Widgets.ButtonText(new Rect(0f, y, width, 34f), "结束本次救援"))
+            {
+                string message = "当前仍有 " + (snapshot?.unresolvedPatientCount ?? 0)
+                    + " 名伤员尚未完成救援。\n\n结束本次救援不会影响历史事件的既定结果，但将停止记录新的救援贡献。\n\n是否结束本次救援？";
+                Find.WindowStack.Add(Dialog_MessageBox.CreateConfirmation(message,
+                    () => HistoricalReliefUtility.Close(instance), destructive: true));
+            }
+            Widgets.EndScrollView();
+            Text.Font = GameFont.Small;
+        }
+
+        private static bool MatchesPatientFilter(HistoricalReliefPatientView patient, string filter, string statusFilter,
+            string factionFilter, int treatmentFilter)
+        {
+            if (patient?.record == null) return false;
+            bool critical = patient.urgency == HistoricalReliefUrgency.Critical || patient.urgency == HistoricalReliefUrgency.Urgent;
+            bool statusMatches = statusFilter == "全部状态"
+                || statusFilter == "急需救治" && critical
+                || statusFilter == "等待救援" && patient.record.state == HistoricalReliefPatientState.AwaitingRescue
+                || statusFilter == "正在搬运" && patient.status == "正在搬运"
+                || statusFilter == "接受治疗" && patient.record.state == HistoricalReliefPatientState.ReceivingTreatment
+                || statusFilter == "康复中" && patient.record.state == HistoricalReliefPatientState.Recovering
+                || statusFilter == "准备撤离" && (patient.record.state == HistoricalReliefPatientState.ReadyToDepart
+                    || patient.record.state == HistoricalReliefPatientState.Departing)
+                || statusFilter == "已获救撤离" && patient.record.state == HistoricalReliefPatientState.Evacuated
+                || statusFilter == "已死亡" && patient.record.state == HistoricalReliefPatientState.Deceased;
+            if (!statusMatches || (factionFilter != null && (patient.record.originalFaction?.Name ?? "未知阵营") != factionFilter)
+                || (treatmentFilter == 0 && patient.record.receivedPlayerTreatment)
+                || (treatmentFilter == 1 && !patient.record.receivedPlayerTreatment)) return false;
+            if (filter.NullOrEmpty()) return true;
+            string haystack = (patient.record?.pawn?.LabelShort ?? "") + " "
+                + (patient.record?.originalFaction?.Name ?? "") + " " + patient.status + " " + patient.injurySummary;
+            return haystack.IndexOf(filter, StringComparison.CurrentCultureIgnoreCase) >= 0;
+        }
+
+        private static string UrgencyLabel(HistoricalReliefUrgency urgency)
+        {
+            switch (urgency)
+            {
+                case HistoricalReliefUrgency.Critical: return "急需救治";
+                case HistoricalReliefUrgency.Urgent: return "需要尽快治疗";
+                case HistoricalReliefUrgency.Stable: return "稳定";
+                case HistoricalReliefUrgency.Recovering: return "康复中";
+                case HistoricalReliefUrgency.ReadyToDepart: return "准备撤离";
+                default: return "已结束";
+            }
+        }
+
+        private static void DrawProgressBar(Rect rect, HistoricalReliefViewSnapshot snapshot)
+        {
+            Widgets.DrawBoxSolid(rect, new Color(0.13f, 0.14f, 0.15f));
+            if (snapshot == null || snapshot.initialPatientCount <= 0) return;
+            int critical = snapshot.patients.Count(patient => (patient.urgency == HistoricalReliefUrgency.Critical
+                || patient.urgency == HistoricalReliefUrgency.Urgent)
+                && patient.record?.state != HistoricalReliefPatientState.ReceivingTreatment
+                && patient.record?.state != HistoricalReliefPatientState.ReadyToDepart
+                && patient.record?.state != HistoricalReliefPatientState.Departing
+                && patient.record?.state != HistoricalReliefPatientState.Evacuated
+                && patient.record?.state != HistoricalReliefPatientState.Deceased
+                && patient.record?.state != HistoricalReliefPatientState.Withdrawn);
+            int[] segments = { snapshot.evacuatedPatientCount, snapshot.departingPatientCount,
+                snapshot.treatingPatientCount, critical,
+                Math.Max(0, snapshot.initialPatientCount - snapshot.evacuatedPatientCount
+                    - snapshot.departingPatientCount - snapshot.treatingPatientCount - critical) };
+            Color[] colors = { new Color(0.28f, 0.62f, 0.39f), new Color(0.37f, 0.65f, 0.75f),
+                new Color(0.83f, 0.67f, 0.26f), new Color(0.75f, 0.28f, 0.25f),
+                new Color(0.40f, 0.41f, 0.43f) };
+            float x = rect.x;
+            for (int i = 0; i < segments.Length; i++)
+            {
+                float segmentWidth = i == segments.Length - 1
+                    ? Mathf.Max(0f, rect.xMax - x)
+                    : rect.width * segments[i] / snapshot.initialPatientCount;
+                if (segmentWidth <= 0f) continue;
+                Widgets.DrawBoxSolid(new Rect(x, rect.y, segmentWidth, rect.height), colors[i]);
+                x += segmentWidth;
+            }
+        }
+
+        private static List<HistoricalReliefDoctorReport> BuildDoctorReports(HistoricalReliefInstance relief)
+        {
+            Dictionary<Pawn, HistoricalReliefDoctorReport> reports = new Dictionary<Pawn, HistoricalReliefDoctorReport>();
+            foreach (HistoricalReliefPatientRecord patient in relief?.patients ?? new List<HistoricalReliefPatientRecord>())
+            foreach (HistoricalReliefDoctorTreatmentRecord contribution in patient?.doctorTreatmentRecords
+                ?? new List<HistoricalReliefDoctorTreatmentRecord>())
+            {
+                Pawn doctor = contribution?.doctor;
+                if (doctor == null) continue;
+                if (!reports.TryGetValue(doctor, out HistoricalReliefDoctorReport report))
+                    reports[doctor] = report = new HistoricalReliefDoctorReport { doctor = doctor };
+                report.differentPatients++;
+                report.effectiveTreatments += contribution.effectiveTreatments;
+                if (patient.state == HistoricalReliefPatientState.Evacuated && patient.receivedPlayerTreatment)
+                    report.treatedPatientsEvacuated++;
+            }
+            return reports.Values.OrderByDescending(report => report.differentPatients).ToList();
+        }
+
+        private static void DrawReliefReport(Rect rect, float width, ref float y, HistoricalReliefReport report)
+        {
+            Widgets.Label(new Rect(0f, y, width, 28f), "救援成果报告 · " + ReliefEntryStatusFromReport(report.finalState));
+            y += 34f;
+            Widgets.Label(new Rect(0f, y, width, 24f), "所属历史事件：" + (report.eventLabel ?? report.historicalEventId)); y += 25f;
+            Widgets.Label(new Rect(0f, y, width, 24f), "地点：" + (report.locationLabel ?? "未知")); y += 25f;
+            Widgets.Label(new Rect(0f, y, width, 24f), "登记伤员：" + report.initialPatients
+                + "　接受玩家治疗：" + report.treatedPatients); y += 25f;
+            Widgets.Label(new Rect(0f, y, width, 24f), "获救并撤离：" + report.successfullyEvacuatedPatients
+                + "　自行康复撤离：" + report.naturallyEvacuatedPatients); y += 25f;
+            Widgets.Label(new Rect(0f, y, width, 24f), "死亡：" + report.deceasedPatients
+                + "　退出救援：" + report.withdrawnPatients + "　结束时未完成：" + report.unresolvedPatients); y += 30f;
+            Widgets.Label(new Rect(0f, y, width, 24f), "参与救援殖民者：" + report.participatingColonists
+                + "　记录消耗医药：" + report.medicineConsumed); y += 27f;
+            string narrative = report.successfullyEvacuatedPatients > 0
+                ? "这场战争的历史结果已经无法改变。但有 " + report.successfullyEvacuatedPatients
+                    + " 名伤员接受了你们的医疗援助，并最终得以离开战场。"
+                : report.treatedPatients > 0 ? "虽然本次救援未能使伤员在结算前成功撤离，但你们仍曾为伤者提供医疗援助。"
+                    : "本次战后救援已经结束。历史将继续向前。";
+            Widgets.Label(new Rect(0f, y, width, Mathf.Max(50f, Text.CalcHeight(narrative, width))), narrative);
+            y += Mathf.Max(56f, Text.CalcHeight(narrative, width) + 6f);
+            foreach (HistoricalReliefFactionReport faction in report.factions ?? new List<HistoricalReliefFactionReport>())
+            {
+                Widgets.Label(new Rect(0f, y, width, 23f), (faction.factionLabel ?? "未知阵营") + "　登记 "
+                    + faction.registered + "　治疗 " + faction.treated + "　获救 " + faction.evacuatedAfterTreatment
+                    + "　自行撤离 " + faction.naturallyEvacuated + "　死亡 " + faction.deceased
+                    + "　退出 " + faction.withdrawn + "　未完成 " + faction.unresolved);
+                y += 23f;
+            }
+            Widgets.Label(new Rect(0f, y, width, 28f), "救援持续：" + Math.Max(0, report.endTick - report.startTick) / 60000
+                + "天 " + (Math.Max(0, report.endTick - report.startTick) % 60000) / 2500 + "小时");
+            y += 30f;
+            foreach (HistoricalReliefDoctorReport doctor in report.doctors ?? new List<HistoricalReliefDoctorReport>())
+            {
+                Widgets.Label(new Rect(0f, y, width, 23f), doctor.doctor?.LabelShort + "　治疗 "
+                    + doctor.differentPatients + " 人　有效治疗 " + doctor.effectiveTreatments + " 次　参与获救撤离 "
+                    + doctor.treatedPatientsEvacuated + " 人");
+                y += 23f;
+            }
+        }
+
+        private static string ReliefEntryStatusFromReport(HistoricalReliefState state) =>
+            state == HistoricalReliefState.Completed ? "救援已完成" : state == HistoricalReliefState.Aborted ? "救援已中止" : "救援已结束";
 
         private static string StatusLabel(HistoricalEventInstance instance)
         {
