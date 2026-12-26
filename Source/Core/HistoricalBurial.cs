@@ -325,6 +325,7 @@ namespace RimHistory.Core
                 || !(container is Building_Grave) || hauler?.Faction?.IsPlayer != true || !hauler.IsColonist) return;
             HistoricalEventInstance instance = FindInstance(corpse.InnerPawn);
             HistoricalBattleParticipantRecord participant = HistoricalReliefUtility.ParticipantFor(corpse.InnerPawn);
+            HistoricalCeremonialBurialService.NotifyBasicBurial(instance, participant, corpse, hauler, container);
             HistoricalBurialDef def = instance?.Definition?.humanitarianBurialDef;
             bool sarcophagus = container is Building_Sarcophagus;
             if (!Enabled(def) || instance == null || participant == null

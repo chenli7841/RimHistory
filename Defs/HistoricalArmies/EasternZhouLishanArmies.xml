@@ -300,7 +300,7 @@
     <labelPolicy>Important</labelPolicy><labelRank>Royal</labelRank><labelColor>(0.953, 0.831, 0.541)</labelColor><hasLabelColor>true</hasLabelColor>
     <eligibleForCeremonialBurial>true</eligibleForCeremonialBurial>
     <burialRank>Royal</burialRank>
-    <burialProfileId>HistoricalBurial_Royal</burialProfileId>
+    <burialProfileId>HistoricalCeremonialBurialProfile_Royal</burialProfileId>
     <equipment>
       <li><thingDef>MeleeWeapon_Gladius</thingDef><stuffDef>HR_HistoricalBronze</stuffDef><slot>Weapon</slot></li>
       <li><thingDef>Apparel_PlateArmor</thingDef><stuffDef>HR_HistoricalBronze</stuffDef><slot>Apparel</slot></li>
@@ -336,7 +336,7 @@
     <labelPolicy>Important</labelPolicy><labelRank>FeudalLord</labelRank><labelColor>(0.757, 0.867, 0.906)</labelColor><hasLabelColor>true</hasLabelColor>
     <eligibleForCeremonialBurial>true</eligibleForCeremonialBurial>
     <burialRank>FeudalLord</burialRank>
-    <burialProfileId>HistoricalBurial_FeudalLord</burialProfileId>
+    <burialProfileId>HistoricalCeremonialBurialProfile_FeudalLord</burialProfileId>
     <skills>
       <li><skillDef>Melee</skillDef><level>18</level></li>
       <li><skillDef>Shooting</skillDef><level>15</level></li>

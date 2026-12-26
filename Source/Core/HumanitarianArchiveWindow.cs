@@ -1,5 +1,6 @@
 using LudeonTK;
 using RimWorld;
+using RimWorld.Planet;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -50,7 +51,7 @@ namespace RimHistory.Core
                 previewMode ? "人道主义档案（模拟预览）" : "人道主义档案");
             Text.Font = GameFont.Small;
             Rect tabRect = new Rect(12f, 42f, inRect.width - 24f, 34f);
-            string[] tabs = { "总览", "历史救援记录", "永久成就", "贡献流水", "获救者故事", "历代医者", "战后安葬" };
+            string[] tabs = { "总览", "历史救援记录", "永久成就", "贡献流水", "获救者故事", "历代医者", "战后安葬", "重要人物礼葬" };
             float tabWidth = tabRect.width / tabs.Length;
             for (int i = 0; i < tabs.Length; i++)
             {
@@ -78,7 +79,36 @@ namespace RimHistory.Core
                 case 4: DrawGratitudeStories(pageRect, legacy); break;
                 case 5: DrawMedicalCareers(pageRect, legacy); break;
                 case 6: DrawBurialHistory(pageRect, legacy); break;
+                case 7: DrawCeremonialBurials(pageRect); break;
             }
+        }
+
+        private void DrawCeremonialBurials(Rect rect)
+        {
+            List<HistoricalCeremonialBurialRecord> records = WorldComponent_HistoricalCeremonialBurials.Current?.records
+                ?.OrderByDescending(record => record.completedGameTick).ToList() ?? new List<HistoricalCeremonialBurialRecord>();
+            Rect view = new Rect(0f, 0f, rect.width - 20f, Math.Max(rect.height, records.Count * 100f + 30f));
+            Widgets.BeginScrollView(rect, ref contentScroll, view);
+            float y = 0f;
+            if (records.Count == 0) Widgets.Label(new Rect(8f, 8f, view.width - 16f, 30f), "尚无已完成的重要历史人物礼葬记录。");
+            foreach (HistoricalCeremonialBurialRecord record in records)
+            {
+                Rect card = new Rect(6f, y, view.width - 12f, 90f);
+                Widgets.DrawMenuSection(card);
+                Widgets.Label(new Rect(card.x + 10f, card.y + 6f, card.width - 20f, 26f), record.historicalCharacterNameSnapshot ?? record.historicalCharacterId);
+                Widgets.Label(new Rect(card.x + 10f, card.y + 33f, card.width - 140f, 48f),
+                    "历史年份：公元前" + record.historicalYear + "年　礼葬等级：" + record.burialRank
+                    + "\n主石棺：" + record.mainSarcophagusQuality + "　材料：" + record.mainSarcophagusStuff
+                    + "　累计礼葬声望：" + record.reputationAwarded);
+                bool mapAvailable = record.worldTileId >= 0 && (Find.Maps?.Any(map => map?.Tile.Valid == true
+                    && (int)map.Tile == record.worldTileId) == true);
+                if (mapAvailable && Find.World?.grid != null
+                    && record.worldTileId < Find.World.grid.TilesCount
+                    && Widgets.ButtonText(new Rect(card.xMax - 122f, card.y + 28f, 112f, 30f), "定位陵寝"))
+                    CameraJumper.TryJump(new PlanetTile(record.worldTileId), CameraJumper.MovementMode.Pan);
+                y += 98f;
+            }
+            Widgets.EndScrollView();
         }
 
         private void DrawBurialHistory(Rect rect, WorldComponent_HumanitarianLegacy legacy)

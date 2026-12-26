@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+  <ThoughtDef><defName>HRS_Ceremonial_CommanderMood</defName><thoughtClass>Thought_Memory</thoughtClass><durationDays>8</durationDays><stackLimit>1</stackLimit><stages><li><label>最后的敬意</label><description>我亲自安葬了一位历史人物。</description><baseMoodEffect>5</baseMoodEffect></li></stages></ThoughtDef>
+  <ThoughtDef><defName>HRS_Ceremonial_FeudalLordMood</defName><thoughtClass>Thought_Memory</thoughtClass><durationDays>12</durationDays><stackLimit>1</stackLimit><stages><li><label>乱世中的尊严</label><description>我亲自安葬了一位诸侯。</description><baseMoodEffect>8</baseMoodEffect></li></stages></ThoughtDef>
+  <ThoughtDef><defName>HRS_Ceremonial_RoyalMood</defName><thoughtClass>Thought_Memory</thoughtClass><durationDays>20</durationDays><stackLimit>1</stackLimit><stages><li><label>不以成败论尊严</label><description>我亲自安葬了一位君王。</description><baseMoodEffect>12</baseMoodEffect></li></stages></ThoughtDef>
+</Defs>

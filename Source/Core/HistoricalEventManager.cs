@@ -36,6 +36,7 @@ namespace RimHistory.Core
         public List<HistoricalBattleParticipantRecord> historicalBattleParticipants = new List<HistoricalBattleParticipantRecord>();
         public HistoricalReliefInstance humanitarianRelief;
         public HistoricalBurialTask historicalBurial;
+        public List<HistoricalCeremonialBurialTask> ceremonialBurials = new List<HistoricalCeremonialBurialTask>();
         public List<string> historicalExecutionTargetsStarted = new List<string>();
         public List<Pawn> initialNeedProtectionAppliedPawns = new List<Pawn>();
         public List<HistoricalArmyRuntime> armies = new List<HistoricalArmyRuntime>();
@@ -75,6 +76,7 @@ namespace RimHistory.Core
             Scribe_Collections.Look(ref historicalBattleParticipants, "historicalBattleParticipants", LookMode.Deep);
             Scribe_Deep.Look(ref humanitarianRelief, "humanitarianRelief");
             Scribe_Deep.Look(ref historicalBurial, "historicalBurial");
+            Scribe_Collections.Look(ref ceremonialBurials, "historicalCeremonialBurials", LookMode.Deep);
             Scribe_Collections.Look(ref historicalExecutionTargetsStarted, "historicalExecutionTargetsStarted", LookMode.Value);
             Scribe_Collections.Look(ref initialNeedProtectionAppliedPawns, "initialNeedProtectionAppliedPawns", LookMode.Reference);
             Scribe_Collections.Look(ref armies, "historicalArmies", LookMode.Deep);
@@ -88,6 +90,8 @@ namespace RimHistory.Core
                 historicalArmyPawns = historicalArmyPawns ?? new List<Pawn>();
                 historicalBattleParticipants = historicalBattleParticipants ?? new List<HistoricalBattleParticipantRecord>();
                 historicalBattleParticipants.RemoveAll(record => record == null || record.pawn == null);
+                ceremonialBurials = ceremonialBurials ?? new List<HistoricalCeremonialBurialTask>();
+                ceremonialBurials.RemoveAll(task => task == null || task.taskId.NullOrEmpty());
                 historicalExecutionTargetsStarted = historicalExecutionTargetsStarted ?? new List<string>();
                 initialNeedProtectionAppliedPawns = initialNeedProtectionAppliedPawns ?? new List<Pawn>();
                 historicalArmyFactions.RemoveAll(faction => faction == null);

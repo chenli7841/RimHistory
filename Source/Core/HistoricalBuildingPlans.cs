@@ -314,9 +314,11 @@ namespace RimHistory.Core
         private static bool Place(HistoricalBuildingPlanInstance instance, Map map, IntVec3 center, Rot4 rotation)
         {
             if (!PlacementValid(instance, map, center, rotation)) return false;
+            MonumentMarker previousMarker = MarkerFor(instance);
             MonumentMarker marker = MakeMarker(instance, rotation);
             if (marker == null) return false;
             GenSpawn.Spawn(marker, center, map, Rot4.North, WipeMode.Vanish);
+            if (previousMarker != null && previousMarker != marker) previousMarker.Destroy(DestroyMode.Vanish);
             instance.anchorCell = center; instance.rotation = rotation; instance.mapUniqueId = map.uniqueID;
             instance.targetTileId = map.Tile.Valid ? (int)map.Tile : -1; instance.markerThingId = marker.ThingID;
             instance.state = HistoricalBuildingPlanState.Placed;

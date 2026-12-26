@@ -56,6 +56,7 @@ namespace RimHistory.Core
         public string historicalEventId;
         public string historicalBattleId;
         public string battleInstanceId;
+        public string historicalCharacterId;
         public HumanitarianContributionType contributionType;
         public int historicalYear;
         public int recordedGameTick;
@@ -73,6 +74,7 @@ namespace RimHistory.Core
             Scribe_Values.Look(ref historicalEventId, "historicalEventId");
             Scribe_Values.Look(ref historicalBattleId, "historicalBattleId");
             Scribe_Values.Look(ref battleInstanceId, "battleInstanceId");
+            Scribe_Values.Look(ref historicalCharacterId, "historicalCharacterId");
             Scribe_Values.Look(ref contributionType, "contributionType", HumanitarianContributionType.HistoricalPatientEvacuated);
             Scribe_Values.Look(ref historicalYear, "historicalYear", 0);
             Scribe_Values.Look(ref recordedGameTick, "recordedGameTick", -1);
@@ -400,6 +402,95 @@ namespace RimHistory.Core
                 recordedGameTick = Find.TickManager?.TicksAbs ?? -1, quantity = 1, reputationAwarded = reward,
                 targetTileId = instance.targetTileId, descriptionKey = suffix });
             Statistics.totalReputation += reward;
+        }
+
+        public int RegisterHistoricalPersonBurial(HistoricalEventInstance instance, HistoricalBattleParticipantRecord participant,
+            int requestedReward, string sourceId)
+        {
+            if (instance == null || participant == null || participant.historicalCharacterId.NullOrEmpty()
+                || participant.playerResponsibleForDeath || sourceId.NullOrEmpty()) return 0;
+            string id = "HistoricalPersonBurial:" + participant.historicalCharacterId;
+            HumanitarianContributionRecord existing = contributions.FirstOrDefault(item => item.contributionId == id);
+            if (existing != null) return existing.reputationAwarded;
+            bool enabled = RimHistory.RimHistoryMod.CurrentSettings?.EnableHumanitarianReputation != false
+                && RimHistory.RimHistoryMod.CurrentSettings?.EnableBurialReputation != false;
+            int reward = enabled ? Math.Max(0, requestedReward) : 0;
+            contributions.Add(new HumanitarianContributionRecord
+            {
+                contributionId = id, sourceReportId = sourceId, historicalEventId = instance.eventId,
+                historicalBattleId = instance.eventId, battleInstanceId = instance.eventId + ":" + instance.targetTileId,
+                historicalCharacterId = participant.historicalCharacterId, contributionType = HumanitarianContributionType.HistoricalPersonBuried,
+                historicalYear = HistoricalCalendar.YearBceAt(instance.scheduledTick), recordedGameTick = Find.TickManager?.TicksAbs ?? -1,
+                quantity = 1, reputationAwarded = reward, targetTileId = instance.targetTileId,
+                descriptionKey = "HistoricalPersonBuried", historicalStateIds = new List<string> { participant.originalHistoricalStateId }
+            });
+            Statistics.totalReputation += reward;
+            return reward;
+        }
+
+        public int RegisterCeremonialBurial(HistoricalEventInstance instance, HistoricalCeremonialBurialTask task,
+            HistoricalCeremonialBurialDef def, HistoricalBurialRank rank, int cumulativeTarget)
+        {
+            if (instance == null || task == null || def == null || task.historicalCharacterId.NullOrEmpty()
+                || HistoricalReliefUtility.ParticipantFor(task.targetPawn)?.playerResponsibleForDeath == true) return 0;
+            string id = "CeremonialBurial:" + task.historicalCharacterId;
+            HumanitarianContributionRecord existing = contributions.FirstOrDefault(item => item.contributionId == id);
+            if (existing != null) return existing.reputationAwarded;
+            int previouslyAwarded = contributions.Where(item => item.historicalCharacterId == task.historicalCharacterId
+                && (item.contributionType == HumanitarianContributionType.HistoricalPersonBuried
+                    || item.contributionType == HumanitarianContributionType.CeremonialBurialCompleted)).Sum(item => item.reputationAwarded);
+            bool enabled = RimHistory.RimHistoryMod.CurrentSettings?.EnableHumanitarianReputation != false
+                && RimHistory.RimHistoryMod.CurrentSettings?.EnableBurialReputation != false;
+            int requested = Math.Max(0, cumulativeTarget - previouslyAwarded);
+            int reward = enabled ? requested : 0;
+            contributions.Add(new HumanitarianContributionRecord
+            {
+                contributionId = id, sourceReportId = task.taskId, historicalEventId = instance.eventId,
+                historicalBattleId = instance.eventId, battleInstanceId = task.battleInstanceId,
+                historicalCharacterId = task.historicalCharacterId, contributionType = HumanitarianContributionType.CeremonialBurialCompleted,
+                historicalYear = task.historicalYear, recordedGameTick = Find.TickManager?.TicksAbs ?? -1,
+                quantity = 1, reputationAwarded = reward, targetTileId = task.tileId,
+                descriptionKey = def.defName + ":" + rank, historicalStateIds = new List<string> { task.originalHistoricalStateId }
+            });
+            Statistics.totalReputation += reward;
+            return reward;
+        }
+
+        public int HistoricalPersonBurialReputation(string historicalCharacterId) => contributions
+            .Where(item => item.historicalCharacterId == historicalCharacterId
+                && (item.contributionType == HumanitarianContributionType.HistoricalPersonBuried
+                    || item.contributionType == HumanitarianContributionType.CeremonialBurialCompleted))
+            .Sum(item => item.reputationAwarded);
+
+        public void RegisterCeremonialCombination(HistoricalEventInstance instance, string uniqueContributionId, int requestedReward)
+        {
+            if (instance == null || uniqueContributionId.NullOrEmpty() || contributions.Any(item => item.contributionId == uniqueContributionId)) return;
+            bool enabled = RimHistory.RimHistoryMod.CurrentSettings?.EnableHumanitarianReputation != false
+                && RimHistory.RimHistoryMod.CurrentSettings?.EnableBurialReputation != false;
+            int reward = enabled ? Math.Max(0, requestedReward) : 0;
+            contributions.Add(new HumanitarianContributionRecord
+            {
+                contributionId = uniqueContributionId, sourceReportId = uniqueContributionId,
+                historicalEventId = instance.eventId, historicalBattleId = instance.eventId,
+                battleInstanceId = instance.eventId + ":" + instance.targetTileId,
+                contributionType = HumanitarianContributionType.CeremonialBurialCompleted,
+                historicalYear = HistoricalCalendar.YearBceAt(instance.scheduledTick),
+                recordedGameTick = Find.TickManager?.TicksAbs ?? -1, quantity = 1,
+                reputationAwarded = reward, targetTileId = instance.targetTileId, descriptionKey = uniqueContributionId
+            });
+            Statistics.totalReputation += reward;
+        }
+
+        public void UnlockCeremonialAchievement(string defName, string sourceId, string eventId, int year)
+        {
+            HumanitarianAchievementDef def = DefDatabase<HumanitarianAchievementDef>.GetNamedSilentFail(defName);
+            if (def == null || achievementUnlocks.Any(item => item.achievementDefName == defName)
+                || RimHistory.RimHistoryMod.CurrentSettings?.EnableHumanitarianAchievements == false) return;
+            achievementUnlocks.Add(new HumanitarianAchievementUnlockRecord { achievementDefName = defName,
+                sourceReportId = sourceId, historicalEventId = eventId, historicalYear = year,
+                unlockedGameTick = Find.TickManager?.TicksAbs ?? -1 });
+            if (RimHistory.RimHistoryMod.CurrentSettings?.ShowAchievementNotifications != false)
+                Messages.Message("解锁历史人道主义成就：" + def.label, MessageTypeDefOf.PositiveEvent, false);
         }
 
         public void ProcessBurialReport(HistoricalEventInstance instance, HistoricalBurialTask task, HistoricalBurialReport report)

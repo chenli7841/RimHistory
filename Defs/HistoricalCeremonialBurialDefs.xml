@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+  <RimHistory.Core.HistoricalBuildingPlanDef>
+    <defName>HistoricalBuildingPlan_CommanderTomb</defName><label>将领陵寝图纸</label>
+    <description>固定陵寝布局。主石棺须达到Good品质。</description>
+    <width>9</width><height>9</height><allowRotation>true</allowRotation><allowExistingBuildings>false</allowExistingBuildings><allowPartialBlueprintPlacement>true</allowPartialBlueprintPlacement>
+    <buildingLayout><li>WWWWWWWWW</li><li>WT.....TW</li><li>W...S...W</li><li>W.......W</li><li>W.......W</li><li>W.......W</li><li>W.C...C.W</li><li>W.......W</li><li>WWWWDWWWW</li></buildingLayout>
+    <terrainLayout><li>.........</li><li>.FFFFFFF.</li><li>.FFFFFFF.</li><li>.FFFFFFF.</li><li>.FFFFFFF.</li><li>.FFFFFFF.</li><li>.FFFFFFF.</li><li>.FFFFFFF.</li><li>.........</li></terrainLayout>
+    <symbols>      <li><symbol>W</symbol><thingDef>Wall</thingDef><materialMode>PlayerChoice</materialMode></li>
+      <li><symbol>D</symbol><thingDef>Door</thingDef><materialMode>PlayerChoice</materialMode></li>
+      <li><symbol>S</symbol><thingDef>Sarcophagus</thingDef><materialMode>PlayerChoice</materialMode><hasMinimumQuality>true</hasMinimumQuality><minimumQuality>Good</minimumQuality><roleTag>MainSarcophagus</roleTag></li>
+      <li><symbol>T</symbol><thingDef>SteleLarge</thingDef><materialMode>PlayerChoice</materialMode></li>
+      <li><symbol>C</symbol><thingDef>Column</thingDef><materialMode>PlayerChoice</materialMode></li>
+      <li><symbol>F</symbol><terrainDef>FlagstoneGranite</terrainDef></li>
+      <li><symbol>P</symbol><terrainDef>PavedTile</terrainDef></li></symbols>
+  </RimHistory.Core.HistoricalBuildingPlanDef>
+  <RimHistory.Core.HistoricalBuildingPlanDef>
+    <defName>HistoricalBuildingPlan_FeudalLordTomb</defName><label>诸侯陵寝图纸</label>
+    <description>固定陵寝布局。主石棺须达到Excellent品质。</description>
+    <width>13</width><height>15</height><allowRotation>true</allowRotation><allowExistingBuildings>false</allowExistingBuildings><allowPartialBlueprintPlacement>true</allowPartialBlueprintPlacement>
+    <buildingLayout><li>WWWWWWWWWWWWW</li><li>W...........W</li><li>W.WWWWWWWWW.W</li><li>W.W.......W.W</li><li>W.W.T.S.T.W.W</li><li>W.W.......W.W</li><li>W.W.......W.W</li><li>W.WWWWDWWWW.W</li><li>W...........W</li><li>W..C.....C..W</li><li>W...........W</li><li>W...........W</li><li>W..C.....C..W</li><li>W...........W</li><li>WWWWWWDWWWWWW</li></buildingLayout>
+    <terrainLayout><li>.............</li><li>.............</li><li>.............</li><li>...FFFFFFF...</li><li>...FFFFFFF...</li><li>...FFFFFFF...</li><li>...FFFFFFF...</li><li>.............</li><li>......P......</li><li>......P......</li><li>......P......</li><li>......P......</li><li>......P......</li><li>......P......</li><li>.............</li></terrainLayout>
+    <symbols>      <li><symbol>W</symbol><thingDef>Wall</thingDef><materialMode>PlayerChoice</materialMode></li>
+      <li><symbol>D</symbol><thingDef>Door</thingDef><materialMode>PlayerChoice</materialMode></li>
+      <li><symbol>S</symbol><thingDef>Sarcophagus</thingDef><materialMode>PlayerChoice</materialMode><hasMinimumQuality>true</hasMinimumQuality><minimumQuality>Excellent</minimumQuality><roleTag>MainSarcophagus</roleTag></li>
+      <li><symbol>T</symbol><thingDef>SteleLarge</thingDef><materialMode>PlayerChoice</materialMode></li>
+      <li><symbol>C</symbol><thingDef>Column</thingDef><materialMode>PlayerChoice</materialMode></li>
+      <li><symbol>F</symbol><terrainDef>FlagstoneGranite</terrainDef></li>
+      <li><symbol>P</symbol><terrainDef>PavedTile</terrainDef></li></symbols>
+  </RimHistory.Core.HistoricalBuildingPlanDef>
+  <RimHistory.Core.HistoricalBuildingPlanDef>
+    <defName>HistoricalBuildingPlan_RoyalTomb</defName><label>天子陵寝图纸</label>
+    <description>固定陵寝布局。主石棺须达到Masterwork品质。</description>
+    <width>19</width><height>23</height><allowRotation>true</allowRotation><allowExistingBuildings>false</allowExistingBuildings><allowPartialBlueprintPlacement>true</allowPartialBlueprintPlacement>
+    <buildingLayout><li>WWWWWWWWWWWWWWWWWWW</li><li>W.................W</li><li>W..WWWWWWWWWWWWW..W</li><li>W..W...........W..W</li><li>W..W.T.......T.W..W</li><li>W..W.....S.....W..W</li><li>W..W...........W..W</li><li>W..W.T.......T.W..W</li><li>W..W...........W..W</li><li>W..WWWWWWDWWWWWW..W</li><li>W.................W</li><li>W...WWWWWWWWWWW...W</li><li>W...W.........W...W</li><li>W...W.C.....C.W...W</li><li>W...W.........W...W</li><li>W...W.C.....C.W...W</li><li>W...W.........W...W</li><li>W...WWWWWDWWWWW...W</li><li>W.................W</li><li>W....C.......C....W</li><li>W.................W</li><li>W....C.......C....W</li><li>WWWWWWWWWDWWWWWWWWW</li></buildingLayout>
+    <terrainLayout><li>...................</li><li>...................</li><li>...................</li><li>....FFFFFFFFFFF....</li><li>....FFFFFFFFFFF....</li><li>....FFFFFFFFFFF....</li><li>....FFFFFFFFFFF....</li><li>....FFFFFFFFFFF....</li><li>....FFFFFFFFFFF....</li><li>...................</li><li>.........P.........</li><li>.........P.........</li><li>.....FFFFFFFFF.....</li><li>.....FFFFFFFFF.....</li><li>.....FFFFFFFFF.....</li><li>.....FFFFFFFFF.....</li><li>.....FFFFFFFFF.....</li><li>.........P.........</li><li>.........P.........</li><li>.........P.........</li><li>.........P.........</li><li>.........P.........</li><li>...................</li></terrainLayout>
+    <symbols>      <li><symbol>W</symbol><thingDef>Wall</thingDef><materialMode>PlayerChoice</materialMode></li>
+      <li><symbol>D</symbol><thingDef>Door</thingDef><materialMode>PlayerChoice</materialMode></li>
+      <li><symbol>S</symbol><thingDef>Sarcophagus</thingDef><materialMode>PlayerChoice</materialMode><hasMinimumQuality>true</hasMinimumQuality><minimumQuality>Masterwork</minimumQuality><roleTag>MainSarcophagus</roleTag></li>
+      <li><symbol>T</symbol><thingDef>SteleLarge</thingDef><materialMode>PlayerChoice</materialMode></li>
+      <li><symbol>C</symbol><thingDef>Column</thingDef><materialMode>PlayerChoice</materialMode></li>
+      <li><symbol>F</symbol><terrainDef>FlagstoneGranite</terrainDef></li>
+      <li><symbol>P</symbol><terrainDef>PavedTile</terrainDef></li></symbols>
+  </RimHistory.Core.HistoricalBuildingPlanDef>
+  <RimHistory.Core.HistoricalCeremonialBurialProfileDef><defName>HistoricalCeremonialBurialProfile_Commander</defName><burialRank>Commander</burialRank><buildingPlan>HistoricalBuildingPlan_CommanderTomb</buildingPlan><totalReputationReward>30</totalReputationReward><basicBurialReputation>2</basicBurialReputation><allowBasicBurialFirst>true</allowBasicBurialFirst><allowRelocation>true</allowRelocation><retainBattlefieldMap>true</retainBattlefieldMap><requireCeremony>false</requireCeremony></RimHistory.Core.HistoricalCeremonialBurialProfileDef>
+  <RimHistory.Core.HistoricalCeremonialBurialProfileDef><defName>HistoricalCeremonialBurialProfile_FeudalLord</defName><burialRank>FeudalLord</burialRank><buildingPlan>HistoricalBuildingPlan_FeudalLordTomb</buildingPlan><totalReputationReward>60</totalReputationReward><basicBurialReputation>2</basicBurialReputation><allowBasicBurialFirst>true</allowBasicBurialFirst><allowRelocation>true</allowRelocation><retainBattlefieldMap>true</retainBattlefieldMap><requireCeremony>false</requireCeremony></RimHistory.Core.HistoricalCeremonialBurialProfileDef>
+  <RimHistory.Core.HistoricalCeremonialBurialProfileDef><defName>HistoricalCeremonialBurialProfile_Royal</defName><burialRank>Royal</burialRank><buildingPlan>HistoricalBuildingPlan_RoyalTomb</buildingPlan><totalReputationReward>100</totalReputationReward><basicBurialReputation>2</basicBurialReputation><allowBasicBurialFirst>true</allowBasicBurialFirst><allowRelocation>true</allowRelocation><retainBattlefieldMap>true</retainBattlefieldMap><requireCeremony>false</requireCeremony></RimHistory.Core.HistoricalCeremonialBurialProfileDef>
+  <RimHistory.Core.HistoricalCeremonialBurialDef><defName>HistoricalCeremonialBurial_KingYou</defName><historicalCharacterId>historical.you.wang</historicalCharacterId><profile>HistoricalCeremonialBurialProfile_Royal</profile><taskTitle>天子最后的归宿</taskTitle><taskDescription>西周已经覆灭。周幽王曾是天下的共主，如今他的遗体仍然留在这片经历了战争的土地上。无论后世如何评价这位君王，你都可以选择为他修建一座陵寝，给予他最后的安息。</taskDescription><achievementDefName>HRS_Ceremonial_KingYou</achievementDefName></RimHistory.Core.HistoricalCeremonialBurialDef>
+  <RimHistory.Core.HistoricalCeremonialBurialDef><defName>HistoricalCeremonialBurial_DukeHuanOfZheng</defName><historicalCharacterId>historical.zheng.huan</historicalCharacterId><profile>HistoricalCeremonialBurialProfile_FeudalLord</profile><taskTitle>王室最后的宗亲</taskTitle><taskDescription>郑桓公是郑国的开国之君，也是周王室的宗亲。在西周覆灭之际，他与周幽王一同死于骊山之变。你可以为这位逝去的诸侯修建陵寝，使他的遗体得到庄重的安葬。</taskDescription><achievementDefName>HRS_Ceremonial_DukeHuan</achievementDefName></RimHistory.Core.HistoricalCeremonialBurialDef>
+  <RimHistory.Core.HumanitarianAchievementDef><defName>HRS_Ceremonial_KingYou</defName><label>王者亦有归处</label><description>完成周幽王的专属礼葬。</description><category>HistoricalBurial</category><condition><type>CeremonialBurial</type><requiredValue>1</requiredValue></condition><displayOrder>70</displayOrder></RimHistory.Core.HumanitarianAchievementDef>
+  <RimHistory.Core.HumanitarianAchievementDef><defName>HRS_Ceremonial_DukeHuan</defName><label>忠臣长眠</label><description>完成郑桓公的专属礼葬。</description><category>HistoricalBurial</category><condition><type>CeremonialBurial</type><requiredValue>1</requiredValue></condition><displayOrder>71</displayOrder></RimHistory.Core.HumanitarianAchievementDef>
+  <RimHistory.Core.HumanitarianAchievementDef><defName>HRS_Ceremonial_LishanFinalSong</defName><label>西周最后的挽歌</label><description>完成周幽王与郑桓公的特殊礼葬。</description><category>HistoricalBurial</category><condition><type>CeremonialBurial</type><requiredValue>2</requiredValue></condition><displayOrder>72</displayOrder></RimHistory.Core.HumanitarianAchievementDef></Defs>

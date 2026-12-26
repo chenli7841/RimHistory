@@ -17,6 +17,7 @@ namespace RimHistory.Core
         public string SelectedEventId;
         public bool SelectedRelief;
         public bool SelectedBurial;
+        public string SelectedCeremonialTaskId;
         public Vector2 ListScroll;
         public Vector2 DetailScroll;
         public HistoricalReliefViewSnapshot ReliefSnapshot;
@@ -38,6 +39,7 @@ namespace RimHistory.Core
         public HistoricalEventInstance Instance;
         public bool Relief;
         public bool Burial;
+        public HistoricalCeremonialBurialTask CeremonialBurial;
     }
 
     /// <summary>Adds the historical mainline as a fourth native quest-window tab.</summary>
@@ -138,13 +140,20 @@ namespace RimHistory.Core
                     entries.Add(new HistoricalQuestEntry { Instance = instance, Relief = true });
                 if (instance?.historicalBurial != null && MatchesReliefSearch(instance, state.Search))
                     entries.Add(new HistoricalQuestEntry { Instance = instance, Burial = true });
+                foreach (HistoricalCeremonialBurialTask ceremonial in HistoricalCeremonialBurialService.TasksFor(instance))
+                    if (ceremonial != null && (state.Search.NullOrEmpty()
+                        || (ceremonial.characterNameSnapshot + " " + ceremonial.historicalCharacterId + " " + ceremonial.eventLabelSnapshot)
+                            .IndexOf(state.Search, StringComparison.CurrentCultureIgnoreCase) >= 0))
+                        entries.Add(new HistoricalQuestEntry { Instance = instance, CeremonialBurial = ceremonial });
             }
             if (entries.All(entry => entry.Instance?.eventId != state.SelectedEventId
-                || entry.Relief != state.SelectedRelief || entry.Burial != state.SelectedBurial))
+                || entry.Relief != state.SelectedRelief || entry.Burial != state.SelectedBurial
+                || (entry.CeremonialBurial?.taskId ?? null) != state.SelectedCeremonialTaskId))
             {
                 state.SelectedEventId = entries.FirstOrDefault()?.Instance?.eventId;
                 state.SelectedRelief = false;
                 state.SelectedBurial = entries.FirstOrDefault()?.Burial ?? false;
+                state.SelectedCeremonialTaskId = entries.FirstOrDefault()?.CeremonialBurial?.taskId;
             }
 
             float rowHeight = 58f;
@@ -157,24 +166,29 @@ namespace RimHistory.Core
                 HistoricalEventDef def = instance.Definition;
                 if (def == null) continue;
                 Rect row = new Rect(0f, i * rowHeight, viewRect.width, rowHeight - 2f);
-                if (instance.eventId == state.SelectedEventId && entry.Relief == state.SelectedRelief && entry.Burial == state.SelectedBurial) Widgets.DrawOptionSelected(row);
+                if (instance.eventId == state.SelectedEventId && entry.Relief == state.SelectedRelief && entry.Burial == state.SelectedBurial
+                    && entry.CeremonialBurial?.taskId == state.SelectedCeremonialTaskId) Widgets.DrawOptionSelected(row);
                 else Widgets.DrawHighlightIfMouseover(row);
                 if (Widgets.ButtonInvisible(row))
                 {
                     state.SelectedEventId = instance.eventId;
                     state.SelectedRelief = entry.Relief;
                     state.SelectedBurial = entry.Burial;
+                    state.SelectedCeremonialTaskId = entry.CeremonialBurial?.taskId;
                 }
 
                 Text.Font = GameFont.Small;
-                string title = entry.Burial ? instance.Definition?.humanitarianBurialDef?.taskLabel ?? "逝者的安息"
+                string title = entry.CeremonialBurial != null
+                    ? DefDatabase<HistoricalCeremonialBurialDef>.GetNamedSilentFail(entry.CeremonialBurial.defName)?.taskTitle ?? entry.CeremonialBurial.characterNameSnapshot + "的礼葬"
+                    : entry.Burial ? instance.Definition?.humanitarianBurialDef?.taskLabel ?? "逝者的安息"
                     : entry.Relief ? instance.Definition?.humanitarianReliefDef?.taskLabel ?? "战火之后的仁慈" : def.label;
-                bool child = entry.Relief || entry.Burial;
+                bool child = entry.Relief || entry.Burial || entry.CeremonialBurial != null;
                 Widgets.Label(new Rect(row.x + (child ? 18f : 6f), row.y + 4f,
                     row.width - (child ? 24f : 12f), 24f), child ? "└ " + title : title);
                 Text.Font = GameFont.Tiny;
                 Widgets.Label(new Rect(row.x + 6f, row.y + 29f, row.width - 12f, 21f),
-                    entry.Burial ? BurialEntryStatus(instance) + " · " + HistoricalCalendar.FormatDateTime(instance.scheduledTick)
+                    entry.CeremonialBurial != null ? HistoricalCeremonialBurialService.StateLabel(entry.CeremonialBurial.state) + " · " + entry.CeremonialBurial.characterNameSnapshot
+                        : entry.Burial ? BurialEntryStatus(instance) + " · " + HistoricalCalendar.FormatDateTime(instance.scheduledTick)
                         : entry.Relief ? ReliefEntryStatus(instance) + " · " + HistoricalCalendar.FormatDateTime(instance.scheduledTick)
                         : HistoricalCalendar.FormatDateTime(instance.scheduledTick));
             }
@@ -197,6 +211,11 @@ namespace RimHistory.Core
             {
                 Widgets.Label(rect, "从左侧选择一项历史事件，查看详情。");
                 return;
+            }
+            if (!state.SelectedCeremonialTaskId.NullOrEmpty())
+            {
+                HistoricalCeremonialBurialTask ceremonial = instance.ceremonialBurials?.FirstOrDefault(task => task?.taskId == state.SelectedCeremonialTaskId);
+                if (ceremonial != null) { DrawCeremonialBurialDetails(rect, instance, ceremonial, state); return; }
             }
             if (state.SelectedBurial && instance.historicalBurial != null)
             {
@@ -271,6 +290,78 @@ namespace RimHistory.Core
                     "见证记录：" + WitnessLabel(instance.witnessStatus));
             }
 
+            Widgets.EndScrollView();
+            Text.Font = GameFont.Small;
+        }
+
+        private static void DrawCeremonialBurialDetails(Rect rect, HistoricalEventInstance instance, HistoricalCeremonialBurialTask task,
+            HistoricalEventsQuestTabState state)
+        {
+            HistoricalCeremonialBurialDef def = DefDatabase<HistoricalCeremonialBurialDef>.GetNamedSilentFail(task.defName);
+            HistoricalCeremonialBurialProfileDef profile = def?.profile;
+            float width = rect.width - 18f;
+            float y = 0f;
+            Widgets.BeginScrollView(rect, ref state.DetailScroll,
+                new Rect(0f, 0f, width, Mathf.Max(rect.height, 640f)));
+            Text.Font = GameFont.Medium;
+            Widgets.Label(new Rect(0f, y, width, 34f), def?.taskTitle ?? task.characterNameSnapshot + "的礼葬"); y += 38f;
+            Text.Font = GameFont.Small;
+            Widgets.Label(new Rect(0f, y, width, Mathf.Max(48f, Text.CalcHeight(def?.taskDescription ?? string.Empty, width))), def?.taskDescription ?? string.Empty);
+            y += Mathf.Max(48f, Text.CalcHeight(def?.taskDescription ?? string.Empty, width)) + 8f;
+            Widgets.Label(new Rect(0f, y, width, 28f), "历史人物：" + task.characterNameSnapshot); y += 30f;
+            Widgets.Label(new Rect(0f, y, width, 28f), "历史事件：" + task.eventLabelSnapshot + "　历史年份：公元前" + task.historicalYear + "年"); y += 30f;
+            Widgets.Label(new Rect(0f, y, width, 28f), "遗体状态：" + (task.targetCorpse == null || task.targetCorpse.Destroyed ? "遗体已永久丢失" : task.targetCorpse.ParentHolder is Building_CorpseCasket ? "已安葬或暂存" : "真实遗体仍然存在")); y += 30f;
+            Widgets.Label(new Rect(0f, y, width, 28f), "礼葬状态：" + HistoricalCeremonialBurialService.StateLabel(task.state)); y += 30f;
+            if (!task.unavailableReason.NullOrEmpty()) { Widgets.Label(new Rect(0f, y, width, 42f), task.unavailableReason); y += 44f; }
+            Widgets.Label(new Rect(0f, y, width, 28f), "礼葬等级：" + HistoricalCeremonialBurialService.RankLabel(profile?.burialRank)
+                + "　累计声望目标：" + (def?.TotalReward ?? 0)); y += 30f;
+            HistoricalBuildingPlanInstance plan = task.planInstanceId.NullOrEmpty() ? null : HistoricalBuildingPlanService.Get(task.planInstanceId);
+            if (plan != null)
+            {
+                HistoricalBuildingPlanProgress progress = HistoricalBuildingPlanService.GetProgress(task.planInstanceId);
+                Widgets.Label(new Rect(0f, y, width, 28f), "陵寝图纸：" + (DefDatabase<HistoricalBuildingPlanDef>.GetNamedSilentFail(plan.planDefName)?.label ?? plan.planDefName)
+                    + "　建筑进度：" + progress.requiredComplete + " / " + progress.requiredTotal); y += 30f;
+                Building_Sarcophagus casket = HistoricalCeremonialBurialService.MainSarcophagus(task);
+                Widgets.Label(new Rect(0f, y, width, 28f), "主石棺：" + (casket == null ? "尚未建成" : casket.TryGetComp<CompQuality>()?.Quality + "　" + (casket.HasCorpse ? "已占用" : "空置"))); y += 32f;
+            }
+            else
+            {
+                Widgets.Label(new Rect(0f, y, width, 28f), "接受后，历史战场地图会由此任务单独保留。图纸需要在该地图可用时放置。"); y += 32f;
+            }
+
+            if (Widgets.ButtonText(new Rect(0f, y, width, 30f), "在世界地图上查看战场"))
+                CameraJumper.TryJump(new PlanetTile(task.tileId), CameraJumper.MovementMode.Pan);
+            y += 34f;
+
+            if (task.state == HistoricalCeremonialBurialState.Available && Widgets.ButtonText(new Rect(0f, y, width, 32f), "接受礼葬任务"))
+                HistoricalCeremonialBurialService.Accept(task.taskId);
+            y += 36f;
+            if (task.state is HistoricalCeremonialBurialState.AwaitingPlanPlacement or HistoricalCeremonialBurialState.UnderConstruction)
+            {
+                if (Widgets.ButtonText(new Rect(0f, y, width * 0.49f, 30f), "放置 / 更换陵寝图纸")) HistoricalCeremonialBurialService.BeginPlanPlacement(task.taskId);
+                if (Widgets.ButtonText(new Rect(width * 0.51f, y, width * 0.49f, 30f), "补充缺失蓝图")) HistoricalCeremonialBurialService.PlaceMissingBlueprints(task.taskId);
+                y += 34f;
+                if (Widgets.ButtonText(new Rect(0f, y, width, 30f), "定位遗体"))
+                {
+                    Thing target = task.targetCorpse?.Spawned == true ? task.targetCorpse : task.targetCorpse?.ParentHolder as Thing;
+                    if (target?.Spawned == true) CameraJumper.TryJumpAndSelect(new GlobalTargetInfo(target), CameraJumper.MovementMode.Pan);
+                }
+                y += 34f;
+            }
+            if (plan != null && Widgets.ButtonText(new Rect(0f, y, width, 30f), "定位陵寝"))
+            {
+                MonumentMarker marker = HistoricalBuildingPlanService.MarkerFor(plan);
+                if (marker?.Spawned == true) CameraJumper.TryJumpAndSelect(new GlobalTargetInfo(marker), CameraJumper.MovementMode.Pan);
+            }
+            y += 34f;
+            if (task.state is HistoricalCeremonialBurialState.Available or HistoricalCeremonialBurialState.AwaitingPlanPlacement or HistoricalCeremonialBurialState.UnderConstruction
+                or HistoricalCeremonialBurialState.AwaitingBurial)
+            {
+                if (Widgets.ButtonText(new Rect(0f, y, width, 30f), "关闭礼葬任务"))
+                    Find.WindowStack.Add(Dialog_MessageBox.CreateConfirmation("关闭不会拆除建筑、销毁遗体或扣除声望。该任务将不再保留战场地图。是否关闭？", () => HistoricalCeremonialBurialService.Close(task.taskId)));
+            }
+            if (task.state == HistoricalCeremonialBurialState.Closed && Widgets.ButtonText(new Rect(0f, y, width, 30f), "重新开启礼葬任务"))
+                HistoricalCeremonialBurialService.Reopen(task.taskId);
             Widgets.EndScrollView();
             Text.Font = GameFont.Small;
         }
