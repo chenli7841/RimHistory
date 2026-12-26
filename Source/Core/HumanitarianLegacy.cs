@@ -176,6 +176,10 @@ namespace RimHistory.Core
         private List<HumanitarianAchievementUnlockRecord> achievementUnlocks = new List<HumanitarianAchievementUnlockRecord>();
         private List<HistoricalGratitudeStoryRecord> gratitudeStories = new List<HistoricalGratitudeStoryRecord>();
         private List<string> settledReliefThoughtKeys = new List<string>();
+        private List<HistoricalMedicalCareerRecord> medicalCareers = new List<HistoricalMedicalCareerRecord>();
+        [NonSerialized] private Dictionary<string, HistoricalMedicalCareerRecord> medicalCareerIndex;
+        [NonSerialized] private bool medicalCareerStartupSyncComplete;
+        private int medicalCareerMigrationVersion;
         private bool initialReportMigrationCompleted;
 
         public WorldComponent_HumanitarianLegacy(World world) : base(world) { }
@@ -184,7 +188,61 @@ namespace RimHistory.Core
         public IReadOnlyList<HumanitarianContributionRecord> Contributions => contributions ?? (contributions = new List<HumanitarianContributionRecord>());
         public IReadOnlyList<HumanitarianAchievementUnlockRecord> AchievementUnlocks => achievementUnlocks ?? (achievementUnlocks = new List<HumanitarianAchievementUnlockRecord>());
         public IReadOnlyList<HistoricalGratitudeStoryRecord> GratitudeStories => gratitudeStories ?? (gratitudeStories = new List<HistoricalGratitudeStoryRecord>());
+        public IReadOnlyList<HistoricalMedicalCareerRecord> MedicalCareers => medicalCareers ?? (medicalCareers = new List<HistoricalMedicalCareerRecord>());
         public IReadOnlyList<HumanitarianReliefArchiveEntry> ReliefEntries => BuildReliefEntries();
+
+        public HistoricalMedicalCareerRecord GetMedicalCareer(string colonistId)
+        {
+            if (colonistId.NullOrEmpty()) return null;
+            EnsureMedicalCareerIndex().TryGetValue(colonistId, out HistoricalMedicalCareerRecord record);
+            return record;
+        }
+
+        public HistoricalMedicalCareerRecord GetOrCreateMedicalCareer(string colonistId, string name,
+            HistoricalMedicalCareerStatus status)
+        {
+            if (colonistId.NullOrEmpty()) return null;
+            HistoricalMedicalCareerRecord record = GetMedicalCareer(colonistId);
+            if (record == null)
+            {
+                record = new HistoricalMedicalCareerRecord { colonistPersistentId = colonistId, nameSnapshot = name, status = status };
+                AddMedicalCareer(record);
+            }
+            else
+            {
+                if (!name.NullOrEmpty()) record.nameSnapshot = name;
+                if (status != HistoricalMedicalCareerStatus.Unknown) record.status = status;
+            }
+            return record;
+        }
+
+        public void AddMedicalCareer(HistoricalMedicalCareerRecord record)
+        {
+            if (record == null || record.colonistPersistentId.NullOrEmpty()) return;
+            medicalCareers = medicalCareers ?? new List<HistoricalMedicalCareerRecord>();
+            if (medicalCareers.Any(item => item?.colonistPersistentId == record.colonistPersistentId)) return;
+            medicalCareers.Add(record);
+            EnsureMedicalCareerIndex()[record.colonistPersistentId] = record;
+        }
+
+        private Dictionary<string, HistoricalMedicalCareerRecord> EnsureMedicalCareerIndex()
+        {
+            if (medicalCareerIndex != null) return medicalCareerIndex;
+            medicalCareerIndex = new Dictionary<string, HistoricalMedicalCareerRecord>();
+            foreach (HistoricalMedicalCareerRecord record in medicalCareers ?? new List<HistoricalMedicalCareerRecord>())
+                if (record != null && !record.colonistPersistentId.NullOrEmpty() && !medicalCareerIndex.ContainsKey(record.colonistPersistentId))
+                    medicalCareerIndex.Add(record.colonistPersistentId, record);
+            return medicalCareerIndex;
+        }
+
+        public void RebuildMedicalCareerIndex()
+        {
+            medicalCareers = (medicalCareers ?? new List<HistoricalMedicalCareerRecord>())
+                .Where(record => record != null && !record.colonistPersistentId.NullOrEmpty())
+                .GroupBy(record => record.colonistPersistentId).Select(group => group.First()).ToList();
+            medicalCareerIndex = null;
+            EnsureMedicalCareerIndex();
+        }
 
         public override void ExposeData()
         {
@@ -194,6 +252,8 @@ namespace RimHistory.Core
             Scribe_Collections.Look(ref achievementUnlocks, "humanitarianAchievementUnlocks", LookMode.Deep);
             Scribe_Collections.Look(ref gratitudeStories, "historicalGratitudeStories", LookMode.Deep);
             Scribe_Collections.Look(ref settledReliefThoughtKeys, "settledReliefThoughtKeys", LookMode.Value);
+            Scribe_Collections.Look(ref medicalCareers, "historicalMedicalCareers", LookMode.Deep);
+            Scribe_Values.Look(ref medicalCareerMigrationVersion, "historicalMedicalCareerMigrationVersion", 0);
             Scribe_Values.Look(ref initialReportMigrationCompleted, "humanitarianInitialReportMigrationCompleted", false);
             if (Scribe.mode == LoadSaveMode.PostLoadInit)
             {
@@ -203,6 +263,8 @@ namespace RimHistory.Core
                 gratitudeStories = gratitudeStories ?? new List<HistoricalGratitudeStoryRecord>();
                 gratitudeStories.RemoveAll(record => record == null || record.storyId.NullOrEmpty());
                 settledReliefThoughtKeys = settledReliefThoughtKeys ?? new List<string>();
+                medicalCareers = medicalCareers ?? new List<HistoricalMedicalCareerRecord>();
+                RebuildMedicalCareerIndex();
                 contributions.RemoveAll(record => record == null || record.contributionId.NullOrEmpty());
                 achievementUnlocks.RemoveAll(record => record == null || record.achievementDefName.NullOrEmpty());
             }
@@ -210,9 +272,24 @@ namespace RimHistory.Core
 
         public override void WorldComponentTick()
         {
-            if (initialReportMigrationCompleted) return;
-            ReconcileHistoricalReliefReports(false);
-            initialReportMigrationCompleted = true;
+            if (!medicalCareerStartupSyncComplete)
+            {
+                HistoricalMedicalCareerService.ReconcileOnWorldLoad(this);
+                medicalCareerStartupSyncComplete = true;
+            }
+            if (!initialReportMigrationCompleted)
+            {
+                ReconcileHistoricalReliefReports(false);
+                initialReportMigrationCompleted = true;
+            }
+            if (medicalCareerMigrationVersion < HistoricalMedicalCareerService.MigrationVersion
+                && RimHistory.RimHistoryMod.CurrentSettings?.EnableMedicalCareerArchive != false
+                && HistoricalEventManager.Current != null)
+            {
+                HistoricalMedicalCareerService.ImportExistingHistory(this);
+                medicalCareerMigrationVersion = HistoricalMedicalCareerService.MigrationVersion;
+                HistoricalMedicalCareerService.SynchronizeAllPresentPawns();
+            }
         }
 
         public bool TryRegisterContribution(HumanitarianContributionRecord record)

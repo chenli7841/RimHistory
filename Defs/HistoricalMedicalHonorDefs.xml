@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<Defs>
+  <RimHistory.Core.HistoricalMedicalHonorDef>
+    <defName>HRS_MedicalHonor_FieldMedic</defName>
+    <label>战地医者</label>
+    <description>这名殖民者已经积累了初步的战地医疗经验，能够更加熟练地处理伤员的伤势。</description>
+    <honorLevel>1</honorLevel><requiredSuccessfulRescues>10</requiredSuccessfulRescues>
+    <tendSpeedFactor>1.10</tendSpeedFactor><tendQualityFactor>1.00</tendQualityFactor><hediffSeverity>1</hediffSeverity>
+    <promotionLetterTitle>获得荣誉：战地医者</promotionLetterTitle>
+    <promotionLetterBody>{name}已经累计参与{successfulRescues}名历史伤员的成功救援，获得个人荣誉“{honor}”。
+治疗速度提高{tendSpeedPercent}%，治疗质量提高{tendQualityPercent}%。</promotionLetterBody>
+  </RimHistory.Core.HistoricalMedicalHonorDef>
+  <RimHistory.Core.HistoricalMedicalHonorDef>
+    <defName>HRS_MedicalHonor_CompassionateHealer</defName>
+    <label>医者仁心</label>
+    <description>经过多次历史战役的医疗救援，这名殖民者已经能够更加迅速、细致地照料伤员。</description>
+    <honorLevel>2</honorLevel><requiredSuccessfulRescues>30</requiredSuccessfulRescues>
+    <tendSpeedFactor>1.15</tendSpeedFactor><tendQualityFactor>1.05</tendQualityFactor><hediffSeverity>2</hediffSeverity>
+    <promotionLetterTitle>获得荣誉：医者仁心</promotionLetterTitle>
+    <promotionLetterBody>{name}已经累计参与{successfulRescues}名历史伤员的成功救援，获得个人荣誉“{honor}”。
+治疗速度提高{tendSpeedPercent}%，治疗质量提高{tendQualityPercent}%。</promotionLetterBody>
+  </RimHistory.Core.HistoricalMedicalHonorDef>
+  <RimHistory.Core.HistoricalMedicalHonorDef>
+    <defName>HRS_MedicalHonor_HealerInTroubledTimes</defName>
+    <label>乱世仁医</label>
+    <description>这名殖民者已经在长期的战地医疗实践中积累了丰富经验。</description>
+    <honorLevel>3</honorLevel><requiredSuccessfulRescues>100</requiredSuccessfulRescues>
+    <tendSpeedFactor>1.25</tendSpeedFactor><tendQualityFactor>1.10</tendQualityFactor><hediffSeverity>3</hediffSeverity>
+    <promotionLetterTitle>获得荣誉：乱世仁医</promotionLetterTitle>
+    <promotionLetterBody>{name}已经累计参与{successfulRescues}名历史伤员的成功救援，获得个人荣誉“{honor}”。
+治疗速度提高{tendSpeedPercent}%，治疗质量提高{tendQualityPercent}%。</promotionLetterBody>
+  </RimHistory.Core.HistoricalMedicalHonorDef>
+  <RimHistory.Core.HistoricalMedicalHonorDef>
+    <defName>HRS_MedicalHonor_RenownedPhysician</defName>
+    <label>济世名医</label>
+    <description>数百名伤员曾接受这名殖民者的照料。长期实践使其成为经验极为丰富的医者。</description>
+    <honorLevel>4</honorLevel><requiredSuccessfulRescues>300</requiredSuccessfulRescues>
+    <tendSpeedFactor>1.40</tendSpeedFactor><tendQualityFactor>1.15</tendQualityFactor><hediffSeverity>4</hediffSeverity>
+    <promotionLetterTitle>获得荣誉：济世名医</promotionLetterTitle>
+    <promotionLetterBody>{name}已经累计参与{successfulRescues}名历史伤员的成功救援，获得个人荣誉“{honor}”。
+治疗速度提高{tendSpeedPercent}%，治疗质量提高{tendQualityPercent}%。</promotionLetterBody>
+  </RimHistory.Core.HistoricalMedicalHonorDef>
+</Defs>

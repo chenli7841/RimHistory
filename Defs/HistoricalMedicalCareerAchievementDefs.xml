@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<Defs>
+  <RimHistory.Core.HistoricalMedicalCareerAchievementDef>
+    <defName>HRS_MedicalAchievement_FirstRescue</defName><label>初施援手</label>
+    <description>首次参与一名伤员的成功救援。</description><conditionType>SuccessfulRescues</conditionType><requiredValue>1</requiredValue><displayOrder>1</displayOrder>
+  </RimHistory.Core.HistoricalMedicalCareerAchievementDef>
+  <RimHistory.Core.HistoricalMedicalCareerAchievementDef>
+    <defName>HRS_MedicalAchievement_ImpartialHealer</defName><label>不分敌我的医者</label>
+    <description>在同一场战役中成功救助不同交战方的伤员。</description><conditionType>CrossSideBattles</conditionType><requiredValue>1</requiredValue><displayOrder>2</displayOrder>
+  </RimHistory.Core.HistoricalMedicalCareerAchievementDef>
+  <RimHistory.Core.HistoricalMedicalCareerAchievementDef>
+    <defName>HRS_MedicalAchievement_PhysicianOfManyStates</defName><label>列国医者</label>
+    <description>成功救助来自十个不同历史政治实体的伤员。</description><conditionType>HistoricalStates</conditionType><requiredValue>10</requiredValue><displayOrder>3</displayOrder>
+  </RimHistory.Core.HistoricalMedicalCareerAchievementDef>
+  <RimHistory.Core.HistoricalMedicalCareerAchievementDef>
+    <defName>HRS_MedicalAchievement_HundredMercies</defName><label>百人之恩</label>
+    <description>累计参与一百名伤员的成功救援。</description><conditionType>SuccessfulRescues</conditionType><requiredValue>100</requiredValue><displayOrder>4</displayOrder>
+  </RimHistory.Core.HistoricalMedicalCareerAchievementDef>
+  <RimHistory.Core.HistoricalMedicalCareerAchievementDef>
+    <defName>HRS_MedicalAchievement_WatcherInChaos</defName><label>乱世中的守望者</label>
+    <description>参与二十场不同历史战役的成功救援。</description><conditionType>SuccessfulBattles</conditionType><requiredValue>20</requiredValue><displayOrder>5</displayOrder>
+  </RimHistory.Core.HistoricalMedicalCareerAchievementDef>
+  <RimHistory.Core.HistoricalMedicalCareerAchievementDef>
+    <defName>HRS_MedicalAchievement_ThousandMercies</defName><label>千人之恩</label>
+    <description>累计参与一千名伤员的成功救援。</description><conditionType>SuccessfulRescues</conditionType><requiredValue>1000</requiredValue><displayOrder>6</displayOrder>
+  </RimHistory.Core.HistoricalMedicalCareerAchievementDef>
+</Defs>

@@ -76,6 +76,10 @@ namespace RimHistory
         public bool EnableGratitudeAchievements = true;
         public bool GuaranteeFirstLifetimeGratitude = true;
         public int GratitudeFrequency = 1;
+        public bool EnableMedicalCareerArchive = true;
+        public bool EnableMedicalExperienceBonuses = true;
+        public bool EnableMedicalHonorLetters = true;
+        public bool EnableMedicalCareerAchievements = true;
 
         public override void ExposeData()
         {
@@ -147,6 +151,10 @@ namespace RimHistory
             Scribe_Values.Look(ref EnableGratitudeAchievements, "EnableGratitudeAchievements", true);
             Scribe_Values.Look(ref GuaranteeFirstLifetimeGratitude, "GuaranteeFirstLifetimeGratitude", true);
             Scribe_Values.Look(ref GratitudeFrequency, "GratitudeFrequency", 1);
+            Scribe_Values.Look(ref EnableMedicalCareerArchive, "EnableMedicalCareerArchive", true);
+            Scribe_Values.Look(ref EnableMedicalExperienceBonuses, "EnableMedicalExperienceBonuses", true);
+            Scribe_Values.Look(ref EnableMedicalHonorLetters, "EnableMedicalHonorLetters", true);
+            Scribe_Values.Look(ref EnableMedicalCareerAchievements, "EnableMedicalCareerAchievements", true);
             if (Scribe.mode == LoadSaveMode.PostLoadInit)
             {
                 SettlementAreaMultiplier = Mathf.Clamp(SettlementAreaMultiplier, 0.25f, 3f);
@@ -272,6 +280,18 @@ namespace RimHistory
             listing.CheckboxLabeled("启用救援者心情", ref EnableReliefThoughts);
             listing.CheckboxLabeled("启用感恩故事成就", ref EnableGratitudeAchievements);
             listing.CheckboxLabeled("首次成功救援保证收到一封感恩信", ref GuaranteeFirstLifetimeGratitude);
+            listing.GapLine();
+            listing.Label("医生个人荣誉与医疗经验（HRS-005）");
+            listing.CheckboxLabeled("记录医生个人医疗档案", ref EnableMedicalCareerArchive);
+            bool previousMedicalBonusSetting = EnableMedicalExperienceBonuses;
+            listing.CheckboxLabeled("启用医疗荣誉 Stat 加成", ref EnableMedicalExperienceBonuses);
+            if (previousMedicalBonusSetting != EnableMedicalExperienceBonuses)
+                HistoricalMedicalCareerService.SynchronizeAllPresentPawns();
+            listing.CheckboxLabeled("发送个人荣誉晋升信", ref EnableMedicalHonorLetters);
+            bool previousMedicalAchievementSetting = EnableMedicalCareerAchievements;
+            listing.CheckboxLabeled("启用医生个人成就", ref EnableMedicalCareerAchievements);
+            if (!previousMedicalAchievementSetting && EnableMedicalCareerAchievements)
+                HistoricalMedicalCareerService.ReevaluateAchievements();
             string frequencyLabel = GratitudeFrequency switch
             {
                 0 => "低（5%，每场最多1封）",

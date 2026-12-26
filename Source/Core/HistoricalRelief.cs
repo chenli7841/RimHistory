@@ -692,6 +692,8 @@ namespace RimHistory.Core
                         }
                     }
                     SetState(relief, patient, HistoricalReliefPatientState.Evacuated);
+                    if (patient.receivedPlayerTreatment)
+                        HistoricalMedicalCareerService.RegisterSuccessfulRescue(instance, relief, patient);
                 }
                 return;
             }
@@ -800,6 +802,11 @@ namespace RimHistory.Core
                 record.doctorTreatmentRecords.Add(doctorRecord);
             }
             doctorRecord.effectiveTreatments++;
+            if (relief != null)
+            {
+                HistoricalEventInstance instance = HistoricalEventManager.Current?.GetEvent(relief.eventId);
+                HistoricalMedicalCareerService.RegisterEffectiveTreatment(instance, relief, record, doctorRecord);
+            }
             if (!record.receivedPlayerTreatment)
             {
                 record.receivedPlayerTreatment = true;
@@ -927,6 +934,7 @@ namespace RimHistory.Core
             if (instance == null || relief == null) return null;
             if (relief.report != null)
             {
+                HistoricalMedicalCareerService.FinalizeReliefReport(instance, relief, relief.report);
                 WorldComponent_HumanitarianLegacy.Current?.ProcessReliefReport(instance, relief, relief.report);
                 HistoricalGratitudeService.SettleReliefThoughts(instance, relief, relief.report);
                 return relief.report;
@@ -1000,6 +1008,7 @@ namespace RimHistory.Core
             report.participatingColonists = report.doctors.Count;
             report.medicineConsumed = relief.medicineConsumed;
             relief.report = report;
+            HistoricalMedicalCareerService.FinalizeReliefReport(instance, relief, report);
             WorldComponent_HumanitarianLegacy.Current?.ProcessReliefReport(instance, relief, report);
             HistoricalGratitudeService.SettleReliefThoughts(instance, relief, report);
             if (!relief.completionNoticeSent)

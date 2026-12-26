@@ -23,6 +23,10 @@ namespace RimHistory.Core
         private string storyDoctorFilter = string.Empty;
         private string selectedStoryId;
         private Vector2 storyDetailScroll;
+        private string careerSearch = string.Empty;
+        private string careerStatusFilter = string.Empty;
+        private string selectedCareerId;
+        private Vector2 careerDetailScroll;
         private readonly bool previewMode;
 
         public Dialog_HumanitarianArchive(bool previewMode = false)
@@ -45,7 +49,7 @@ namespace RimHistory.Core
                 previewMode ? "人道主义档案（模拟预览）" : "人道主义档案");
             Text.Font = GameFont.Small;
             Rect tabRect = new Rect(12f, 42f, inRect.width - 24f, 34f);
-            string[] tabs = { "总览", "历史救援记录", "永久成就", "贡献流水", "获救者故事" };
+            string[] tabs = { "总览", "历史救援记录", "永久成就", "贡献流水", "获救者故事", "历代医者" };
             float tabWidth = tabRect.width / tabs.Length;
             for (int i = 0; i < tabs.Length; i++)
             {
@@ -71,8 +75,115 @@ namespace RimHistory.Core
                 case 2: DrawAchievements(pageRect, legacy); break;
                 case 3: DrawContributionLedger(pageRect, legacy); break;
                 case 4: DrawGratitudeStories(pageRect, legacy); break;
+                case 5: DrawMedicalCareers(pageRect, legacy); break;
             }
         }
+
+        private void DrawMedicalCareers(Rect rect, WorldComponent_HumanitarianLegacy legacy)
+        {
+            Rect controls = new Rect(8f, 4f, rect.width - 16f, 30f);
+            careerSearch = Widgets.TextField(new Rect(controls.x, controls.y, controls.width * 0.66f, controls.height), careerSearch ?? string.Empty);
+            string statusLabel = careerStatusFilter switch { "Active" => "在殖民地", "Deceased" => "已故", "Departed" => "已离开", "Unknown" => "未知", _ => "全部" };
+            if (Widgets.ButtonText(new Rect(controls.x + controls.width * 0.68f, controls.y, controls.width * 0.32f, controls.height),
+                "状态：" + statusLabel + "（切换）"))
+                careerStatusFilter = careerStatusFilter switch { "" => "Active", "Active" => "Deceased", "Deceased" => "Departed", "Departed" => "Unknown", _ => "" };
+            List<HistoricalMedicalCareerRecord> careers = legacy.MedicalCareers.OrderByDescending(record => record.lastContributionTick).ToList();
+            if (!careerStatusFilter.NullOrEmpty()) careers = careers.Where(record => record.status.ToString() == careerStatusFilter).ToList();
+            if (!careerSearch.NullOrEmpty()) careers = careers.Where(record =>
+                ((record.nameSnapshot ?? "") + " " + record.colonistPersistentId).IndexOf(careerSearch, StringComparison.OrdinalIgnoreCase) >= 0).ToList();
+
+            float bodyY = 42f;
+            float listWidth = rect.width * 0.39f;
+            Rect listRect = new Rect(8f, bodyY, listWidth, rect.height - bodyY - 6f);
+            Rect detailRect = new Rect(listRect.xMax + 12f, bodyY, rect.width - listWidth - 28f, listRect.height);
+            Widgets.DrawMenuSection(listRect);
+            Widgets.DrawMenuSection(detailRect);
+            Rect inner = listRect.ContractedBy(6f);
+            Rect view = new Rect(0f, 0f, inner.width - 18f, careers.Count * 68f);
+            Widgets.BeginScrollView(inner, ref contentScroll, view);
+            for (int i = 0; i < careers.Count; i++)
+            {
+                HistoricalMedicalCareerRecord career = careers[i];
+                Rect row = new Rect(0f, i * 68f, view.width, 64f);
+                if (career.colonistPersistentId == selectedCareerId) Widgets.DrawBoxSolid(row, new Color(0.35f, 0.29f, 0.19f, 1f));
+                Widgets.Label(new Rect(row.x + 6f, row.y + 3f, row.width - 12f, 24f), career.nameSnapshot ?? "未知医者");
+                Widgets.Label(new Rect(row.x + 6f, row.y + 27f, row.width - 12f, 34f),
+                    "成功救援 " + career.totalSuccessfulRescues + " · " + MedicalCareerStatusLabel(career.status)
+                    + " · " + HistoricalMedicalCareerService.HonorForLevel(career.currentHonorLevel)?.label);
+                if (Widgets.ButtonInvisible(row)) selectedCareerId = career.colonistPersistentId;
+            }
+            Widgets.EndScrollView();
+            HistoricalMedicalCareerRecord selected = careers.FirstOrDefault(record => record.colonistPersistentId == selectedCareerId);
+            if (selected == null && careers.Count > 0) selected = careers[0];
+            if (selected == null) { Widgets.Label(detailRect.ContractedBy(12f), "尚无个人医疗贡献记录。只有实际完成有效治疗的殖民者会出现在此处。"); return; }
+            Rect detail = detailRect.ContractedBy(8f);
+            float battleHeight = (selected.battleContributions?.Count ?? 0) * 82f;
+            float promotionHeight = (selected.promotionRecords?.Count ?? 0) * 48f;
+            float achievementHeight = (HistoricalMedicalCareerService.AchievementsFor(selected)?.Count ?? 0) * 24f;
+            float storyHeight = legacy.GratitudeStories.Count(story => story.recipientPawnId == selected.colonistPersistentId) * 28f;
+            Rect detailView = new Rect(0f, 0f, detail.width - 18f,
+                500f + battleHeight + promotionHeight + achievementHeight + storyHeight);
+            Widgets.BeginScrollView(detail, ref careerDetailScroll, detailView);
+            float y = 0f;
+            Text.Font = GameFont.Medium;
+            Widgets.Label(new Rect(0f, y, detailView.width, 32f), selected.nameSnapshot ?? "医者历史档案");
+            y += 36f;
+            Text.Font = GameFont.Small;
+            DrawDetail(detailView, ref y, "身份状态", MedicalCareerStatusLabel(selected.status));
+            DrawDetail(detailView, ref y, "首次有效治疗", selected.firstContributionTick >= 0 ? HistoricalCalendar.FormatDateTime(selected.firstContributionTick) : "日期未知");
+            DrawDetail(detailView, ref y, "最近有效治疗", selected.lastContributionTick >= 0 ? HistoricalCalendar.FormatDateTime(selected.lastContributionTick) : "日期未知");
+            DrawDetail(detailView, ref y, "累计治疗伤员", selected.totalUniquePatientsTreated.ToString());
+            DrawDetail(detailView, ref y, "累计成功救援", selected.totalSuccessfulRescues.ToString());
+            DrawDetail(detailView, ref y, "累计有效治疗操作", selected.totalEffectiveTends.ToString());
+            DrawDetail(detailView, ref y, "参与战役", selected.participatedBattleIds.Count + " · 成功救援战役 " + selected.successfulBattleIds.Count);
+            DrawDetail(detailView, ref y, "跨交战方救援", selected.crossSideBattleIds.Count + " 场");
+            DrawDetail(detailView, ref y, "救助历史国家", selected.rescuedHistoricalStateIds.Count + " 个：" + string.Join("、", selected.rescuedHistoricalStateIds));
+            HistoricalMedicalHonorDef next;
+            int remaining = HistoricalMedicalCareerService.ProgressTowardNext(selected, out next);
+            DrawDetail(detailView, ref y, "当前 / 最高荣誉", (HistoricalMedicalCareerService.HonorForLevel(selected.currentHonorLevel)?.label ?? "无")
+                + " / " + (HistoricalMedicalCareerService.HonorForLevel(selected.highestHonorLevel)?.label ?? "无"));
+            if (next != null) DrawDetail(detailView, ref y, "下一荣誉进度", selected.totalSuccessfulRescues + " / " + next.requiredSuccessfulRescues + " · 尚需 " + remaining + " 人");
+            DrawSectionLabel(detailView, ref y, "个人成就");
+            List<HistoricalMedicalCareerAchievementDef> achievements = HistoricalMedicalCareerService.AchievementsFor(selected);
+            DrawDetail(detailView, ref y, "已解锁", achievements.Count == 0 ? "暂无" : string.Join("、", achievements.Select(def => def.label)));
+            DrawSectionLabel(detailView, ref y, "荣誉晋升记录");
+            foreach (HistoricalMedicalHonorPromotionRecord promotion in selected.promotionRecords ?? new List<HistoricalMedicalHonorPromotionRecord>())
+                DrawDetail(detailView, ref y, HistoricalMedicalCareerService.HonorForLevel(promotion.newHonorLevel)?.label ?? "荣誉晋升",
+                    promotion.importedFromExistingHistory ? "由旧存档记录迁入，原日期不可确认" : promotion.promotionGameTick >= 0
+                        ? HistoricalCalendar.FormatDateTime(promotion.promotionGameTick) : "日期未知");
+            DrawSectionLabel(detailView, ref y, "历史战役贡献");
+            foreach (HistoricalMedicalBattleContribution battle in selected.battleContributions ?? new List<HistoricalMedicalBattleContribution>())
+            {
+                string label = DefDatabase<HistoricalEventDef>.GetNamedSilentFail(battle.historicalEventId)?.label ?? battle.historicalEventId ?? "历史战役";
+                DrawDetail(detailView, ref y, label, "公元前" + battle.historicalYear + "年 · 治疗 " + battle.uniquePatientsTreated
+                    + " 人 / " + battle.effectiveTends + " 次 · 成功救援 " + battle.successfulRescues + " 人 · 交战方 "
+                    + string.Join("、", battle.rescuedBattleSideIds) + (battle.historicalDataIncomplete ? " · 部分旧数据缺失" : ""));
+            }
+            DrawSectionLabel(detailView, ref y, "关联感恩故事");
+            foreach (HistoricalGratitudeStoryRecord story in legacy.GratitudeStories.Where(story => story.recipientPawnId == selected.colonistPersistentId))
+            {
+                string storyTitle = story.resolvedLetterTitle ?? "获救者的感谢";
+                if (Widgets.ButtonText(new Rect(0f, y, detailView.width - 8f, 26f), storyTitle + " · " + StoryEventLabel(story)))
+                { selectedStoryId = story.storyId; selectedPage = 4; }
+                y += 30f;
+            }
+            Widgets.EndScrollView();
+        }
+
+        private static void DrawSectionLabel(Rect rect, ref float y, string label)
+        {
+            y += 6f;
+            Widgets.Label(new Rect(0f, y, rect.width, 24f), label);
+            y += 25f;
+        }
+
+        private static string MedicalCareerStatusLabel(HistoricalMedicalCareerStatus status) => status switch
+        {
+            HistoricalMedicalCareerStatus.Active => "在殖民地",
+            HistoricalMedicalCareerStatus.Deceased => "已故",
+            HistoricalMedicalCareerStatus.Departed => "已离开",
+            _ => "未知"
+        };
 
         private void DrawPreviewPage(Rect rect)
         {
