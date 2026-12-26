@@ -5,6 +5,7 @@
     <label>历史角色环境保护</label>
     <enabled>true</enabled>
     <coldToleranceBonus>60</coldToleranceBonus>
+    <immuneToHypothermia>true</immuneToHypothermia>
     <heatToleranceBonus>30</heatToleranceBonus>
     <freezeFoodNeed>true</freezeFoodNeed>
     <freezeRestNeed>true</freezeRestNeed>

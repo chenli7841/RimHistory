@@ -166,6 +166,10 @@ namespace RimHistory.Core
         public PawnKindDef pawnKindDef;
         public string spawnMarkerId;
         public string cinematicActorId;
+        public string displayName;
+        public string historicalTitle;
+        public string defaultPortraitPath;
+        public List<HistoricalCharacterPortraitVariant> portraitVariants = new List<HistoricalCharacterPortraitVariant>();
         public bool spawnAtRearOfArmy;
         public List<HistoricalSkillEntry> skills = new List<HistoricalSkillEntry>();
         public List<HistoricalTraitEntry> traits = new List<HistoricalTraitEntry>();
@@ -185,10 +189,24 @@ namespace RimHistory.Core
             if (factionDef == null) yield return "factionDef is required.";
             if (pawnKindDef == null) yield return "pawnKindDef is required.";
             if (string.IsNullOrWhiteSpace(spawnMarkerId)) yield return "spawnMarkerId is required.";
+            if (portraitVariants != null && portraitVariants.Where(variant => variant != null
+                    && !string.IsNullOrWhiteSpace(variant.id))
+                .GroupBy(variant => variant.id, System.StringComparer.OrdinalIgnoreCase)
+                .Any(group => group.Count() > 1))
+                yield return "Portrait variant ids must be unique within a historical character.";
+            foreach (HistoricalCharacterPortraitVariant variant in portraitVariants ?? new List<HistoricalCharacterPortraitVariant>())
+                if (variant != null && string.IsNullOrWhiteSpace(variant.id))
+                    yield return "Every portrait variant requires an id.";
             foreach (HistoricalGearEntry gear in equipment ?? new List<HistoricalGearEntry>())
                 foreach (string error in gear?.ConfigErrors() ?? new[] { "Equipment entry cannot be null." })
                     yield return error;
         }
+    }
+
+    public sealed class HistoricalCharacterPortraitVariant
+    {
+        public string id;
+        public string texturePath;
     }
 
     public sealed class HistoricalSkillEntry

@@ -262,6 +262,12 @@
     <uniqueId>historical.you.wang</uniqueId>
     <armyId>lishan_zhou</armyId>
     <fullName>周幽王（姬宫湦）</fullName>
+    <displayName>周幽王</displayName>
+    <historicalTitle>周天子</historicalTitle>
+    <defaultPortraitPath>HistoricalPortraits/Zhou/KingYou_War</defaultPortraitPath>
+    <portraitVariants>
+      <li><id>War</id><texturePath>HistoricalPortraits/Zhou/KingYou_War</texturePath></li>
+    </portraitVariants>
     <gender>Male</gender>
     <!-- 传统生年估计约为公元前795年；年龄仅作可编辑的历史近似值。 -->
     <biologicalAge>24</biologicalAge>

@@ -11,6 +11,7 @@ namespace RimHistory.Core
     {
         public bool enabled = true;
         public float coldToleranceBonus = 60f;
+        public bool immuneToHypothermia = true;
         public float heatToleranceBonus = 30f;
         public bool freezeFoodNeed = true;
         public bool freezeRestNeed = true;
@@ -67,6 +68,7 @@ namespace RimHistory.Core
             EventByPawn[pawn] = instance;
             DefByPawn[pawn] = def;
             ApplyInitialNeedProtection(instance, pawn, def);
+            RemoveHypothermia(pawn, def);
             ClearTemperatureStatCache(pawn);
         }
 
@@ -89,6 +91,7 @@ namespace RimHistory.Core
                 {
                     EventByPawn[pawn] = instance;
                     DefByPawn[pawn] = def;
+                    RemoveHypothermia(pawn, def);
                 }
                 else
                 {
@@ -119,6 +122,19 @@ namespace RimHistory.Core
             && def.freezeRestNeed;
         public static bool ShouldFreezeJoy(Pawn pawn) => TryGetProtectionDef(pawn, out HistoricalEnvironmentalProtectionDef def)
             && def.freezeJoyNeed;
+
+        public static bool IsImmuneToHypothermia(Pawn pawn) => TryGetProtectionDef(pawn,
+            out HistoricalEnvironmentalProtectionDef def) && def.immuneToHypothermia;
+
+        private static void RemoveHypothermia(Pawn pawn, HistoricalEnvironmentalProtectionDef def)
+        {
+            if (pawn?.health?.hediffSet == null || def?.immuneToHypothermia != true) return;
+            HediffDef hypothermia = DefDatabase<HediffDef>.GetNamedSilentFail("Hypothermia");
+            if (hypothermia == null) return;
+            foreach (Hediff existing in pawn.health.hediffSet.hediffs
+                .Where(hediff => hediff?.def == hypothermia).ToList())
+                pawn.health.RemoveHediff(existing);
+        }
 
         public static void OnPawnDespawned(Pawn pawn)
         {
@@ -155,6 +171,9 @@ namespace RimHistory.Core
                 + " cold=" + (def?.coldToleranceBonus ?? 0f) + " heat=" + (def?.heatToleranceBonus ?? 0f)
                 + " comfyMin=" + pawn.GetStatValue(StatDefOf.ComfyTemperatureMin)
                 + " comfyMax=" + pawn.GetStatValue(StatDefOf.ComfyTemperatureMax)
+                + " hypothermiaImmune=" + (active && def.immuneToHypothermia)
+                + " hypothermiaPresent=" + (pawn.health?.hediffSet?.hediffs.Any(hediff =>
+                    hediff?.def == DefDatabase<HediffDef>.GetNamedSilentFail("Hypothermia")) == true)
                 + " food=" + (active && def.freezeFoodNeed && pawn.needs?.food != null)
                 + " rest=" + (active && def.freezeRestNeed && pawn.needs?.rest != null)
                 + " joy=" + (active && def.freezeJoyNeed && pawn.needs?.joy != null)
@@ -323,6 +342,23 @@ namespace RimHistory.Core
         {
             private static void Postfix(Thing __instance) =>
                 HistoricalEnvironmentalProtectionUtility.OnPawnDespawned(__instance as Pawn);
+        }
+
+        [HarmonyPatch(typeof(HediffGiver_Hypothermia), "OnIntervalPassed")]
+        private static class HistoricalHypothermiaGiverPatch
+        {
+            private static bool Prefix(Pawn pawn) =>
+                !HistoricalEnvironmentalProtectionUtility.IsImmuneToHypothermia(pawn);
+        }
+
+        [HarmonyPatch(typeof(HediffSet), "AddDirect")]
+        private static class HistoricalHypothermiaAddPatch
+        {
+            private static bool Prefix(HediffSet __instance, Hediff hediff)
+            {
+                if (hediff?.def?.defName != "Hypothermia") return true;
+                return !HistoricalEnvironmentalProtectionUtility.IsImmuneToHypothermia(__instance?.pawn);
+            }
         }
     }
 }

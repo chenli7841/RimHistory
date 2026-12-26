@@ -60,8 +60,54 @@ namespace RimHistory.Core
                     TryReinforce(instance, eventDef, armyDef, runtime, map, now);
             }
 
+            ContinueAttackingDownedHistoricalTargets(instance, eventDef, map);
+
             if (now % RetryIntervalTicks < ControllerIntervalTicks)
                 CheckBattleStall(instance, eventDef, map);
+        }
+
+        private static void ContinueAttackingDownedHistoricalTargets(HistoricalEventInstance instance,
+            HistoricalEventDef eventDef, Map map)
+        {
+            HistoricalEventManager manager = HistoricalEventManager.Current;
+            foreach (HistoricalVictoryCondition condition in eventDef.victoryConditions
+                ?? new List<HistoricalVictoryCondition>())
+            {
+                if (condition?.type != "HistoricalCharacterDeath"
+                    || !manager.TryGetHistoricalCharacter(condition.historicalCharacterId, out Pawn target)
+                    || target == null || target.Dead || target.Destroyed || !target.Spawned || target.Map != map)
+                    continue;
+
+                instance.historicalExecutionTargetsStarted = instance.historicalExecutionTargetsStarted
+                    ?? new List<string>();
+                bool executionStarted = instance.historicalExecutionTargetsStarted.Contains(condition.historicalCharacterId);
+                if (!executionStarted && !target.Downed) continue;
+                if (!executionStarted)
+                {
+                    instance.historicalExecutionTargetsStarted.Add(condition.historicalCharacterId);
+                    Log.Message("[RimHistory] Historical target '" + condition.historicalCharacterId
+                        + "' is downed. Enemy historical forces will keep attacking until death.");
+                }
+
+                foreach (Pawn attacker in (instance.armies ?? new List<HistoricalArmyRuntime>())
+                    .Where(army => army != null && army.faction != null && army.faction != target.Faction)
+                    .SelectMany(army => army.members ?? new List<Pawn>())
+                    .Where(pawn => IsActiveOnMap(pawn, map) && pawn != target))
+                {
+                    Job current = attacker.jobs?.curJob;
+                    if (current?.targetA.Thing == target
+                        && (current.def == JobDefOf.AttackMelee || current.def == JobDefOf.AttackStatic))
+                        continue;
+
+                    Verb attackVerb = attacker.TryGetAttackVerb(target, allowManualCastWeapons: false, allowTurrets: false)
+                        ?? attacker.equipment?.Primary?.TryGetComp<CompEquippable>()?.PrimaryVerb;
+                    JobDef jobDef = attackVerb?.verbProps?.IsMeleeAttack == false
+                        ? JobDefOf.AttackStatic : JobDefOf.AttackMelee;
+                    attacker.jobs?.StopAll(false, true);
+                    attacker.pather?.StopDead();
+                    attacker.jobs?.TryTakeOrderedJob(JobMaker.MakeJob(jobDef, target), JobTag.Misc);
+                }
+            }
         }
 
         private static void EnsureAssaultLord(HistoricalEventInstance instance,

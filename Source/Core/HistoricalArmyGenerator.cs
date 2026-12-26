@@ -187,7 +187,7 @@ namespace RimHistory.Core
                             throw new InvalidOperationException("army '" + army.armyId + "' has an invalid pawn group.");
                         for (int i = 0; i < group.count; i++)
                         {
-                            Pawn pawn = GeneratePawn(group.pawnKindDef, faction, map, null, null, null,
+                            Pawn pawn = GeneratePawn(group.pawnKindDef, faction, map, null, Gender.Male, null,
                                 group.equipment, ResolveProfile(group.profileDef));
                             Spawn(pawn, cells[cellIndex++], map);
                             runtime.members.Add(pawn);
@@ -480,7 +480,7 @@ namespace RimHistory.Core
                     for (int i = 0; i < allocations[groupIndex]; i++)
                     {
                         Pawn pawn = GeneratePawn(group.pawnKindDef, runtime.faction, map,
-                            null, null, null, group.equipment, ResolveProfile(group.profileDef));
+                            null, Gender.Male, null, group.equipment, ResolveProfile(group.profileDef));
                         batch.Add(pawn);
                         Spawn(pawn, cells[cellIndex++], map);
                     }

@@ -42,9 +42,15 @@ namespace RimHistory.Core
     {
         public string lineId;
         public string speakerActorId;
+        public string representedCharacterId;
+        public string representedActorId;
+        public string portraitVariant;
+        public string portraitPath;
         public string speakerNameOverride;
         public string speakerTitle;
         public string speakerFactionLabel;
+        public string representationNote;
+        public bool showRepresentationNote;
         public string text;
         public string textKey;
         public string bubbleText;

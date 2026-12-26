@@ -553,12 +553,16 @@ namespace RimHistory.Core
             float frameSeconds = Time.unscaledDeltaTime;
             bool gamePaused = Find.TickManager?.Paused == true || Find.TickManager?.ForcePaused == true;
             foreach (HistoricalCinematicInstance instance in (instances ?? new List<HistoricalCinematicInstance>())
-                .Where(item => item.state == HistoricalCinematicState.Running && item.dialoguePlayback != null
-                    && !item.dialoguePlayback.dialogueCompleted).ToList())
+                .Where(item => item.state == HistoricalCinematicState.Running && item.dialoguePlayback != null).ToList())
             {
                 if (instance.map == null || instance.map.Disposed)
                 {
                     AbortForEvent(instance.eventId, "the dialogue map is no longer available");
+                    continue;
+                }
+                if (instance.dialoguePlayback.dialogueCompleted)
+                {
+                    ProcessCompletedDialogue(instance, !instance.isDialoguePreview);
                     continue;
                 }
                 HistoricalDialoguePauseController.Sync(instance, instance.dialoguePlayback);

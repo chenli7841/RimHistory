@@ -12,8 +12,6 @@ namespace RimHistory.Core
         private const float PanelHeight = 266f;
         private readonly string eventId;
         private bool minimized;
-        private Pawn cachedPawn;
-        private Texture cachedPortrait;
 
         public string EventId => eventId;
 
@@ -68,32 +66,28 @@ namespace RimHistory.Core
             HistoricalDialogueLine line = playback.CurrentLine;
             Pawn speaker = line == null ? null
                 : HistoricalCinematicManager.Current?.GetActorPawn(instance, line.speakerActorId);
-            bool showPortrait = speaker != null && def?.showPortrait != false && line?.showPortrait != false;
+            HistoricalDialoguePresentation presentation = HistoricalPortraitResolver.Resolve(instance, line, speaker);
+            bool showPortrait = presentation.portraitTexture != null
+                && def?.showPortrait != false && line?.showPortrait != false;
             float left = 14f;
             float contentX = showPortrait ? 132f : 14f;
             if (showPortrait)
             {
-                Rect portraitRect = new Rect(left, 32f, 106f, 124f);
-                Texture portrait = PortraitFor(speaker);
-                if (portrait != null) GUI.DrawTexture(portraitRect, portrait, ScaleMode.ScaleToFit);
+                Rect portraitRect = new Rect(left, 30f, 140f, 150f);
+                GUI.DrawTexture(portraitRect, presentation.portraitTexture, ScaleMode.ScaleToFit);
             }
 
             string contentType = HistoricalDialogueController.ContentLabel(def?.contentType);
             string header = !string.IsNullOrWhiteSpace(def?.label) ? def.label : playback.inlineTitle;
             GUI.color = new Color(0.88f, 0.76f, 0.48f);
             Widgets.Label(new Rect(contentX, 6f, panel.width - contentX - 14f, 24f),
-                string.IsNullOrWhiteSpace(header) ? contentType : header + " · " + contentType);
+                HeaderWithContentType(header, contentType));
             GUI.color = Color.white;
 
             float textTop = 33f;
-            string speakerName = line?.speakerNameOverride;
-            string factionName = line?.speakerFactionLabel;
-            string speakerTitle = line?.speakerTitle;
-            if (speaker != null)
-            {
-                if (string.IsNullOrWhiteSpace(speakerName)) speakerName = speaker.LabelShortCap;
-                if (string.IsNullOrWhiteSpace(factionName)) factionName = speaker.Faction?.Name;
-            }
+            string speakerName = presentation.displayName;
+            string factionName = presentation.factionLabel;
+            string speakerTitle = presentation.displayTitle;
             if (!string.IsNullOrWhiteSpace(speakerName))
             {
                 GUI.color = new Color(0.93f, 0.78f, 0.46f);
@@ -107,6 +101,13 @@ namespace RimHistory.Core
             {
                 Widgets.Label(new Rect(contentX, textTop, panel.width - contentX - 16f, 22f), role);
                 textTop += 22f;
+            }
+            if (line?.showRepresentationNote == true && !string.IsNullOrWhiteSpace(presentation.representationNote))
+            {
+                Text.Font = GameFont.Tiny;
+                Widgets.Label(new Rect(contentX, textTop, panel.width - contentX - 16f, 21f), presentation.representationNote);
+                Text.Font = GameFont.Small;
+                textTop += 19f;
             }
             if (!string.IsNullOrWhiteSpace(def?.sourceNote))
             {
@@ -173,14 +174,12 @@ namespace RimHistory.Core
             if (Widgets.ButtonText(new Rect(panel.width - 28f, 4f, 22f, 22f), "—")) minimized = true;
         }
 
-        private Texture PortraitFor(Pawn pawn)
+        private static string HeaderWithContentType(string header, string contentType)
         {
-            if (pawn != cachedPawn)
-            {
-                cachedPawn = pawn;
-                cachedPortrait = pawn == null ? null : PortraitsCache.Get(pawn, new Vector2(110f, 124f), Rot4.South);
-            }
-            return cachedPortrait;
+            if (string.IsNullOrWhiteSpace(header)) return contentType;
+            return string.IsNullOrWhiteSpace(contentType)
+                || header.IndexOf(contentType, StringComparison.OrdinalIgnoreCase) >= 0
+                ? header : header + " · " + contentType;
         }
 
         private static string Header(HistoricalDialoguePlayback playback) =>

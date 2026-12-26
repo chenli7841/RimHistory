@@ -66,7 +66,7 @@ namespace RimHistory.Core
             try
             {
                 Pawn pawn = HistoricalArmyGenerator.GeneratePawn(group.pawnKindDef, faction, map,
-                    null, null, null, group.equipment, DefDatabase<HistoricalSoldierProfileDef>.GetNamedSilentFail(group.profileDef));
+                    null, Gender.Male, null, group.equipment, DefDatabase<HistoricalSoldierProfileDef>.GetNamedSilentFail(group.profileDef));
                 GenSpawn.Spawn(pawn, cell, map);
                 Log.Message("[RimHistory] Spawned an unregistered Royal Huben profile preview at " + cell + ". Remove it after inspection.");
             }
