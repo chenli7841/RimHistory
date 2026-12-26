@@ -44,9 +44,13 @@
         <dialogueDef>HCE_Lishan_PreBattleDialogue</dialogueDef>
         <autoFocusSpeaker>true</autoFocusSpeaker><speakerZoomPreset>Medium</speakerZoomPreset><cameraTransitionSeconds>1</cameraTransitionSeconds>
       </li>
-      <li><stageId>after-dialogue-narration</stageId><type>Dialogue</type><dialogueDef>HCE_Lishan_AfterDialogueNarration</dialogueDef></li>
+      <li><stageId>silent-army-two-shot</stageId><type>CameraFrameMarkers</type><markerIds><li>lishan_army_init_zhou</li><li>lishan_army_init_quanrong</li></markerIds><zoomPreset>Overview</zoomPreset><paddingCells>12</paddingCells><transitionSeconds>2</transitionSeconds></li>
+      <li><stageId>silent-army-pause</stageId><type>Wait</type><durationTicks>150</durationTicks></li>
+      <li><stageId>envoys-resume-two-shot</stageId><type>CameraFrameActors</type><actorIds><li>RoyalEnvoy</li><li>CoalitionEnvoy</li></actorIds><zoomPreset>Medium</zoomPreset><paddingCells>5</paddingCells><transitionSeconds>1.5</transitionSeconds></li>
+      <li><stageId>final-terms-dialogue</stageId><type>Dialogue</type><dialogueDef>HCE_Lishan_FinalTermsDialogue</dialogueDef><autoFocusSpeaker>true</autoFocusSpeaker><speakerZoomPreset>Medium</speakerZoomPreset><cameraTransitionSeconds>1</cameraTransitionSeconds></li>
 
       <li><stageId>leaders-return</stageId><type>ReturnActorsToGroups</type><timeoutTicks>1800</timeoutTicks><actorIds><li>RoyalEnvoy</li><li>CoalitionEnvoy</li></actorIds></li>
+      <li><stageId>envoys-return-pause</stageId><type>Wait</type><durationTicks>90</durationTicks></li>
       <li><stageId>battlefield-wide-before-battle</stageId><type>CameraFrameMarkers</type><markerIds><li>lishan_army_init_zhou</li><li>lishan_army_init_quanrong</li></markerIds><zoomPreset>Overview</zoomPreset><paddingCells>10</paddingCells><transitionSeconds>2</transitionSeconds></li>
       <li><stageId>battle-readiness-pause</stageId><type>Wait</type><durationTicks>180</durationTicks></li>
       <li><stageId>battle-declaration</stageId><type>Dialogue</type><dialogueDef>HCE_Lishan_BattleDeclaration</dialogueDef></li>

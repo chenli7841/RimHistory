@@ -12,6 +12,7 @@ namespace RimHistory.Core
         public bool autoAdvance = true;
         public bool allowSkip = true;
         public bool showPortrait = true;
+        public bool showHeader = true;
         public bool showSpeechBubble;
         public string playbackMode;
         public bool pauseGame = true;

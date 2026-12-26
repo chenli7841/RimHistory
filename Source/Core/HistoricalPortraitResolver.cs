@@ -51,16 +51,16 @@ namespace RimHistory.Core
             string source = null;
             if (TryLoad(line?.portraitPath, out portrait)) source = "ExplicitOverride";
             if (portrait == null && represented != null
-                && TryCharacterPortrait(represented, line?.portraitVariant, out portrait))
-                source = HasVariant(represented, line?.portraitVariant) ? "RepresentedCharacterVariant" : "RepresentedCharacterDefault";
+                && TryCharacterPortrait(represented, line?.portraitVariant, out portrait, out bool representedVariant))
+                source = representedVariant ? "RepresentedCharacterVariant" : "RepresentedCharacterDefault";
             if (portrait == null && representedPawn != null)
             {
                 portrait = PawnPortrait(representedPawn);
                 if (portrait != null) source = "RepresentedPawn";
             }
             if (portrait == null && speakerCharacter != null
-                && TryCharacterPortrait(speakerCharacter, line?.portraitVariant, out portrait))
-                source = HasVariant(speakerCharacter, line?.portraitVariant) ? "SpeakerCharacterVariant" : "SpeakerCharacterDefault";
+                && TryCharacterPortrait(speakerCharacter, line?.portraitVariant, out portrait, out bool speakerVariant))
+                source = speakerVariant ? "SpeakerCharacterVariant" : "SpeakerCharacterDefault";
             if (portrait == null && actualSpeakerPawn != null)
             {
                 portrait = PawnPortrait(actualSpeakerPawn);
@@ -103,21 +103,22 @@ namespace RimHistory.Core
                 || string.Equals(character.defName, id, StringComparison.OrdinalIgnoreCase));
         }
 
-        private static bool TryCharacterPortrait(HistoricalCharacterDef character, string variantId, out Texture texture)
+        private static bool TryCharacterPortrait(HistoricalCharacterDef character, string variantId,
+            out Texture texture, out bool usedVariant)
         {
             texture = null;
+            usedVariant = false;
             if (character == null) return false;
             HistoricalCharacterPortraitVariant variant = !string.IsNullOrWhiteSpace(variantId)
                 ? character.portraitVariants?.FirstOrDefault(item => item != null
                     && string.Equals(item.id, variantId, StringComparison.OrdinalIgnoreCase)) : null;
-            if (variant != null && TryLoad(variant.texturePath, out texture)) return true;
+            if (variant != null && TryLoad(variant.texturePath, out texture))
+            {
+                usedVariant = true;
+                return true;
+            }
             return TryLoad(character.defaultPortraitPath, out texture);
         }
-
-        private static bool HasVariant(HistoricalCharacterDef character, string variantId) =>
-            !string.IsNullOrWhiteSpace(variantId) && character?.portraitVariants?.Any(item => item != null
-                && string.Equals(item.id, variantId, StringComparison.OrdinalIgnoreCase)
-                && !string.IsNullOrWhiteSpace(item.texturePath)) == true;
 
         private static bool TryLoad(string path, out Texture texture)
         {

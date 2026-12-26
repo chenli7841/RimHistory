@@ -12,6 +12,8 @@ namespace RimHistory.Core
         private const float PanelHeight = 266f;
         private readonly string eventId;
         private bool minimized;
+        private Vector2 bodyScrollPosition;
+        private string lastBodyLineId;
 
         public string EventId => eventId;
 
@@ -56,7 +58,8 @@ namespace RimHistory.Core
             Widgets.DrawBox(panel);
             if (minimized)
             {
-                Widgets.Label(new Rect(12f, 4f, panel.width - 164f, 28f), Header(playback));
+                if (playback.Definition?.showHeader != false)
+                    Widgets.Label(new Rect(12f, 4f, panel.width - 164f, 28f), Header(playback));
                 if (Widgets.ButtonText(new Rect(panel.width - 146f, 2f, 92f, 30f), "展开")) minimized = false;
                 if (playback.allowSkip && Widgets.ButtonText(new Rect(panel.width - 50f, 2f, 44f, 30f), "跳过")) playback.Skip();
                 return;
@@ -69,6 +72,7 @@ namespace RimHistory.Core
             HistoricalDialoguePresentation presentation = HistoricalPortraitResolver.Resolve(instance, line, speaker);
             bool showPortrait = presentation.portraitTexture != null
                 && def?.showPortrait != false && line?.showPortrait != false;
+            bool showHeader = def?.showHeader != false;
             float left = 14f;
             float contentX = showPortrait ? 132f : 14f;
             if (showPortrait)
@@ -79,15 +83,20 @@ namespace RimHistory.Core
 
             string contentType = HistoricalDialogueController.ContentLabel(def?.contentType);
             string header = !string.IsNullOrWhiteSpace(def?.label) ? def.label : playback.inlineTitle;
-            GUI.color = new Color(0.88f, 0.76f, 0.48f);
-            Widgets.Label(new Rect(contentX, 6f, panel.width - contentX - 14f, 24f),
-                HeaderWithContentType(header, contentType));
-            GUI.color = Color.white;
+            if (showHeader)
+            {
+                GUI.color = new Color(0.88f, 0.76f, 0.48f);
+                Widgets.Label(new Rect(contentX, 6f, panel.width - contentX - 14f, 24f),
+                    HeaderWithContentType(header, contentType));
+                GUI.color = Color.white;
+            }
 
-            float textTop = 33f;
+            float textTop = showHeader ? 33f : 8f;
             string speakerName = presentation.displayName;
             string factionName = presentation.factionLabel;
             string speakerTitle = presentation.displayTitle;
+            if (presentation.isRepresentativeDialogue && !string.IsNullOrWhiteSpace(speakerTitle))
+                speakerName += "（" + speakerTitle + "）";
             if (!string.IsNullOrWhiteSpace(speakerName))
             {
                 GUI.color = new Color(0.93f, 0.78f, 0.46f);
@@ -95,8 +104,9 @@ namespace RimHistory.Core
                 GUI.color = Color.white;
                 textTop += 24f;
             }
-            string role = string.Join(" · ", new[] { speakerTitle, factionName }
-                .Where(value => !string.IsNullOrWhiteSpace(value)));
+            string role = presentation.isRepresentativeDialogue ? string.Empty
+                : string.Join(" · ", new[] { speakerTitle, factionName }
+                    .Where(value => !string.IsNullOrWhiteSpace(value)));
             if (!string.IsNullOrWhiteSpace(role))
             {
                 Widgets.Label(new Rect(contentX, textTop, panel.width - contentX - 16f, 22f), role);
@@ -119,9 +129,16 @@ namespace RimHistory.Core
 
             Rect body = new Rect(contentX, textTop, panel.width - contentX - 16f,
                 Mathf.Max(32f, panel.height - textTop - 88f));
-            GUI.BeginGroup(body);
-            Widgets.Label(new Rect(0f, 0f, body.width, body.height), playback.RevealedText());
-            GUI.EndGroup();
+            if (lastBodyLineId != line?.lineId)
+            {
+                lastBodyLineId = line?.lineId;
+                bodyScrollPosition = Vector2.zero;
+            }
+            float bodyContentHeight = Mathf.Max(body.height, Text.CalcHeight(playback.RevealedText(), body.width - 20f));
+            Widgets.BeginScrollView(body, ref bodyScrollPosition,
+                new Rect(0f, 0f, body.width - 20f, bodyContentHeight), true);
+            Widgets.Label(new Rect(0f, 0f, body.width - 24f, bodyContentHeight), playback.RevealedText());
+            Widgets.EndScrollView();
 
             if (playback.blockingDialogue)
             {
