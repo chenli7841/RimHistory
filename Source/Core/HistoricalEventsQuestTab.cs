@@ -190,6 +190,7 @@ namespace RimHistory.Core
                     entry.CeremonialBurial != null ? HistoricalCeremonialBurialService.StateLabel(entry.CeremonialBurial.state) + " · " + entry.CeremonialBurial.characterNameSnapshot
                         : entry.Burial ? BurialEntryStatus(instance) + " · " + HistoricalCalendar.FormatDateTime(instance.scheduledTick)
                         : entry.Relief ? ReliefEntryStatus(instance) + " · " + HistoricalCalendar.FormatDateTime(instance.scheduledTick)
+                        : def.IsNarrativePresentation ? "历史记载 · " + NarrativeStatusLabel(instance)
                         : HistoricalCalendar.FormatDateTime(instance.scheduledTick));
             }
             Widgets.EndScrollView();
@@ -237,19 +238,46 @@ namespace RimHistory.Core
             y += 38f;
 
             Text.Font = GameFont.Small;
-            string description = def.description ?? string.Empty;
+            string description = def.IsNarrativePresentation && !string.IsNullOrWhiteSpace(def.notificationText)
+                ? def.notificationText : def.description ?? string.Empty;
             float descriptionHeight = Mathf.Max(30f, Text.CalcHeight(description, width));
             Widgets.Label(new Rect(0f, y, width, descriptionHeight), description);
             y += descriptionHeight + 8f;
+            if (def.IsNarrativePresentation && !string.IsNullOrWhiteSpace(def.outcomeDescription))
+            {
+                string outcome = "历史意义：" + def.outcomeDescription;
+                float outcomeHeight = Mathf.Max(30f, Text.CalcHeight(outcome, width));
+                Widgets.Label(new Rect(0f, y, width, outcomeHeight), outcome);
+                y += outcomeHeight + 8f;
+            }
 
             string location = manager?.GetLocationLabel(instance) ?? def.locationId;
             DetailLine(rect, width, ref y, "历史日期", HistoricalCalendar.FormatDateTime(instance.scheduledTick));
             DetailLine(rect, width, ref y, "地点", location);
             if (instance.state == HistoricalEventState.Scheduled && manager != null)
                 DetailLine(rect, width, ref y, "剩余时间", Countdown(manager.TicksUntil(instance)));
-            DetailLine(rect, width, ref y, "事件状态", StatusLabel(instance));
-            DetailLine(rect, width, ref y, "见证状态", WitnessLabel(instance.witnessStatus));
-            DetailLine(rect, width, ref y, "执行模式", ExecutionLabel(instance.executionMode));
+            DetailLine(rect, width, ref y, "事件状态", def.IsNarrativePresentation
+                ? NarrativeStatusLabel(instance) : StatusLabel(instance));
+            if (def.IsNarrativePresentation)
+            {
+                string note = "此事件按历史时间自动记载，不要求玩家前往现场，也不构成现场见证。";
+                float noteHeight = Mathf.Max(30f, Text.CalcHeight(note, width));
+                Widgets.Label(new Rect(0f, y, width, noteHeight), note);
+                y += noteHeight + 8f;
+                HistoricalPoliticalStateWorldComponent political = Find.World?.GetComponent<HistoricalPoliticalStateWorldComponent>();
+                string politicalSummary = political?.DescribeNation("Zhou");
+                if (!string.IsNullOrWhiteSpace(politicalSummary))
+                {
+                    float summaryHeight = Mathf.Max(30f, Text.CalcHeight(politicalSummary, width));
+                    Widgets.Label(new Rect(0f, y, width, summaryHeight), politicalSummary);
+                    y += summaryHeight + 8f;
+                }
+            }
+            else
+            {
+                DetailLine(rect, width, ref y, "见证状态", WitnessLabel(instance.witnessStatus));
+                DetailLine(rect, width, ref y, "执行模式", ExecutionLabel(instance.executionMode));
+            }
 
             if (def.eventType == "HistoricalBattle")
             {
@@ -272,7 +300,7 @@ namespace RimHistory.Core
                 y += noteHeight + 8f;
             }
 
-            if (manager != null && manager.TryGetTargetTile(instance, out PlanetTile tile))
+            if (!def.IsNarrativePresentation && manager != null && manager.TryGetTargetTile(instance, out PlanetTile tile))
             {
                 if (Widgets.ButtonText(new Rect(0f, y, width, 32f), "在世界地图上查看"))
                     CameraJumper.TryJump(tile, CameraJumper.MovementMode.Pan);
@@ -1009,6 +1037,15 @@ namespace RimHistory.Core
                 case HistoricalEventState.Completed: return "已结束";
                 default: return instance.state.ToString();
             }
+        }
+
+        private static string NarrativeStatusLabel(HistoricalEventInstance instance)
+        {
+            if (instance == null) return "未知";
+            if (instance.state == HistoricalEventState.Scheduled) return "尚未发生";
+            if (instance.state == HistoricalEventState.Completed) return "已发生";
+            if (instance.state == HistoricalEventState.Resolving) return "正在记录";
+            return "正在记录";
         }
 
         private static string WitnessLabel(HistoricalWitnessStatus status)

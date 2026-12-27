@@ -39,6 +39,105 @@
   </RimHistory.Core.HistoricalEventDef>
 
   <RimHistory.Core.HistoricalEventDef>
+    <defName>HE_ZhouPingWangProclaimed</defName>
+    <label>诸侯拥立周平王</label>
+    <description>骊山之变后，周幽王遇害，曾被废黜的太子宜臼在申侯等诸侯支持下被拥立为周天子，是为周平王。王位继承争议仍未结束。</description>
+    <scenarioName>先秦</scenarioName>
+    <!-- 771 BC winter. This is a game-calendar date, not a source-confirmed day. -->
+    <historicalYear>771</historicalYear>
+    <dayOfYear>46</dayOfYear>
+    <hourOfDay>14</hourOfDay>
+    <skipWorldStateChangesAfterBceYear>750</skipWorldStateChangesAfterBceYear>
+    <locationLabel>申国</locationLabel>
+    <eventType>HistoricalNarrative</eventType>
+    <presentationType>Narrative</presentationType>
+    <notificationText>骊山之变后，周幽王遇害，宗周遭受重创，周王室陷入王位继承危机。
+
+曾被废黜的太子宜臼在申侯等诸侯的支持下，被拥立为周天子，是为周平王。
+
+然而，周王室的政治秩序尚未恢复，旧都及周边地区仍然处于动荡之中。新王能否重新获得诸侯的承认，仍然面临严峻的挑战。</notificationText>
+    <worldStateChanges>
+      <li>
+        <changeId>zhou-ping-title-claim</changeId>
+        <type>AddTitleClaim</type>
+        <claimId>zhou.ping.tianzi</claimId>
+        <personId>historical.zhou.ping</personId>
+        <nationId>Zhou</nationId>
+        <titleId>ZhouTianzi</titleId>
+      </li>
+      <li>
+        <changeId>zhou-ping-claim-state</changeId>
+        <type>SetPoliticalState</type>
+        <politicalStateId>Zhou_PingWangClaim</politicalStateId>
+        <politicalStateType>SingleClaim</politicalStateType>
+        <nationId>Zhou</nationId>
+        <personIds>
+          <li>historical.zhou.ping</li>
+        </personIds>
+      </li>
+    </worldStateChanges>
+    <outcomeDescription>周平王的拥立为周王室的延续奠定政治基础，但西周覆灭后的王位争议尚未结束。</outcomeDescription>
+    <reminderDays>
+      <li>15</li>
+      <li>5</li>
+      <li>1</li>
+    </reminderDays>
+  </RimHistory.Core.HistoricalEventDef>
+
+  <RimHistory.Core.HistoricalEventDef>
+    <defName>HE_ZhouXieWangProclaimed</defName>
+    <label>虢公拥立周携王</label>
+    <description>虢公翰拥立王子余臣为周天子，是为周携王。周平王与周携王分别主张天子王位，史称二王并立。</description>
+    <scenarioName>先秦</scenarioName>
+    <!-- Same date as the existing migration milestone. eventOrder makes this record apply first. -->
+    <historicalYear>770</historicalYear>
+    <dayOfYear>1</dayOfYear>
+    <hourOfDay>14</hourOfDay>
+    <eventOrder>10</eventOrder>
+    <skipWorldStateChangesAfterBceYear>750</skipWorldStateChangesAfterBceYear>
+    <locationLabel>携（具体位置有争议）</locationLabel>
+    <eventType>HistoricalNarrative</eventType>
+    <presentationType>Narrative</presentationType>
+    <notificationText>周平王虽然已经获得申侯等诸侯的支持，但周王室内部的王位争议并未结束。
+
+虢公翰拥立王子余臣为周天子，是为周携王。
+
+自此，周王室出现两个分别主张天子王位的政治中心。诸侯对王位继承的立场并不一致，周王室的政治分裂进一步加深。史称“二王并立”。</notificationText>
+    <worldStateChanges>
+      <li>
+        <changeId>zhou-xie-title-claim</changeId>
+        <type>AddTitleClaim</type>
+        <claimId>zhou.xie.tianzi</claimId>
+        <personId>historical.zhou.xie</personId>
+        <nationId>Zhou</nationId>
+        <titleId>ZhouTianzi</titleId>
+      </li>
+      <li>
+        <changeId>zhou-ping-single-claim-ended</changeId>
+        <type>EndPoliticalState</type>
+        <politicalStateId>Zhou_PingWangClaim</politicalStateId>
+      </li>
+      <li>
+        <changeId>zhou-dual-kings-state</changeId>
+        <type>SetPoliticalState</type>
+        <politicalStateId>Zhou_DualKings</politicalStateId>
+        <politicalStateType>DisputedSuccession</politicalStateType>
+        <nationId>Zhou</nationId>
+        <personIds>
+          <li>historical.zhou.ping</li>
+          <li>historical.zhou.xie</li>
+        </personIds>
+      </li>
+    </worldStateChanges>
+    <outcomeDescription>西周覆灭不仅造成王室军事与经济实力衰落，也使周天子王位的唯一性受到挑战。</outcomeDescription>
+    <reminderDays>
+      <li>15</li>
+      <li>5</li>
+      <li>1</li>
+    </reminderDays>
+  </RimHistory.Core.HistoricalEventDef>
+
+  <RimHistory.Core.HistoricalEventDef>
     <defName>HE_ZhouPingWangMovesEast</defName>
     <label>周平王东迁</label>
     <description>周平王迁都洛邑，东周时期由此开始。</description>
@@ -47,6 +146,7 @@
     <!-- Editable independent date for the Eastern Zhou migration milestone. -->
     <dayOfYear>1</dayOfYear>
     <hourOfDay>14</hourOfDay>
+    <eventOrder>100</eventOrder>
     <locationId>HR_Landmark_Luoyi</locationId>
     <eventType>HistoricalMilestone</eventType>
     <outcomeDescription>周平王东迁洛邑，东周开始。</outcomeDescription>
@@ -56,6 +156,28 @@
       <li>1</li>
     </reminderDays>
   </RimHistory.Core.HistoricalEventDef>
+
+  <RimHistory.Core.HistoricalNarrativePersonDef>
+    <defName>HR_HistoricalPerson_ZhouPingWang</defName>
+    <label>周平王（姬宜臼）</label>
+    <uniqueId>historical.zhou.ping</uniqueId>
+    <nationId>Zhou</nationId>
+    <aliases>
+      <li>姬宜臼</li>
+      <li>周平王</li>
+    </aliases>
+  </RimHistory.Core.HistoricalNarrativePersonDef>
+
+  <RimHistory.Core.HistoricalNarrativePersonDef>
+    <defName>HR_HistoricalPerson_ZhouXieWang</defName>
+    <label>周携王（姬余臣）</label>
+    <uniqueId>historical.zhou.xie</uniqueId>
+    <nationId>Zhou</nationId>
+    <aliases>
+      <li>姬余臣</li>
+      <li>携惠王</li>
+    </aliases>
+  </RimHistory.Core.HistoricalNarrativePersonDef>
 
   <RimHistory.Core.HistoricalEventDef>
     <defName>HE_ZhengWuGongAccession</defName>

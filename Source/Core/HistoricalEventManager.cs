@@ -25,6 +25,8 @@ namespace RimHistory.Core
         public bool firstHandRecordUnlocked;
         public List<Pawn> historicalWitnesses = new List<Pawn>();
         public HistoricalAccessionSceneRuntime accessionScene = new HistoricalAccessionSceneRuntime();
+        public List<string> appliedWorldStateChangeIds = new List<string>();
+        public List<string> loggedWorldStateChangeErrorIds = new List<string>();
         public bool survivorsOrderedToExit;
         public bool playerUnitsTransferred;
         public bool observationRestrictionActive;
@@ -68,6 +70,8 @@ namespace RimHistory.Core
             Scribe_Values.Look(ref firstHandRecordUnlocked, "firstHandRecordUnlocked", false);
             Scribe_Collections.Look(ref historicalWitnesses, "historicalWitnesses", LookMode.Reference);
             Scribe_Deep.Look(ref accessionScene, "accessionScene");
+            Scribe_Collections.Look(ref appliedWorldStateChangeIds, "appliedWorldStateChangeIds", LookMode.Value);
+            Scribe_Collections.Look(ref loggedWorldStateChangeErrorIds, "loggedWorldStateChangeErrorIds", LookMode.Value);
             Scribe_Values.Look(ref survivorsOrderedToExit, "survivorsOrderedToExit", false);
             Scribe_Values.Look(ref playerUnitsTransferred, "playerUnitsTransferred", false);
             Scribe_Values.Look(ref observationRestrictionActive, "observationRestrictionActive", false);
@@ -98,6 +102,8 @@ namespace RimHistory.Core
                 historicalWitnesses = historicalWitnesses ?? new List<Pawn>();
                 historicalWitnesses.RemoveAll(pawn => pawn == null);
                 accessionScene = accessionScene ?? new HistoricalAccessionSceneRuntime();
+                appliedWorldStateChangeIds = appliedWorldStateChangeIds ?? new List<string>();
+                loggedWorldStateChangeErrorIds = loggedWorldStateChangeErrorIds ?? new List<string>();
                 historicalBattleParticipants.RemoveAll(record => record == null || record.pawn == null);
                 ceremonialBurials = ceremonialBurials ?? new List<HistoricalCeremonialBurialTask>();
                 ceremonialBurials.RemoveAll(task => task == null || task.taskId.NullOrEmpty());
@@ -364,7 +370,9 @@ namespace RimHistory.Core
             HistoricalReliefUtility.Tick(this, now);
             HistoricalBurialUtility.Tick(this, now);
             eventScratch.Clear();
-            eventScratch.AddRange(instances);
+            eventScratch.AddRange(instances.OrderBy(item => item.scheduledTick)
+                .ThenBy(item => item.Definition?.eventOrder ?? 0)
+                .ThenBy(item => item.eventId, StringComparer.Ordinal));
             foreach (HistoricalEventInstance instance in eventScratch)
             {
                 HistoricalEventDef def = instance.Definition;
@@ -377,6 +385,11 @@ namespace RimHistory.Core
                 }
                 else if (instance.state == HistoricalEventState.Active)
                 {
+                    if (def.IsNarrativePresentation)
+                    {
+                        TryCompleteNarrativeEvent(instance, def, now);
+                        continue;
+                    }
                     if (!string.IsNullOrWhiteSpace(def.milestoneSceneDefName))
                     {
                         HistoricalAccessionSceneController.Tick(this, instance, def, now);
@@ -602,6 +615,8 @@ namespace RimHistory.Core
 
         public string GetLocationLabel(HistoricalEventInstance instance)
         {
+            if (!string.IsNullOrWhiteSpace(instance?.Definition?.locationLabel))
+                return instance.Definition.locationLabel;
             EasternZhouWorldMapSettingsDef settings = EasternZhouWorldMapSettings.GetCurrentSettings();
             EasternZhouMapLocation location = settings?.locations?.FirstOrDefault(item =>
                 item != null && item.defName == instance?.Definition?.locationId);
@@ -728,7 +743,7 @@ namespace RimHistory.Core
                     scheduledTick = HistoricalCalendar.TicksAt(def.historicalYear, def.dayOfYear, def.hourOfDay),
                     targetTileId = targetTileId
                 });
-                if (targetTileId < 0)
+                if (targetTileId < 0 && !def.IsNarrativePresentation)
                     Log.Warning("[RimHistory] Historical event " + def.defName
                         + " has no resolvable map tile for location " + def.locationId + ".");
             }
@@ -736,6 +751,7 @@ namespace RimHistory.Core
 
         private static int ResolveTargetTile(HistoricalEventDef def)
         {
+            if (def?.IsNarrativePresentation == true) return -1;
             EasternZhouWorldMapSettingsDef settings = EasternZhouWorldMapSettings.GetCurrentSettings();
             EasternZhouMapLocation location = settings?.locations?.FirstOrDefault(item =>
                 item != null && item.defName == def.locationId);
@@ -762,6 +778,16 @@ namespace RimHistory.Core
             if (instance.state != HistoricalEventState.Scheduled) return;
             instance.state = HistoricalEventState.Active;
             instance.actualStartTick = now;
+
+            if (def.IsNarrativePresentation)
+            {
+                instance.witnessEligibilityEvaluated = true;
+                instance.playerQualifiedAtStart = false;
+                instance.witnessStatus = HistoricalWitnessStatus.NotApplicable;
+                instance.executionMode = HistoricalExecutionMode.AbstractResolution;
+                TryCompleteNarrativeEvent(instance, def, now);
+                return;
+            }
 
             if (def.eventType == "HistoricalMilestone")
             {
@@ -804,6 +830,56 @@ namespace RimHistory.Core
 
             instance.witnessStatus = HistoricalWitnessStatus.Missed;
             BeginAbstractResolution(instance, def, now, HistoricalWitnessStatus.Missed);
+        }
+
+        private void TryCompleteNarrativeEvent(HistoricalEventInstance instance, HistoricalEventDef def, long now)
+        {
+            if (instance == null || def == null || instance.state != HistoricalEventState.Active) return;
+            instance.witnessStatus = HistoricalWitnessStatus.NotApplicable;
+            instance.executionMode = HistoricalExecutionMode.AbstractResolution;
+            HistoricalPoliticalStateWorldComponent political = Find.World?.GetComponent<HistoricalPoliticalStateWorldComponent>();
+            if ((def.worldStateChanges?.Count ?? 0) > 0 && political == null)
+            {
+                LogNarrativeChangeFailure(instance, "world-state-manager", "the political state component is unavailable");
+                return;
+            }
+
+            bool expiredByTimeline = def.skipWorldStateChangesAfterBceYear > 0
+                && HistoricalCalendar.YearBceAt(now) < def.skipWorldStateChangesAfterBceYear;
+            foreach (HistoricalWorldStateChange change in (def.worldStateChanges ?? new List<HistoricalWorldStateChange>())
+                .OrderBy(item => item.changeId, StringComparer.Ordinal))
+            {
+                if (change == null || instance.appliedWorldStateChangeIds.Contains(change.changeId)) continue;
+                if (expiredByTimeline)
+                {
+                    instance.appliedWorldStateChangeIds.Add(change.changeId);
+                    if (!instance.loggedWorldStateChangeErrorIds.Contains("expired-dual-kings"))
+                    {
+                        instance.loggedWorldStateChangeErrorIds.Add("expired-dual-kings");
+                        Log.Warning("[RimHistory] Skipped world-state changes for "
+                            + def.defName + " because the save is beyond its configured historical cutoff. The historical event will still be archived.");
+                    }
+                    continue;
+                }
+                if (!political.Apply(instance, change, out string error))
+                {
+                    LogNarrativeChangeFailure(instance, change.changeId, error);
+                    return;
+                }
+                instance.appliedWorldStateChangeIds.Add(change.changeId);
+            }
+
+            instance.state = HistoricalEventState.Resolving;
+            FinishAbstractResolution(instance, def, now);
+        }
+
+        private static void LogNarrativeChangeFailure(HistoricalEventInstance instance, string changeId, string error)
+        {
+            instance.loggedWorldStateChangeErrorIds = instance.loggedWorldStateChangeErrorIds ?? new List<string>();
+            if (instance.loggedWorldStateChangeErrorIds.Contains(changeId)) return;
+            instance.loggedWorldStateChangeErrorIds.Add(changeId);
+            Log.Error("[RimHistory] Narrative event '" + instance.eventId + "' could not apply world-state change '"
+                + changeId + "'. It remains pending for retry. " + error);
         }
 
         internal void CompleteMilestone(HistoricalEventInstance instance, HistoricalEventDef def,
@@ -1021,6 +1097,19 @@ namespace RimHistory.Core
 
         private string BuildSettlementReport(HistoricalEventInstance instance, HistoricalEventDef def)
         {
+            if (def?.IsNarrativePresentation == true)
+            {
+                string narrative = string.IsNullOrWhiteSpace(def.notificationText)
+                    ? (def.description ?? string.Empty) : def.notificationText;
+                string reportText = def.label + "\n历史时间："
+                    + HistoricalCalendar.FormatDateTime(instance.scheduledTick)
+                    + "\n地点：" + GetLocationLabel(instance)
+                    + "\n\n" + narrative;
+                if (!string.IsNullOrWhiteSpace(def.outcomeDescription))
+                    reportText += "\n\n历史意义：" + def.outcomeDescription;
+                reportText += "\n\n档案类型：历史记载（不代表玩家现场见证）。";
+                return reportText;
+            }
             string report = def.label + "已结束。\n历史时间："
                 + HistoricalCalendar.FormatDateTime(instance.scheduledTick)
                 + "\n地点：" + GetLocationLabel(instance)
