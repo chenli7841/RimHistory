@@ -22,6 +22,9 @@ namespace RimHistory.Core
         public bool historicalGoalAchieved;
         public bool resultApplied;
         public bool resultNotificationSent;
+        public bool firstHandRecordUnlocked;
+        public List<Pawn> historicalWitnesses = new List<Pawn>();
+        public HistoricalAccessionSceneRuntime accessionScene = new HistoricalAccessionSceneRuntime();
         public bool survivorsOrderedToExit;
         public bool playerUnitsTransferred;
         public bool observationRestrictionActive;
@@ -62,6 +65,9 @@ namespace RimHistory.Core
             Scribe_Values.Look(ref historicalGoalAchieved, "historicalGoalAchieved", false);
             Scribe_Values.Look(ref resultApplied, "resultApplied", false);
             Scribe_Values.Look(ref resultNotificationSent, "resultNotificationSent", false);
+            Scribe_Values.Look(ref firstHandRecordUnlocked, "firstHandRecordUnlocked", false);
+            Scribe_Collections.Look(ref historicalWitnesses, "historicalWitnesses", LookMode.Reference);
+            Scribe_Deep.Look(ref accessionScene, "accessionScene");
             Scribe_Values.Look(ref survivorsOrderedToExit, "survivorsOrderedToExit", false);
             Scribe_Values.Look(ref playerUnitsTransferred, "playerUnitsTransferred", false);
             Scribe_Values.Look(ref observationRestrictionActive, "observationRestrictionActive", false);
@@ -89,6 +95,9 @@ namespace RimHistory.Core
                 historicalArmyFactions = historicalArmyFactions ?? new List<Faction>();
                 historicalArmyPawns = historicalArmyPawns ?? new List<Pawn>();
                 historicalBattleParticipants = historicalBattleParticipants ?? new List<HistoricalBattleParticipantRecord>();
+                historicalWitnesses = historicalWitnesses ?? new List<Pawn>();
+                historicalWitnesses.RemoveAll(pawn => pawn == null);
+                accessionScene = accessionScene ?? new HistoricalAccessionSceneRuntime();
                 historicalBattleParticipants.RemoveAll(record => record == null || record.pawn == null);
                 ceremonialBurials = ceremonialBurials ?? new List<HistoricalCeremonialBurialTask>();
                 ceremonialBurials.RemoveAll(task => task == null || task.taskId.NullOrEmpty());
@@ -368,6 +377,11 @@ namespace RimHistory.Core
                 }
                 else if (instance.state == HistoricalEventState.Active)
                 {
+                    if (!string.IsNullOrWhiteSpace(def.milestoneSceneDefName))
+                    {
+                        HistoricalAccessionSceneController.Tick(this, instance, def, now);
+                        continue;
+                    }
                     if (instance.executionMode == HistoricalExecutionMode.LiveSimulation
                         && instance.combatantsGenerated
                         && HistoricalBattleController.HistoricalGoalAchieved(instance, def))
@@ -425,6 +439,19 @@ namespace RimHistory.Core
 
         public HistoricalEventInstance GetEvent(string eventId) =>
             instances.FirstOrDefault(item => item.eventId == eventId);
+
+        internal bool DebugStartMilestoneOnCurrentMap(string eventId)
+        {
+            HistoricalEventInstance instance = GetEvent(eventId);
+            HistoricalEventDef def = instance?.Definition;
+            if (instance == null || def == null || def.eventType != "HistoricalMilestone"
+                || instance.state != HistoricalEventState.Scheduled || Find.CurrentMap?.Tile.Valid != true
+                || (int)Find.CurrentMap.Tile != instance.targetTileId) return false;
+            long now = Find.TickManager?.TicksAbs ?? instance.scheduledTick;
+            instance.scheduledTick = now;
+            StartEvent(instance, def, now);
+            return instance.state == HistoricalEventState.Active || instance.state == HistoricalEventState.Completed;
+        }
 
         public HistoricalEventInstance GetLiveEventForTile(int tileId) =>
             instances.FirstOrDefault(item => item != null && item.targetTileId == tileId
@@ -738,6 +765,14 @@ namespace RimHistory.Core
 
             if (def.eventType == "HistoricalMilestone")
             {
+                if (!string.IsNullOrWhiteSpace(def.milestoneSceneDefName)
+                    && HistoricalAccessionSceneController.TryBegin(this, instance, def, now))
+                    return;
+                if (!string.IsNullOrWhiteSpace(def.milestoneSceneDefName))
+                {
+                    CompleteMilestone(instance, def, now, HistoricalWitnessStatus.Missed);
+                    return;
+                }
                 // Non-combat milestones follow their own configured date and never depend on
                 // whether a preceding battle was witnessed or completed by the player.
                 instance.witnessEligibilityEvaluated = true;
@@ -769,6 +804,36 @@ namespace RimHistory.Core
 
             instance.witnessStatus = HistoricalWitnessStatus.Missed;
             BeginAbstractResolution(instance, def, now, HistoricalWitnessStatus.Missed);
+        }
+
+        internal void CompleteMilestone(HistoricalEventInstance instance, HistoricalEventDef def,
+            long now, HistoricalWitnessStatus witnessStatus)
+        {
+            if (instance == null || def == null || instance.state == HistoricalEventState.Completed) return;
+            instance.state = HistoricalEventState.Resolving;
+            instance.executionMode = witnessStatus == HistoricalWitnessStatus.Missed
+                ? HistoricalExecutionMode.AbstractResolution : HistoricalExecutionMode.LiveSimulation;
+            instance.witnessStatus = witnessStatus;
+            instance.historicalGoalAchieved = true;
+            if (!instance.resultApplied)
+            {
+                instance.resultApplied = true;
+                EasternZhouHistoricalRulerPatch.RefreshCurrentHistoricalRulers();
+            }
+            instance.state = HistoricalEventState.Completed;
+            instance.actualEndTick = now;
+            if (!instance.resultNotificationSent)
+            {
+                string text = def.label + "已发生。\n历史时间："
+                    + HistoricalCalendar.FormatDateTime(instance.scheduledTick)
+                    + "\n地点：" + GetLocationLabel(instance)
+                    + "\n史书记载：《史记·郑世家》记载郑桓公死后，郑人共立其子掘突为君，后世称郑武公。"
+                    + "\n场景配置的具体日期、地点和仪式动作属于游戏演绎设计。"
+                    + "\n见证状态：" + WitnessLabel(witnessStatus);
+                SendLetter("历史事件结算：" + def.label, text, "NeutralEvent");
+                instance.resultNotificationSent = true;
+            }
+            Log.Message("[RimHistory] Milestone " + def.defName + " completed; witness=" + witnessStatus + ".");
         }
 
         private bool EnsureCombatants(HistoricalEventInstance instance, HistoricalEventDef def, long now)

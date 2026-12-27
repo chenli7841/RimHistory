@@ -264,6 +264,13 @@ namespace RimHistory.Core
                 Widgets.Label(new Rect(0f, y, width, requirementHeight), witnessRequirement);
                 y += requirementHeight + 8f;
             }
+            else if (!string.IsNullOrWhiteSpace(def.milestoneSceneDefName))
+            {
+                string note = "场景配置时间与地点是游戏调度设置。亲历判定只在拥立节点进行，不检查镜头方向。";
+                float noteHeight = Mathf.Max(30f, Text.CalcHeight(note, width));
+                Widgets.Label(new Rect(0f, y, width, noteHeight), note);
+                y += noteHeight + 8f;
+            }
 
             if (manager != null && manager.TryGetTargetTile(instance, out PlanetTile tile))
             {
@@ -302,6 +309,21 @@ namespace RimHistory.Core
                 }
                 Widgets.Label(new Rect(0f, y, width, 36f),
                     "见证记录：" + WitnessLabel(instance.witnessStatus));
+                if (instance.firstHandRecordUnlocked)
+                {
+                    y += 38f;
+                    Widgets.Label(new Rect(0f, y, width, 36f), "第一手历史记录：已解锁");
+                    y += 38f;
+                    string witnesses = (instance.historicalWitnesses ?? new List<Pawn>())
+                        .Where(pawn => pawn != null)
+                        .Select(pawn => pawn.LabelShortCap)
+                        .Distinct().ToList().Count > 0
+                            ? string.Join("、", (instance.historicalWitnesses ?? new List<Pawn>())
+                                .Where(pawn => pawn != null).Select(pawn => pawn.LabelShortCap).Distinct())
+                            : string.Empty;
+                    if (!string.IsNullOrWhiteSpace(witnesses))
+                        Widgets.Label(new Rect(0f, y, width, 48f), "亲历者：" + witnesses);
+                }
             }
 
             Widgets.EndScrollView();

@@ -33,14 +33,14 @@
   </Faction>
   <Faction defName="Faction_Zheng">
     <Ruler name="郑桓公（姬友）" accessionYearBCE="806" abdicationYearBCE="771" />
-    <Ruler name="郑武公（姬掘突）" accessionYearBCE="806" abdicationYearBCE="771" />
-    <Ruler name="郑庄公（姬寤生）" accessionYearBCE="806" abdicationYearBCE="771" />
-    <Ruler name="郑厉公（姬突）" accessionYearBCE="806" abdicationYearBCE="771" />
-    <Ruler name="郑昭公（姬忽-复位）" accessionYearBCE="806" abdicationYearBCE="771" />
-    <Ruler name="郑子亹（姬亹）" accessionYearBCE="806" abdicationYearBCE="771" />
-    <Ruler name="郑子婴（姬婴）" accessionYearBCE="806" abdicationYearBCE="771" />
-    <Ruler name="郑厉公（姬突-复位）" accessionYearBCE="806" abdicationYearBCE="771" />
-    <Ruler name="郑文公（姬踕）" accessionYearBCE="806" abdicationYearBCE="771" />
+    <Ruler name="郑武公（姬掘突）" accessionYearBCE="770" abdicationYearBCE="744" />
+    <Ruler name="郑庄公（姬寤生）" accessionYearBCE="743" abdicationYearBCE="701" />
+    <Ruler name="郑厉公（姬突）" accessionYearBCE="700" abdicationYearBCE="697" />
+    <Ruler name="郑昭公（姬忽）" accessionYearBCE="696" abdicationYearBCE="696" />
+    <Ruler name="郑子亹（姬亹）" accessionYearBCE="694" abdicationYearBCE="694" />
+    <Ruler name="郑子婴（姬婴）" accessionYearBCE="693" abdicationYearBCE="693" />
+    <Ruler name="郑厉公（姬突-复位）" accessionYearBCE="679" abdicationYearBCE="673" />
+    <Ruler name="郑文公（姬踕）" accessionYearBCE="672" abdicationYearBCE="628" />
     <Ruler name="郑穆公（姬兰）" accessionYearBCE="627" abdicationYearBCE="606" />
     <Ruler name="郑灵公（姬夷）" accessionYearBCE="605" abdicationYearBCE="605" />
     <Ruler name="郑襄公（姬坚）" accessionYearBCE="604" abdicationYearBCE="587" />

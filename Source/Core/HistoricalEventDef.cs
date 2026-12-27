@@ -11,6 +11,7 @@ namespace RimHistory.Core
         public int hourOfDay;
         public string locationId;
         public string eventType;
+        public string milestoneSceneDefName;
         public string observationBeaconMarkerId;
         public string observationZoneMarkerId;
         public string observationExitGateMarkerId;
@@ -62,6 +63,12 @@ namespace RimHistory.Core
             }
             if (eventType == "HistoricalBattle" && (victoryConditions == null || victoryConditions.Count == 0))
                 yield return "HistoricalBattle requires at least one victory condition.";
+            if (!string.IsNullOrWhiteSpace(milestoneSceneDefName)
+                && eventType != "HistoricalMilestone")
+                yield return "milestoneSceneDefName can only be used by HistoricalMilestone events.";
+            if (!string.IsNullOrWhiteSpace(milestoneSceneDefName)
+                && DefDatabase<HistoricalAccessionSceneDef>.GetNamedSilentFail(milestoneSceneDefName) == null)
+                yield return "milestoneSceneDefName does not reference a HistoricalAccessionSceneDef.";
             foreach (HistoricalVictoryCondition condition in victoryConditions ?? new List<HistoricalVictoryCondition>())
             {
                 if (condition == null) { yield return "victoryConditions cannot contain null entries."; continue; }

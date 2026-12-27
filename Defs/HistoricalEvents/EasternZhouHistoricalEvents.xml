@@ -56,4 +56,52 @@
       <li>1</li>
     </reminderDays>
   </RimHistory.Core.HistoricalEventDef>
+
+  <RimHistory.Core.HistoricalEventDef>
+    <defName>HE_ZhengWuGongAccession</defName>
+    <label>郑武公即位</label>
+    <description>《史记·郑世家》记载，郑桓公死后，郑人共立其子掘突为君。此事件的具体游戏日期、地点和现场仪式属于场景设计。</description>
+    <scenarioName>先秦</scenarioName>
+    <!-- 可调整的游戏调度时间，并非史料确证的即位日。设置在郑桓公死后、周平王东迁节点之后。 -->
+    <historicalYear>770</historicalYear>
+    <dayOfYear>2</dayOfYear>
+    <hourOfDay>14</hourOfDay>
+    <locationId>HR_Landmark_ZhengOldTown</locationId>
+    <eventType>HistoricalMilestone</eventType>
+    <milestoneSceneDefName>HR_ZhengWuGongAccessionScene</milestoneSceneDefName>
+    <outcomeDescription>郑人共立掘突为君，后世称郑武公。</outcomeDescription>
+    <reminderDays>
+      <li>15</li>
+      <li>5</li>
+      <li>1</li>
+    </reminderDays>
+  </RimHistory.Core.HistoricalEventDef>
+
+  <RimHistory.Core.HistoricalAccessionSceneDef>
+    <defName>HR_ZhengWuGongAccessionScene</defName>
+    <eventId>HE_ZhengWuGongAccession</eventId>
+    <successorUniqueId>historical.zheng.wu</successorUniqueId>
+    <pawnKindDefName>Villager</pawnKindDefName>
+    <guardPawnKindDefName>Tribal_Warrior</guardPawnKindDefName>
+    <factionDefName>Faction_Zheng</factionDefName>
+    <eventAreaMarkerId>zw_accession_event_area</eventAreaMarkerId>
+    <mainPositionMarkerId>zw_accession_main_position</mainPositionMarkerId>
+    <hostPositionMarkerId>zw_accession_host_position</hostPositionMarkerId>
+    <officialPositionsMarkerId>zw_accession_official_positions</officialPositionsMarkerId>
+    <guardPositionsMarkerId>zw_accession_guard_positions</guardPositionsMarkerId>
+    <crowdAreaMarkerId>zw_accession_crowd_area</crowdAreaMarkerId>
+    <observationAreaMarkerId>zw_accession_observation_area</observationAreaMarkerId>
+    <entrancePositionMarkerId>zw_accession_entrance_position</entrancePositionMarkerId>
+    <exitPositionMarkerId>zw_accession_exit_position</exitPositionMarkerId>
+    <assemblyPositionMarkerId>zw_accession_assembly_position</assemblyPositionMarkerId>
+    <officialCount>3</officialCount>
+    <guardCount>3</guardCount>
+    <crowdCount>5</crowdCount>
+    <gatheringTicks>2400</gatheringTicks>
+    <narrationTicks>900</narrationTicks>
+    <entranceTicks>2400</entranceTicks>
+    <acclamationTicks>1800</acclamationTicks>
+    <closingTicks>2400</closingTicks>
+    <dispersalTicks>2400</dispersalTicks>
+  </RimHistory.Core.HistoricalAccessionSceneDef>
 </Defs>
