@@ -170,7 +170,12 @@ namespace RimHistory.Core.DynamicPopulation
                 && (map.weatherManager.RainRate > 0.1f || map.weatherManager.SnowRate > 0.1f
                     || pawn.AmbientTemperature < -10f || pawn.AmbientTemperature > 36f);
             if (danger == CivilianDanger.Alert || poorWeather) return AtBed(pawn, CivilianActivity.Resting, 600);
-            if (role == "Child") return AtFacility(pawn, CivilianActivity.Playing, SettlementFacilityType.RecreationSpot, 540)
+            if (resident.NextVillageActivityTick <= 0)
+                resident.NextVillageActivityTick = now + (int)((uint)resident.AppearanceSeed % 1100);
+            if (now < resident.NextVillageActivityTick)
+                return Near(pawn, CivilianActivity.Resting, 360);
+            if (role == "Child") return AtVillageActivity(pawn, resident, "Public", CivilianActivity.Playing, 540)
+                ?? AtFacility(pawn, CivilianActivity.Playing, SettlementFacilityType.RecreationSpot, 540)
                 ?? Near(pawn, CivilianActivity.Playing, 420);
             if (role == "Elder" && !leisure)
                 return AtFacility(pawn, CivilianActivity.Resting, SettlementFacilityType.RestSpot, 800)
@@ -178,13 +183,32 @@ namespace RimHistory.Core.DynamicPopulation
             if (!leisure)
             {
                 Job work = null;
-                if (role == "Farmer") work = AtFacility(pawn, CivilianActivity.Farming, SettlementFacilityType.FarmingSpot, schedule.workDuration);
-                if (role == "Craftsman") work = AtFacility(pawn, CivilianActivity.Crafting, SettlementFacilityType.WorkshopSpot, schedule.workDuration);
+                if (role == "Farmer") work = AtVillageActivity(pawn, resident, "Farm", CivilianActivity.Farming, schedule.workDuration)
+                    ?? AtFacility(pawn, CivilianActivity.Farming, SettlementFacilityType.FarmingSpot, schedule.workDuration);
+                if (role == "Craftsman") work = AtVillageActivity(pawn, resident, "Workshop", CivilianActivity.Crafting, schedule.workDuration)
+                    ?? AtFacility(pawn, CivilianActivity.Crafting, SettlementFacilityType.WorkshopSpot, schedule.workDuration);
                 if (role == "Household")
                     work = (now / 2500 + resident.AppearanceSeed) % 2 == 0
                         ? AtFacility(pawn, CivilianActivity.Cooking, SettlementFacilityType.CookingSpot, schedule.workDuration)
                         : AtFacility(pawn, CivilianActivity.DrawingWater, SettlementFacilityType.WellSpot, 540);
-                if (work != null) return work;
+                if (work != null)
+                {
+                    resident.NextVillageActivityTick = now + Rand.RangeInclusive(700, 2200)
+                        + (int)((uint)resident.AppearanceSeed % 500);
+                    return work;
+                }
+            }
+
+            if ((leisure || role != "Child") && Rand.Chance(leisure ? 0.58f : 0.28f))
+            {
+                Job publicActivity = AtVillageActivity(pawn, resident, "Public",
+                    leisure ? CivilianActivity.Socializing : CivilianActivity.Walking, leisure ? 600 : 360);
+                if (publicActivity != null)
+                {
+                    resident.NextVillageActivityTick = now + Rand.RangeInclusive(800, 2600)
+                        + (int)((uint)resident.AppearanceSeed % 700);
+                    return publicActivity;
+                }
             }
 
             if (settings?.EnableCivilianSocialActivities != false
@@ -194,7 +218,18 @@ namespace RimHistory.Core.DynamicPopulation
                         && (other.CurJob.count == (int)CivilianActivity.Resting || other.CurJob.count == (int)CivilianActivity.Walking)))
                 return AtFacility(pawn, CivilianActivity.Socializing, SettlementFacilityType.SocialSpot, 600)
                     ?? Near(pawn, CivilianActivity.Walking, 420);
+            resident.NextVillageActivityTick = now + Rand.RangeInclusive(650, 1800)
+                + (int)((uint)resident.AppearanceSeed % 500);
             return Near(pawn, CivilianActivity.Walking, 420);
+        }
+
+        private static Job AtVillageActivity(Pawn pawn, CivilianResidentRecord resident, string type,
+            CivilianActivity activity, int duration)
+        {
+            Job job = VillageActivityCoordinator.TryCreateJob(pawn, type, activity, duration);
+            if (job != null) resident.NextVillageActivityTick = Find.TickManager.TicksGame
+                + Rand.RangeInclusive(700, 2200) + (int)((uint)resident.AppearanceSeed % 700);
+            return job;
         }
 
         private static Job Eat(Pawn pawn) =>
@@ -205,6 +240,7 @@ namespace RimHistory.Core.DynamicPopulation
         {
             var bed = CivilianResidentGenerator.GetAssignedBed(pawn);
             return (bed == null ? null : UseFacility(pawn, bed, activity, duration))
+                ?? VillageActivityCoordinator.TryCreateJob(pawn, "TemporaryRest", activity, duration)
                 ?? Near(pawn, activity, duration);
         }
 
@@ -269,7 +305,7 @@ namespace RimHistory.Core.DynamicPopulation
             return Make(CivilianActivity.Sheltering, pawn.Position, 180);
         }
 
-        private static bool SafeToUse(Pawn pawn, IntVec3 cell) =>
+        internal static bool SafeToUse(Pawn pawn, IntVec3 cell) =>
             cell.InBounds(pawn.Map) && cell.Standable(pawn.Map)
             && DangerAt(pawn.Map, cell) != CivilianDanger.Emergency
             && pawn.CanReach(cell, PathEndMode.OnCell, Danger.Some);
@@ -354,9 +390,22 @@ namespace RimHistory.Core.DynamicPopulation
     {
         private static void Postfix(Pawn_JobTracker __instance, Pawn ___pawn, int __0)
         {
-            if (!___pawn.Spawned || ___pawn.Downed
-                || ___pawn.CurJob == null || ___pawn.CurJob.count == (int)CivilianActivity.Sheltering
-                || !CivilianResidentIdentity.IsCivilianResident(___pawn)) return;
+            if (!___pawn.Spawned || ___pawn.Downed || ___pawn.CurJob == null
+                || !CivilianResidentIdentity.TryGetResidentRecord(___pawn, out CivilianResidentRecord resident)) return;
+            if (___pawn.CurJob.GetCachedDriver(___pawn) is JobDriver_CivilianActivity
+                && ___pawn.CurJob.countQueue?.Count > 1)
+            {
+                VillageConstructionProject project = VillageConstructionService.GetProject(___pawn.Map);
+                IntVec3 activityCell = ___pawn.CurJob.targetA.Cell;
+                bool fire = ___pawn.Map.thingGrid.ThingsListAtFast(activityCell).Any(thing => thing.def == ThingDefOf.Fire);
+                if (project == null || !VillageActivityCoordinator.IsAreaTargetActive(___pawn.Map, project,
+                    ___pawn.CurJob.countQueue[1], activityCell) || !activityCell.Standable(___pawn.Map) || fire)
+                {
+                    __instance.EndCurrentJob(JobCondition.InterruptForced);
+                    return;
+                }
+            }
+            if (___pawn.CurJob.count == (int)CivilianActivity.Sheltering) return;
             int tick = Find.TickManager.TicksGame + ___pawn.thingIDNumber;
             if (tick % 120 >= Math.Max(1, __0)) return;
             if (!(___pawn.CurJob.GetCachedDriver(___pawn) is JobDriver_CivilianActivity)) return;

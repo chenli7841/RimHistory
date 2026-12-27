@@ -152,6 +152,7 @@ namespace RimHistory.Core.DynamicPopulation
             if (SettlementState != null && SettlementState.RuntimeState == SettlementRuntimeState.NeverGenerated
                 && SettlementState.LifecycleState == SettlementLifecycleState.Generated)
                 SettlementState.RuntimeState = SettlementRuntimeState.ActiveMap;
+            if (SettlementState?.VillageProject != null) VillageConstructionService.ForceCheck(map);
         }
 
         public override void ExposeData()
@@ -193,7 +194,7 @@ namespace RimHistory.Core.DynamicPopulation
             base.MapComponentOnGUI();
             VillageConstructionProject project = SettlementState?.VillageProject;
             if (project == null || !project.Enabled) return;
-            Rect panel = new Rect(12f, 110f, 380f, 164f);
+            Rect panel = new Rect(12f, 110f, 410f, 222f);
             Widgets.DrawMenuSection(panel);
             string status = project.Status == VillageConstructionStatus.Active ? "村庄已入住"
                 : project.Status == VillageConstructionStatus.Arriving ? "居民正在抵达"
@@ -201,27 +202,40 @@ namespace RimHistory.Core.DynamicPopulation
                 : project.Status == VillageConstructionStatus.ReadyPending ? "条件稳定确认中"
                 : project.Status == VillageConstructionStatus.ConfigurationError ? "配置错误" : "建设中";
             Widgets.Label(new Rect(panel.x + 8f, panel.y + 6f, 360f, 24f), project.DisplayName + " · " + status);
-            Widgets.Label(new Rect(panel.x + 8f, panel.y + 30f, 360f, 23f),
+            Widgets.Label(new Rect(panel.x + 8f, panel.y + 30f, 394f, 23f),
                 "合格住宅 " + project.CachedHomeCount + "/" + project.RequiredHomes
                 + "　有效床位 " + project.CachedBedCount + "/" + project.RequiredBeds);
-            Widgets.Label(new Rect(panel.x + 8f, panel.y + 53f, 360f, 22f),
+            Widgets.Label(new Rect(panel.x + 8f, panel.y + 53f, 394f, 22f),
+                "居民 " + project.CachedResidentCount + "　已分配床位 " + project.CachedAssignedResidentCount
+                + "　暂无床位 " + project.CachedResidentsWithoutBeds);
+            Widgets.Label(new Rect(panel.x + 8f, panel.y + 76f, 394f, 22f),
                 "入口可达 " + (project.CachedReachability ? "通过" : "未通过")
                 + "　公共空地 " + (project.CachedPublicSpaceClear ? "通过" : "被占用")
                 + "　保留区 " + (project.CachedReservedSpaceClear ? "通过" : "被占用"));
-            string checks = project.FailureReasons.Count == 0 ? "所有建设条件已满足"
-                : string.Join("；", project.FailureReasons.Take(2));
+            Widgets.Label(new Rect(panel.x + 8f, panel.y + 99f, 394f, 22f),
+                "活动区可用 " + project.CachedAvailableActivityAreas + "/" + project.CachedEnabledActivityAreas
+                + "　临时休息区 " + (project.CachedTemporaryRestAvailable ? "可用" : "未配置，使用安全位置"));
+            string checks = project.Status == VillageConstructionStatus.ConfigurationError
+                ? "配置问题：" + (project.ConfigError ?? "村庄配置无效")
+                : project.FailureReasons.Count == 0 ? "修缮状态：住房条件正常"
+                : "修缮问题：" + string.Join("；", project.FailureReasons.Take(2));
             if (project.Status == VillageConstructionStatus.ReadyPending)
                 checks = "稳定确认 " + Mathf.Min(project.StableTicks, project.StableTicksRequired) + "/" + project.StableTicksRequired + " tick";
-            Widgets.Label(new Rect(panel.x + 8f, panel.y + 76f, 360f, 34f), checks);
-            Widgets.Label(new Rect(panel.x + 8f, panel.y + 109f, 360f, 21f),
-                "居民已创建 " + project.ResidentsCreated + "/" + project.Population
-                + "　已进村 " + project.ResidentsArrived);
-            Rect toggle = new Rect(panel.x + 8f, panel.yMax - 29f, 105f, 24f);
+            Widgets.Label(new Rect(panel.x + 8f, panel.y + 122f, 394f, 38f), checks);
+            Widgets.Label(new Rect(panel.x + 8f, panel.y + 160f, 394f, 22f),
+                "到达进度 " + project.ResidentsArrived + "/" + project.Population
+                + "　活动区中的站位和容量会按当前行为动态释放。");
+            Rect toggle = new Rect(panel.x + 8f, panel.yMax - 29f, 82f, 24f);
             if (Widgets.ButtonText(toggle, VillageConstructionService.VillageOverlayVisible ? "隐藏区域" : "显示区域"))
                 VillageConstructionService.VillageOverlayVisible = !VillageConstructionService.VillageOverlayVisible;
-            if (Widgets.ButtonText(new Rect(panel.x + 120f, panel.yMax - 29f, 105f, 24f), "立即检查"))
+            if (Widgets.ButtonText(new Rect(panel.x + 96f, panel.yMax - 29f, 82f, 24f), "立即检查"))
                 VillageConstructionService.ForceCheck(map);
-            if (Widgets.ButtonText(new Rect(panel.x + 240f, panel.yMax - 29f, 130f, 24f), "定位村庄入口"))
+            if (Widgets.ButtonText(new Rect(panel.x + 188f, panel.yMax - 29f, 96f, 24f), "定位住房问题"))
+            {
+                if (project.MaintenanceTargetCellIndex >= 0 && project.MaintenanceTargetCellIndex < map.cellIndices.NumGridCells)
+                    Find.CameraDriver.JumpToCurrentMapLoc(map.cellIndices.IndexToCell(project.MaintenanceTargetCellIndex));
+            }
+            if (Widgets.ButtonText(new Rect(panel.x + 292f, panel.yMax - 29f, 110f, 24f), "定位村庄入口"))
             {
                 IntVec3 entry = project.MapCell(map, project.EntranceCell);
                 if (entry.InBounds(map)) Find.CameraDriver.JumpToCurrentMapLoc(entry);

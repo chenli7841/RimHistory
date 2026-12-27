@@ -356,6 +356,7 @@ namespace RimHistory.Core.DynamicPopulation
         public bool Dead;
         public bool Departed;
         public bool ArrivalInProgress;
+        public int NextVillageActivityTick;
 
         public void ExposeData()
         {
@@ -375,6 +376,7 @@ namespace RimHistory.Core.DynamicPopulation
             Scribe_Values.Look(ref Dead, "dead", false);
             Scribe_Values.Look(ref Departed, "departed", false);
             Scribe_Values.Look(ref ArrivalInProgress, "arrivalInProgress", false);
+            Scribe_Values.Look(ref NextVillageActivityTick, "nextVillageActivityTick", 0);
             Scribe_Values.Look(ref BiologicalAge, "biologicalAge", 0f);
         }
     }

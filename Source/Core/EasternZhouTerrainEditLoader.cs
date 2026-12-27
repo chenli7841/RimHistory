@@ -240,9 +240,28 @@ namespace RimHistory.Core
             };
             project.EntranceCell = ReadVillageCell(element, "entranceX", "entranceZ", width, height);
             project.ArrivalHintCell = ReadVillageCell(element, "arrivalHintX", "arrivalHintZ", width, height);
+            foreach (XmlNode activityNode in element.SelectNodes("ActivityArea"))
+            {
+                if (!(activityNode is XmlElement activityElement)) continue;
+                project.ActivityAreas.Add(new VillageActivityArea
+                {
+                    Id = activityElement.GetAttribute("id"),
+                    Type = activityElement.GetAttribute("type"),
+                    Cells = ParseVillageCells(activityElement.GetAttribute("cells"), width, height),
+                    Capacity = ReadVillageInt(activityElement, "capacity", 1),
+                    Enabled = !activityElement.HasAttribute("enabled")
+                        || !string.Equals(activityElement.GetAttribute("enabled"), "false", StringComparison.OrdinalIgnoreCase)
+                });
+                if (HasInvalidVillageCells(activityElement.GetAttribute("cells"), width, height))
+                {
+                    project.ConfigError = "活动区包含无效或超出范围的格子坐标";
+                    project.HasExportError = true;
+                    project.Status = VillageConstructionStatus.ConfigurationError;
+                }
+            }
             if (string.IsNullOrWhiteSpace(project.DisplayName)) project.DisplayName = project.VillageId;
             project.Validate();
-            if (HasInvalidVillageCells(element.GetAttribute("constructionCells"), width, height)
+            if (project.HasExportError || HasInvalidVillageCells(element.GetAttribute("constructionCells"), width, height)
                 || HasInvalidVillageCells(element.GetAttribute("publicSpaceCells"), width, height)
                 || HasInvalidVillageCells(element.GetAttribute("reservedCells"), width, height))
             {

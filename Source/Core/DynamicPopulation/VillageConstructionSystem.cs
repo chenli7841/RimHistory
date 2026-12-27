@@ -24,6 +24,7 @@ namespace RimHistory.Core.DynamicPopulation
         public List<int> ConstructionCells = new List<int>();
         public List<int> PublicSpaceCells = new List<int>();
         public List<int> ReservedCells = new List<int>();
+        public List<VillageActivityArea> ActivityAreas = new List<VillageActivityArea>();
         public int EntranceCell = -1;
         public int ArrivalHintCell = -1;
         public int RequiredHomes = 6;
@@ -41,8 +42,16 @@ namespace RimHistory.Core.DynamicPopulation
         public bool ReadyNoticeSent;
         public bool ArrivedNoticeSent;
         public int LastHousingShortageNoticeTick = -999999;
+        public string LastHousingShortageKey;
         public int CachedHomeCount;
         public int CachedBedCount;
+        public int CachedResidentCount;
+        public int CachedAssignedResidentCount;
+        public int CachedResidentsWithoutBeds;
+        public int CachedEnabledActivityAreas;
+        public int CachedAvailableActivityAreas;
+        public bool CachedTemporaryRestAvailable;
+        public int MaintenanceTargetCellIndex = -1;
         public List<int> CachedBedCellIndices = new List<int>();
         public bool CachedReachability;
         public bool CachedPublicSpaceClear;
@@ -63,6 +72,8 @@ namespace RimHistory.Core.DynamicPopulation
             ConstructionCells = new List<int>(source.ConstructionCells ?? new List<int>());
             PublicSpaceCells = new List<int>(source.PublicSpaceCells ?? new List<int>());
             ReservedCells = new List<int>(source.ReservedCells ?? new List<int>());
+            ActivityAreas = source.ActivityAreas?.Select(area => area?.Clone()).Where(area => area != null).ToList()
+                ?? new List<VillageActivityArea>();
             EntranceCell = source.EntranceCell;
             ArrivalHintCell = source.ArrivalHintCell;
             RequiredHomes = source.RequiredHomes;
@@ -88,6 +99,7 @@ namespace RimHistory.Core.DynamicPopulation
             Scribe_Collections.Look(ref ConstructionCells, "constructionCells", LookMode.Value);
             Scribe_Collections.Look(ref PublicSpaceCells, "publicSpaceCells", LookMode.Value);
             Scribe_Collections.Look(ref ReservedCells, "reservedCells", LookMode.Value);
+            Scribe_Collections.Look(ref ActivityAreas, "activityAreas", LookMode.Deep);
             Scribe_Values.Look(ref EntranceCell, "entranceCell", -1);
             Scribe_Values.Look(ref ArrivalHintCell, "arrivalHintCell", -1);
             Scribe_Values.Look(ref RequiredHomes, "requiredHomes", 6);
@@ -105,8 +117,16 @@ namespace RimHistory.Core.DynamicPopulation
             Scribe_Values.Look(ref ReadyNoticeSent, "readyNoticeSent", false);
             Scribe_Values.Look(ref ArrivedNoticeSent, "arrivedNoticeSent", false);
             Scribe_Values.Look(ref LastHousingShortageNoticeTick, "lastHousingShortageNoticeTick", -999999);
+            Scribe_Values.Look(ref LastHousingShortageKey, "lastHousingShortageKey");
             Scribe_Values.Look(ref CachedHomeCount, "cachedHomeCount", 0);
             Scribe_Values.Look(ref CachedBedCount, "cachedBedCount", 0);
+            Scribe_Values.Look(ref CachedResidentCount, "cachedResidentCount", 0);
+            Scribe_Values.Look(ref CachedAssignedResidentCount, "cachedAssignedResidentCount", 0);
+            Scribe_Values.Look(ref CachedResidentsWithoutBeds, "cachedResidentsWithoutBeds", 0);
+            Scribe_Values.Look(ref CachedEnabledActivityAreas, "cachedEnabledActivityAreas", 0);
+            Scribe_Values.Look(ref CachedAvailableActivityAreas, "cachedAvailableActivityAreas", 0);
+            Scribe_Values.Look(ref CachedTemporaryRestAvailable, "cachedTemporaryRestAvailable", false);
+            Scribe_Values.Look(ref MaintenanceTargetCellIndex, "maintenanceTargetCellIndex", -1);
             Scribe_Collections.Look(ref CachedBedCellIndices, "cachedBedCellIndices", LookMode.Value);
             Scribe_Values.Look(ref CachedReachability, "cachedReachability", false);
             Scribe_Values.Look(ref CachedPublicSpaceClear, "cachedPublicSpaceClear", false);
@@ -120,6 +140,7 @@ namespace RimHistory.Core.DynamicPopulation
                 ConstructionCells = ConstructionCells ?? new List<int>();
                 PublicSpaceCells = PublicSpaceCells ?? new List<int>();
                 ReservedCells = ReservedCells ?? new List<int>();
+            ActivityAreas = ActivityAreas ?? new List<VillageActivityArea>();
                 FailureReasons = FailureReasons ?? new List<string>();
                 CachedBedCellIndices = CachedBedCellIndices ?? new List<int>();
             }
@@ -143,6 +164,9 @@ namespace RimHistory.Core.DynamicPopulation
             else if (EntranceCell < 0 || !ConstructionCells.Contains(EntranceCell)) ConfigError = "入口必须位于建设范围内";
             else if ((PublicSpaceCells ?? new List<int>()).Any(i => i < 0 || i >= cellCount || !ConstructionCells.Contains(i))) ConfigError = "公共空地必须位于建设范围内";
             else if ((ReservedCells ?? new List<int>()).Any(i => i < 0 || i >= cellCount)) ConfigError = "剧情保留区坐标超出模板地图";
+            else if (ActivityAreas.Any(area => area == null || !area.IsValid || area.Cells.Any(i => i >= cellCount
+                || !ConstructionCells.Contains(i) || (ReservedCells ?? new List<int>()).Contains(i)))) ConfigError = "活动区配置无效或位于建设范围外、剧情保留区内";
+            else if (ActivityAreas.Select(area => area.Id).Distinct(StringComparer.Ordinal).Count() != ActivityAreas.Count) ConfigError = "活动区 ID 重复";
             else if (RequiredHomes < 1 || RequiredBeds < 1 || Population < 1 || MinRoomArea < 1
                 || BedsPerHome < 1 || StableTicksRequired < 1 || RequiredBeds < Population) ConfigError = "住宅、床位、人口或稳定时间参数无效";
             if (ConfigError != null) Status = VillageConstructionStatus.ConfigurationError;
@@ -169,12 +193,43 @@ namespace RimHistory.Core.DynamicPopulation
             return output;
         }
 
+        public VillageActivityArea FindActivityArea(string id) =>
+            ActivityAreas?.FirstOrDefault(area => area != null && area.Enabled && area.Id == id);
+
+        public IEnumerable<VillageActivityArea> GetActivityAreas(string type) =>
+            ActivityAreas?.Where(area => area != null && area.Enabled && area.Type == type && area.Cells?.Count > 0)
+                ?? Enumerable.Empty<VillageActivityArea>();
+
         public IntVec3 MapCell(Map map, int index)
         {
             if (map == null || index < 0 || TemplateWidth <= 0 || TemplateHeight <= 0) return IntVec3.Invalid;
             int x = index % TemplateWidth, z = index / TemplateWidth;
             return new IntVec3(Mathf.Clamp((int)((x + 0.5f) * map.Size.x / TemplateWidth), 0, map.Size.x - 1), 0,
                 Mathf.Clamp((int)((TemplateHeight - z - 0.5f) * map.Size.z / TemplateHeight), 0, map.Size.z - 1));
+        }
+    }
+
+    public sealed class VillageActivityArea : IExposable
+    {
+        public string Id;
+        public string Type;
+        public List<int> Cells = new List<int>();
+        public int Capacity = 1;
+        public bool Enabled = true;
+        public bool IsValid => !string.IsNullOrWhiteSpace(Id) && Id.Length <= 80
+            && new[] { "Farm", "Workshop", "Public", "TemporaryRest" }.Contains(Type)
+            && Cells != null && Cells.Count > 0 && Cells.All(cell => cell >= 0)
+            && Cells.Distinct().Count() == Cells.Count && Capacity > 0 && Capacity <= 1000;
+        public VillageActivityArea Clone() => new VillageActivityArea
+        { Id = Id, Type = Type, Cells = Cells == null ? new List<int>() : new List<int>(Cells), Capacity = Capacity, Enabled = Enabled };
+        public void ExposeData()
+        {
+            Scribe_Values.Look(ref Id, "id");
+            Scribe_Values.Look(ref Type, "type");
+            Scribe_Collections.Look(ref Cells, "cells", LookMode.Value);
+            Scribe_Values.Look(ref Capacity, "capacity", 1);
+            Scribe_Values.Look(ref Enabled, "enabled", true);
+            if (Scribe.mode == LoadSaveMode.PostLoadInit) Cells = Cells ?? new List<int>();
         }
     }
 
@@ -262,12 +317,15 @@ namespace RimHistory.Core.DynamicPopulation
             project.LastCheckTick = now;
             Evaluate(map, project, delta);
             AssignBeds(map, project);
+            RefreshMaintenanceMetrics(map, project);
             if (project.Status == VillageConstructionStatus.ArrivalPending || project.Status == VillageConstructionStatus.Arriving)
                 TryAdvanceArrival(map, project);
         }
 
         public static void Evaluate(Map map, VillageConstructionProject project, int elapsedTicks)
         {
+            int previousHomeCount = project.CachedHomeCount;
+            int previousBedCount = project.CachedBedCount;
             var zone = new HashSet<IntVec3>(project.MapCells(map, project.ConstructionCells));
             var publicCells = new HashSet<IntVec3>(project.MapCells(map, project.PublicSpaceCells));
             var reservedCells = new HashSet<IntVec3>(project.MapCells(map, project.ReservedCells));
@@ -314,19 +372,39 @@ namespace RimHistory.Core.DynamicPopulation
                 reasons.Add("有效床位不足（" + bedsCount + "/" + project.RequiredBeds + "）");
             project.CachedHomeCount = homes;
             project.CachedBedCount = bedsCount;
-            project.CachedBedCellIndices = bedRooms.Values.SelectMany(list => list)
+            project.CachedBedCellIndices = bedRooms.Values.SelectMany(list => list
+                    .OrderBy(bed => map.cellIndices.CellToIndex(bed.Position)).Take(project.BedsPerHome))
                 .Select(b => map.cellIndices.CellToIndex(b.Position)).Distinct().ToList();
             project.CachedReachability = entranceValid && homes > 0;
             project.CachedPublicSpaceClear = publicClear;
             project.CachedReservedSpaceClear = reservedClear;
             project.FailureReasons = reasons.Distinct().ToList();
+            IntVec3 problemCell = !entranceValid ? entrance
+                : !publicClear ? FirstBlockedCell(map, publicCells)
+                : !reservedClear ? FirstBlockedCell(map, reservedCells)
+                : zone.OrderBy(cell => cell.DistanceToSquared(entrance)).DefaultIfEmpty(IntVec3.Invalid).First();
+            project.MaintenanceTargetCellIndex = problemCell.InBounds(map) ? map.cellIndices.CellToIndex(problemCell) : -1;
             bool ready = homes >= project.RequiredHomes && bedsCount >= project.RequiredBeds && entranceValid && publicClear && reservedClear;
             if (project.Status == VillageConstructionStatus.Arriving || project.Status == VillageConstructionStatus.Active)
             {
-                if (!ready && (Find.TickManager?.TicksGame ?? 0) - project.LastHousingShortageNoticeTick > 60000)
+                int now = Find.TickManager?.TicksGame ?? 0;
+                if (!ready)
                 {
-                    project.LastHousingShortageNoticeTick = Find.TickManager?.TicksGame ?? 0;
-                    Messages.Message(project.DisplayName + "住房不足，居民仍保留在村中。", MessageTypeDefOf.NeutralEvent, false);
+                    string issueKey = string.Join("|", reasons.Distinct().OrderBy(reason => reason, StringComparer.Ordinal));
+                    bool firstIssue = string.IsNullOrEmpty(project.LastHousingShortageKey);
+                    bool worsened = homes < previousHomeCount || bedsCount < previousBedCount;
+                    bool cooldownElapsed = now - project.LastHousingShortageNoticeTick >= 60000;
+                    if (firstIssue || worsened || issueKey != project.LastHousingShortageKey && cooldownElapsed)
+                    {
+                        project.LastHousingShortageNoticeTick = now;
+                        Messages.Message(project.DisplayName + "住房出现修缮问题，居民仍留在村中。", MessageTypeDefOf.NeutralEvent, false);
+                    }
+                    project.LastHousingShortageKey = issueKey;
+                }
+                else if (!string.IsNullOrEmpty(project.LastHousingShortageKey))
+                {
+                    project.LastHousingShortageKey = null;
+                    Messages.Message(project.DisplayName + "的住房条件已恢复。", MessageTypeDefOf.PositiveEvent, false);
                 }
                 return;
             }
@@ -401,6 +479,14 @@ namespace RimHistory.Core.DynamicPopulation
             return true;
         }
 
+        private static IntVec3 FirstBlockedCell(Map map, HashSet<IntVec3> cells)
+        {
+            foreach (IntVec3 cell in cells)
+                foreach (Thing thing in map.thingGrid.ThingsListAtFast(cell))
+                    if (thing is Blueprint || thing is Frame || thing?.def?.passability == Traversability.Impassable) return cell;
+            return IntVec3.Invalid;
+        }
+
         private static void AssignBeds(Map map, VillageConstructionProject project)
         {
             CivilianSettlementState state = GetProjectState(map);
@@ -431,6 +517,34 @@ namespace RimHistory.Core.DynamicPopulation
                 if (kept) continue;
                 resident.BedFacilityId = state.Facilities.Select(f => f.FacilityId).FirstOrDefault(id => id != null && used.Add(id));
             }
+        }
+
+        private static void RefreshMaintenanceMetrics(Map map, VillageConstructionProject project)
+        {
+            CivilianSettlementState state = GetProjectState(map);
+            List<CivilianResidentRecord> residents = (state?.Residents ?? new List<CivilianResidentRecord>())
+                .Where(record => record != null && !record.Dead && !record.Departed).ToList();
+            HashSet<string> validBedIds = new HashSet<string>((state?.Facilities ?? new List<SettlementFacilityRecord>())
+                .Where(facility => facility?.FacilityType == SettlementFacilityType.Bed
+                    && !string.IsNullOrEmpty(facility.FacilityId)).Select(facility => facility.FacilityId), StringComparer.Ordinal);
+            project.CachedResidentCount = residents.Count;
+            project.CachedAssignedResidentCount = residents.Count(record => !string.IsNullOrEmpty(record.BedFacilityId)
+                && validBedIds.Contains(record.BedFacilityId));
+            project.CachedResidentsWithoutBeds = Math.Max(0, project.CachedResidentCount - project.CachedAssignedResidentCount);
+            List<VillageActivityArea> enabled = (project.ActivityAreas ?? new List<VillageActivityArea>())
+                .Where(area => area?.Enabled == true && area.Cells?.Count > 0).ToList();
+            project.CachedEnabledActivityAreas = enabled.Count;
+            HashSet<IntVec3> reserved = new HashSet<IntVec3>(project.MapCells(map, project.ReservedCells));
+            project.CachedAvailableActivityAreas = enabled.Where(area => area.Type != "TemporaryRest")
+                .Count(area => project.MapCells(map, area.Cells).Any(cell => cell.Standable(map)
+                    && SettlementRegionService.IsProtectedCell(map, cell) && !reserved.Contains(cell)
+                    && !map.thingGrid.ThingsListAtFast(cell).Any(thing => thing.def == ThingDefOf.Fire)
+                    && CivilianLife.DangerAt(map, cell) != CivilianDanger.Emergency));
+            project.CachedTemporaryRestAvailable = enabled.Where(area => area.Type == "TemporaryRest")
+                .SelectMany(area => project.MapCells(map, area.Cells)).Any(cell => cell.Standable(map)
+                    && SettlementRegionService.IsProtectedCell(map, cell) && !reserved.Contains(cell)
+                    && !map.thingGrid.ThingsListAtFast(cell).Any(thing => thing.def == ThingDefOf.Fire)
+                    && CivilianLife.DangerAt(map, cell) != CivilianDanger.Emergency);
         }
 
         private static void TryAdvanceArrival(Map map, VillageConstructionProject project)
@@ -498,8 +612,9 @@ namespace RimHistory.Core.DynamicPopulation
                     if (clothing != null && pawn.apparel != null && ApparelUtility.HasPartsToWear(pawn, clothing))
                         pawn.apparel.Wear((Apparel)ThingMaker.MakeThing(clothing,
                             clothing.MadeFromStuff ? GenStuff.DefaultStuffFor(clothing) : null), false);
+                    string roleProfile = n % 5 < 2 ? "Farmer" : n % 5 == 2 ? "Craftsman" : "Civilian";
                     string roleName = DefDatabase<CivilianResidentRoleDef>.AllDefsListForReading
-                        .FirstOrDefault(r => r.activityProfile == "Civilian")?.defName;
+                        .FirstOrDefault(r => r.activityProfile == roleProfile)?.defName;
                     var record = new CivilianResidentRecord
                     {
                         SettlementId = state.SettlementId, ResidentId = project.VillageId + "_resident_" + n,
@@ -546,8 +661,23 @@ namespace RimHistory.Core.DynamicPopulation
             GenDraw.DrawFieldEdges(project.MapCells(map, project.ConstructionCells), ConstructionColor, null, null, 1);
             if (project.PublicSpaceCells.Count > 0) GenDraw.DrawFieldEdges(project.MapCells(map, project.PublicSpaceCells), PublicColor, null, null, 1);
             if (project.ReservedCells.Count > 0) GenDraw.DrawFieldEdges(project.MapCells(map, project.ReservedCells), ReservedColor, null, null, 1);
+            foreach (VillageActivityArea area in project.ActivityAreas ?? new List<VillageActivityArea>())
+                if (area?.Enabled == true && area.Cells?.Count > 0)
+                    GenDraw.DrawFieldEdges(project.MapCells(map, area.Cells), ActivityAreaColor(area.Type), null, null, 1);
             IntVec3 entrance = project.MapCell(map, project.EntranceCell);
             if (entrance.InBounds(map)) GenDraw.DrawTargetHighlight(entrance);
+        }
+
+        private static Color ActivityAreaColor(string type)
+        {
+            switch (type)
+            {
+                case "Farm": return new Color(0.34f, 0.78f, 0.26f, 0.90f);
+                case "Workshop": return new Color(0.94f, 0.54f, 0.17f, 0.90f);
+                case "Public": return new Color(0.16f, 0.70f, 0.91f, 0.90f);
+                case "TemporaryRest": return new Color(0.68f, 0.47f, 0.88f, 0.90f);
+                default: return Color.magenta;
+            }
         }
 
         public static bool VillageOverlayVisible = true;

@@ -5,8 +5,9 @@
   Config/HistoricalRimWorld/MapEdits/HR_Scenario_EasternZhou_770BCE.xml.
   Coordinates use the same gridWidth/gridHeight as the enclosing LocalTerrainLayout.
   Cell lists are x,z pairs separated by semicolons. A rectangle can be written as
-  x0,z0:x1,z1, inclusive. Replace the sample regions with the cells painted in
-  the tile terrain editor export.
+  x0,z0:x1,z1, inclusive. Configure regions in the legacy Tile terrain editor,
+  save the layout, then export it through the main map-edit window. Activity
+  areas are behavior-only regions and never create crops or goods.
 -->
 <HistoricalMapEdits>
   <LocalTerrainLayout
@@ -32,6 +33,15 @@
         stableTicks="600"
         constructionCells="10,10:45,45"
         publicSpaceCells="25,25:30,30"
-        reservedCells="8,10:9,45" />
+        reservedCells="8,10:9,45">
+      <ActivityArea id="zheng-farm-east" type="Farm" capacity="2" enabled="true"
+          cells="13,14:19,19" />
+      <ActivityArea id="zheng-workshop" type="Workshop" capacity="2" enabled="true"
+          cells="32,14:37,19" />
+      <ActivityArea id="zheng-public" type="Public" capacity="4" enabled="true"
+          cells="25,25:30,30" />
+      <ActivityArea id="zheng-rest-yard" type="TemporaryRest" capacity="8" enabled="true"
+          cells="20,32:25,36" />
+    </VillageConstruction>
   </LocalTerrainLayout>
 </HistoricalMapEdits>
