@@ -367,6 +367,11 @@ namespace RimHistory.Core
             bool rewardEligible = HistoricalReliefUtility.ParticipantFor(task.targetPawn)?.playerResponsibleForDeath != true;
             task.rewardSettled = true; task.hasEverCompleted = true; task.completedTick = Find.TickManager?.TicksAbs ?? -1;
             task.state = HistoricalCeremonialBurialState.Completed;
+            if (instance.finalReport != null && instance.finalReport.finalizedTick >= 0
+                && task.completedTick > instance.finalReport.finalizedTick)
+                HistoricalReportUpdateService.Record(instance, "ceremonial-burial:" + task.taskId,
+                    "ceremonial:" + task.taskId, "历史人物礼葬完成",
+                    task.characterNameSnapshot + " 已按礼制安葬。", task.completedTick);
             HistoricalCeremonialBurialRecord record = new HistoricalCeremonialBurialRecord
             {
                 recordId = task.taskId, historicalCharacterId = task.historicalCharacterId,

@@ -75,6 +75,7 @@ namespace RimHistory.Core
         public int validHomes;
         public int validSleepFacilities;
         public List<string> witnessNames = new List<string>();
+        public List<HistoricalTimelineEntry> timelineEntries = new List<HistoricalTimelineEntry>();
         public List<HistoricalReportMetric> villageMetrics = new List<HistoricalReportMetric>();
         public List<HistoricalAchievementReportResult> achievements = new List<HistoricalAchievementReportResult>();
         public List<HistoricalDialogueRecord> dialogueRecords = new List<HistoricalDialogueRecord>();
@@ -109,12 +110,15 @@ namespace RimHistory.Core
             Scribe_Values.Look(ref validHomes, "validHomes", 0);
             Scribe_Values.Look(ref validSleepFacilities, "validSleepFacilities", 0);
             Scribe_Collections.Look(ref witnessNames, "witnessNames", LookMode.Value);
+            Scribe_Collections.Look(ref timelineEntries, "timelineEntries", LookMode.Deep);
             Scribe_Collections.Look(ref villageMetrics, "villageMetrics", LookMode.Deep);
             Scribe_Collections.Look(ref achievements, "achievements", LookMode.Deep);
             Scribe_Collections.Look(ref dialogueRecords, "dialogueRecords", LookMode.Deep);
             if (Scribe.mode == LoadSaveMode.PostLoadInit)
             {
                 witnessNames = witnessNames ?? new List<string>();
+                timelineEntries = (timelineEntries ?? new List<HistoricalTimelineEntry>()).Where(item => item != null)
+                    .OrderBy(item => item.sequence).ToList();
                 villageMetrics = (villageMetrics ?? new List<HistoricalReportMetric>()).Where(item => item != null).ToList();
                 achievements = (achievements ?? new List<HistoricalAchievementReportResult>()).Where(item => item != null).ToList();
                 dialogueRecords = (dialogueRecords ?? new List<HistoricalDialogueRecord>()).Where(item => item != null)
@@ -161,6 +165,17 @@ namespace RimHistory.Core
             };
             report.witnessNames = (instance.historicalWitnesses ?? new List<Pawn>())
                 .Where(pawn => pawn != null).Select(pawn => pawn.LabelShortCap.ToString()).Distinct().ToList();
+            List<HistoricalTimelineEntry> timelineSource = instance.timelineEntries?.Count > 0
+                ? instance.timelineEntries : instance.accessionScene?.timeline;
+            report.timelineEntries = (timelineSource ?? new List<HistoricalTimelineEntry>())
+                .Where(entry => entry != null).Select(entry => new HistoricalTimelineEntry
+                {
+                    entryId = entry.entryId,
+                    title = entry.title,
+                    sequence = entry.sequence,
+                    occurredTick = entry.occurredTick,
+                    phase = entry.phase
+                }).OrderBy(entry => entry.sequence).ToList();
 
             if (isAccessionScene)
             {

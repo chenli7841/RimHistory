@@ -78,19 +78,19 @@ namespace RimHistory.Core
                 state.combatStartTick = now;
                 state.initialMainCount = MainMembers(instance, royal).Count(IsEffective);
                 state.initialRoyalCount = RoyalMembers(instance, royal).Count(IsEffective);
-                state.phase = HistoricalBattlePhase.MainBattle;
+                SetPhase(instance, state, HistoricalBattlePhase.MainBattle, now);
                 Show(config.battleStartedText);
                 ClearProtectedTargets(instance, royal, commander, config);
             }
 
             if (enemy.members == null || !enemy.members.Any(IsEffective))
             {
-                state.phase = HistoricalBattlePhase.BattleFinished;
+                SetPhase(instance, state, HistoricalBattlePhase.BattleFinished, now);
                 return;
             }
             if (commander == null || commander.Destroyed || commander.Dead || !commander.Spawned)
             {
-                state.phase = HistoricalBattlePhase.BattleFinished;
+                SetPhase(instance, state, HistoricalBattlePhase.BattleFinished, now);
                 return;
             }
 
@@ -102,7 +102,7 @@ namespace RimHistory.Core
 
             if (state.phase == HistoricalBattlePhase.MainBattle && mainRatio <= config.weakeningRatio)
             {
-                state.phase = HistoricalBattlePhase.RoyalArmyWeakening;
+                SetPhase(instance, state, HistoricalBattlePhase.RoyalArmyWeakening, now);
                 state.weakeningNarrationPlayed = true;
                 Show(config.weakeningText);
             }
@@ -110,7 +110,7 @@ namespace RimHistory.Core
                 && (mainRatio <= config.reserveReleaseRatio || elapsed >= config.bodyguardMaxReserveTicks
                     || royal.reserveMembers == null || !royal.reserveMembers.Any(IsEffective)))
             {
-                state.phase = HistoricalBattlePhase.BodyguardsEngaged;
+                SetPhase(instance, state, HistoricalBattlePhase.BodyguardsEngaged, now);
                 state.bodyguardsNarrationPlayed = true;
                 ClearProtectedTargets(instance, royal, commander, config);
                 Show(config.bodyguardsText);
@@ -130,7 +130,7 @@ namespace RimHistory.Core
             if (state.phase != HistoricalBattlePhase.CommanderExposed
                 && (totalRatio <= config.commanderReleaseRatio || elapsed >= config.commanderMaxProtectedTicks))
             {
-                state.phase = HistoricalBattlePhase.CommanderExposed;
+                SetPhase(instance, state, HistoricalBattlePhase.CommanderExposed, now);
                 state.commanderNarrationPlayed = true;
                 ClearProtectedTargets(instance, royal, commander, config);
                 Show(config.commanderExposedText);
@@ -206,7 +206,7 @@ namespace RimHistory.Core
             if (config == null || config.commanderUniqueId != historicalCharacterId
                 || instance.battlePhase.deathNarrationPlayed) return;
             instance.battlePhase.deathNarrationPlayed = true;
-            instance.battlePhase.phase = HistoricalBattlePhase.BattleFinished;
+            SetPhase(instance, instance.battlePhase, HistoricalBattlePhase.BattleFinished, Find.TickManager?.TicksGame ?? 0);
             Show(config.commanderDeathText);
         }
 
@@ -214,7 +214,7 @@ namespace RimHistory.Core
         {
             if (!TryResolve(instance, out HistoricalBattlePhaseDef config, out HistoricalArmyRuntime royal, out Pawn commander)) return false;
             if ((int)instance.battlePhase.phase < (int)HistoricalBattlePhase.BodyguardsEngaged)
-                instance.battlePhase.phase = HistoricalBattlePhase.BodyguardsEngaged;
+                SetPhase(instance, instance.battlePhase, HistoricalBattlePhase.BodyguardsEngaged, Find.TickManager?.TicksGame ?? 0);
             ClearProtectedTargets(instance, royal, commander, config);
             return true;
         }
@@ -222,7 +222,7 @@ namespace RimHistory.Core
         public static bool ReleaseCommanderFromDevMode(HistoricalEventInstance instance)
         {
             if (!TryResolve(instance, out HistoricalBattlePhaseDef config, out HistoricalArmyRuntime royal, out Pawn commander)) return false;
-            instance.battlePhase.phase = HistoricalBattlePhase.CommanderExposed;
+            SetPhase(instance, instance.battlePhase, HistoricalBattlePhase.CommanderExposed, Find.TickManager?.TicksGame ?? 0);
             ClearProtectedTargets(instance, royal, commander, config);
             return true;
         }
@@ -230,8 +230,16 @@ namespace RimHistory.Core
         public static bool ResetFromDevMode(HistoricalEventInstance instance)
         {
             if (instance?.battlePhase == null) return false;
-            instance.battlePhase.phase = HistoricalBattlePhase.Aborted;
+            SetPhase(instance, instance.battlePhase, HistoricalBattlePhase.Aborted, Find.TickManager?.TicksGame ?? 0);
             return true;
+        }
+
+        private static void SetPhase(HistoricalEventInstance instance, HistoricalBattlePhaseRuntime state,
+            HistoricalBattlePhase phase, long tick)
+        {
+            if (state == null || state.phase == phase) return;
+            state.phase = phase;
+            HistoricalEventTimelineService.RecordBattlePhase(instance, phase, tick);
         }
 
         public static bool TriggerNarrationFromDevMode(HistoricalEventInstance instance, string trigger)

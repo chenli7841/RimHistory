@@ -622,6 +622,11 @@ namespace RimHistory.Core.DynamicPopulation
             task.Status = VillageHousingSubQuestStatus.Completed;
             task.CompletedTick = now;
             task.FinalHousedVillagerCount = task.HousedVillagerCount;
+            if (HistoricalEventManager.Current?.GetEvent(definition.parentEventId) is HistoricalEventInstance parent
+                && parent.finalReport != null && parent.finalReport.finalizedTick >= 0
+                && now > parent.finalReport.finalizedTick)
+                HistoricalReportUpdateService.Record(parent, "village-housing-completed", "village_housing",
+                    "安居之所子任务完成", "全部 " + task.FinalHousedVillagerCount + " 名目标村民已入住。", (int)now);
             if (!task.CompletionNotificationSent)
             {
                 task.CompletionNotificationSent = true;

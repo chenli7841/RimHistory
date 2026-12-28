@@ -25,6 +25,8 @@ namespace RimHistory.Core
         public bool firstHandRecordUnlocked;
         public HistoricalEventFinalReport finalReport;
         public HistoricalAccessionDialogueState dialogueState = new HistoricalAccessionDialogueState();
+        public List<HistoricalReportUpdateEntry> reportUpdates = new List<HistoricalReportUpdateEntry>();
+        public List<HistoricalTimelineEntry> timelineEntries = new List<HistoricalTimelineEntry>();
         public List<Pawn> historicalWitnesses = new List<Pawn>();
         public HistoricalAccessionSceneRuntime accessionScene = new HistoricalAccessionSceneRuntime();
         public List<string> appliedWorldStateChangeIds = new List<string>();
@@ -73,6 +75,8 @@ namespace RimHistory.Core
             Scribe_Values.Look(ref firstHandRecordUnlocked, "firstHandRecordUnlocked", false);
             Scribe_Deep.Look(ref finalReport, "finalReport");
             Scribe_Deep.Look(ref dialogueState, "historicalDialogueState");
+            Scribe_Collections.Look(ref reportUpdates, "historicalReportUpdates", LookMode.Deep);
+            Scribe_Collections.Look(ref timelineEntries, "historicalTimelineEntries", LookMode.Deep);
             Scribe_Collections.Look(ref historicalWitnesses, "historicalWitnesses", LookMode.Reference);
             Scribe_Deep.Look(ref accessionScene, "accessionScene");
             Scribe_Collections.Look(ref appliedWorldStateChangeIds, "appliedWorldStateChangeIds", LookMode.Value);
@@ -109,6 +113,10 @@ namespace RimHistory.Core
                 historicalWitnesses.RemoveAll(pawn => pawn == null);
                 accessionScene = accessionScene ?? new HistoricalAccessionSceneRuntime();
                 dialogueState = dialogueState ?? new HistoricalAccessionDialogueState();
+                reportUpdates = (reportUpdates ?? new List<HistoricalReportUpdateEntry>()).Where(item => item != null)
+                    .OrderBy(item => item.recordedTick).ToList();
+                timelineEntries = (timelineEntries ?? new List<HistoricalTimelineEntry>()).Where(item => item != null)
+                    .OrderBy(item => item.sequence).ToList();
                 appliedWorldStateChangeIds = appliedWorldStateChangeIds ?? new List<string>();
                 loggedWorldStateChangeErrorIds = loggedWorldStateChangeErrorIds ?? new List<string>();
                 historicalBattleParticipants.RemoveAll(record => record == null || record.pawn == null);
@@ -826,6 +834,7 @@ namespace RimHistory.Core
             if (instance.state != HistoricalEventState.Scheduled) return;
             instance.state = HistoricalEventState.Active;
             instance.actualStartTick = now;
+            HistoricalEventTimelineService.RecordEventStart(instance, def, now);
 
             if (def.IsNarrativePresentation)
             {
@@ -946,6 +955,7 @@ namespace RimHistory.Core
             }
             instance.state = HistoricalEventState.Completed;
             instance.actualEndTick = now;
+            HistoricalEventTimelineService.RecordEventCompletion(instance, def, now);
             bool sceneWasRun = instance.accessionScene?.started == true;
             string preparationSummary = sceneWasRun ? HistoricalCeremonyPreparationService.Finalize(instance) : string.Empty;
             string seatingSummary = sceneWasRun ? HistoricalCeremonySeatingService.Finalize(instance) : string.Empty;
@@ -1024,6 +1034,7 @@ namespace RimHistory.Core
             }
             instance.state = HistoricalEventState.Completed;
             instance.actualEndTick = now;
+            HistoricalEventTimelineService.RecordEventCompletion(instance, def, now);
             HistoricalEnvironmentalProtectionUtility.RefreshEvent(instance);
             Log.Message("[RimHistory] Historical event " + def.defName + " resolved abstractly.");
         }
@@ -1050,6 +1061,7 @@ namespace RimHistory.Core
             instance.historicalGoalAchieved = historicalGoalAchieved;
             instance.state = HistoricalEventState.Completed;
             instance.actualEndTick = now;
+            HistoricalEventTimelineService.RecordEventCompletion(instance, def, now);
             HistoricalEnvironmentalProtectionUtility.RefreshEvent(instance);
             if (!instance.resultNotificationSent)
             {

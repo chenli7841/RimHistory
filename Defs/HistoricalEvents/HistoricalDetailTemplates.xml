@@ -88,6 +88,22 @@
         <defaultExpanded>true</defaultExpanded>
       </li>
       <li>
+        <sectionId>historical_report</sectionId>
+        <sectionType>HistoricalReport</sectionType>
+        <titleKey>历史事件报告</titleKey>
+        <showHeader>true</showHeader>
+        <collapsible>true</collapsible>
+        <defaultExpanded>true</defaultExpanded>
+      </li>
+      <li>
+        <sectionId>dialogue_log</sectionId>
+        <sectionType>DialogueLog</sectionType>
+        <titleKey>历史剧情记录</titleKey>
+        <showHeader>true</showHeader>
+        <collapsible>true</collapsible>
+        <defaultExpanded>false</defaultExpanded>
+      </li>
+      <li>
         <sectionId>historical_source_notes</sectionId>
         <sectionType>HistoricalSourceNotes</sectionType>
         <titleKey>历史资料与演绎说明</titleKey>

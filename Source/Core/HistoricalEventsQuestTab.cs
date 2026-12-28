@@ -276,13 +276,18 @@ namespace RimHistory.Core
 
             float width = rect.width - 18f;
             float y = 0f;
-            int dialogueCount = instance.eventId == HistoricalAccessionDialogueService.EventId
-                ? instance.dialogueState?.records?.Count ?? 0 : 0;
+            int dialogueCount = Math.Max(instance.dialogueState?.records?.Count ?? 0,
+                instance.finalReport?.dialogueRecords?.Count ?? 0);
             float subQuestSummaryHeight = HistoricalSubQuestDisplayRenderer.GetSummaryHeight(width,
                 HistoricalSubQuestDisplayDataProvider.ForEvent(instance));
             float achievementSummaryHeight = HistoricalAchievementSummaryRenderer.GetContentHeight(width, instance);
+            float reportComponentHeight = HistoricalEventReportComponentRenderer.GetContentHeight(width, instance);
+            float dialogueComponentHeight = instance.dialogueState?.records?.Count > 0 || instance.finalReport?.dialogueRecords?.Count > 0
+                ? new HistoricalDialogueLogSectionRenderer().GetContentHeight(width,
+                    HistoricalDetailContext.ForEvent(instance), null) : 0f;
             float contentHeight = 1400f + (state.AccessionDialogueRecordsExpanded ? dialogueCount * 58f : 0f)
-                + subQuestSummaryHeight + achievementSummaryHeight;
+                + subQuestSummaryHeight + achievementSummaryHeight + reportComponentHeight
+                + (state.AccessionDialogueRecordsExpanded ? dialogueComponentHeight : 0f);
             Rect viewRect = new Rect(0f, 0f, width, Mathf.Max(rect.height, contentHeight));
             Widgets.BeginScrollView(rect, ref state.DetailScroll, viewRect);
             Text.Font = GameFont.Medium;
@@ -388,54 +393,19 @@ namespace RimHistory.Core
                 }
             }
 
-            if (instance.state == HistoricalEventState.Completed)
-            {
-                string outcome = def.outcomeDescription ?? string.Empty;
-                float outcomeHeight = Mathf.Max(40f, Text.CalcHeight(outcome, width));
-                Widgets.Label(new Rect(0f, y, width, outcomeHeight),
-                    "既定历史结果\n" + outcome);
-                y += outcomeHeight + 6f;
-                string battleReport = manager?.GetBattleRecordText(instance);
-                if (!battleReport.NullOrEmpty())
-                {
-                    float battleHeight = Mathf.Max(36f, Text.CalcHeight(battleReport, width));
-                    Widgets.Label(new Rect(0f, y, width, battleHeight), battleReport);
-                    y += battleHeight + 6f;
-                }
-                Widgets.Label(new Rect(0f, y, width, 36f),
-                    "见证记录：" + WitnessLabel(instance.witnessStatus));
-                y += 38f;
-                if (instance.finalReport != null)
-                {
-                    HistoricalEventFinalReport report = instance.finalReport;
-                    Widgets.Label(new Rect(0f, y, width, 30f), "庆典结果：金级 " + report.GoldCount
-                        + " · 银级 " + report.SilverCount + " · 铜级 " + report.BronzeCount
-                        + " · 未达成 " + report.NotAchievedCount + " · 无法评价 " + report.NotEvaluatedCount);
-                    y += 32f;
-                    if (Widgets.ButtonText(new Rect(0f, y, width, 32f), "查看历史报告"))
-                        Find.WindowStack.Add(new Window_HistoricalEventFinalReport(report));
-                    y += 38f;
-                }
-                if (instance.firstHandRecordUnlocked)
-                {
-                    Widgets.Label(new Rect(0f, y, width, 36f), "第一手历史记录：已解锁");
-                    y += 38f;
-                    string witnesses = (instance.historicalWitnesses ?? new List<Pawn>())
-                        .Where(pawn => pawn != null)
-                        .Select(pawn => pawn.LabelShortCap)
-                        .Distinct().ToList().Count > 0
-                            ? string.Join("、", (instance.historicalWitnesses ?? new List<Pawn>())
-                                .Where(pawn => pawn != null).Select(pawn => pawn.LabelShortCap).Distinct())
-                            : string.Empty;
-                    if (!string.IsNullOrWhiteSpace(witnesses))
-                        Widgets.Label(new Rect(0f, y, width, 48f), "亲历者：" + witnesses);
-                }
-            }
+            float reportStart = y;
+            y = HistoricalEventReportComponentRenderer.Draw(width, y, instance);
+            if (instance.finalReport != null && Widgets.ButtonText(new Rect(0f, y, width, 30f), "查看完整历史报告"))
+                Find.WindowStack.Add(new Window_HistoricalEventFinalReport(instance.finalReport));
+            if (instance.finalReport != null) y += 34f;
+            if (y > reportStart) y += 4f;
 
-            if (instance.eventId == HistoricalAccessionDialogueService.EventId)
+            if ((instance.dialogueState?.records?.Count ?? 0) > 0 || (instance.finalReport?.dialogueRecords?.Count ?? 0) > 0
+                || instance.eventId == HistoricalAccessionDialogueService.EventId)
             {
                 Widgets.DrawBox(new Rect(0f, y, width, 2f)); y += 8f;
-                int count = instance.dialogueState?.records?.Count ?? 0;
+                int count = Math.Max(instance.dialogueState?.records?.Count ?? 0,
+                    instance.finalReport?.dialogueRecords?.Count ?? 0);
                 string label = (state.AccessionDialogueRecordsExpanded ? "收起" : "展开")
                     + "历史剧情记录（" + count + "）";
                 if (Widgets.ButtonText(new Rect(0f, y, width, 30f), label))
@@ -443,26 +413,11 @@ namespace RimHistory.Core
                 y += 34f;
                 if (state.AccessionDialogueRecordsExpanded)
                 {
-                    Widgets.Label(new Rect(0f, y, width, 44f), count == 0
-                        ? instance.state == HistoricalEventState.Completed
-                            ? "此事件完成于现场对白记录功能加入之前，原始现场对白未保存；或本次现场未生成。"
-                            : "尚无已记录的现场对白。未来对白不会提前显示。"
-                        : "以下对白为依据历史背景创作的情境演绎，并非史书记载原文。已触发但关闭显示的对白会标记为未显示。");
-                    y += 48f;
-                    foreach (HistoricalDialogueRecord record in (instance.dialogueState?.records ?? new List<HistoricalDialogueRecord>())
-                        .OrderBy(item => item.sequence))
-                    {
-                        string speaker = record.speakerDisplayName.NullOrEmpty() ? "未能确定发言者" : record.speakerDisplayName;
-                        string phaseLabel = record.scenePhase < 0 ? "现场反馈" : record.scenePhase == 0 ? "臣属集结"
-                            : record.scenePhase == 1 ? "王室之难后的郑国" : record.scenePhase == 2 ? "公子入场"
-                            : record.scenePhase == 3 ? "正式即位" : record.scenePhase == 4 ? "郑国的将来"
-                            : record.scenePhase == 5 ? "庆典结束" : record.scenePhase == 6 ? "即位宴席" : "现场记录";
-                        string body = "【" + phaseLabel + "】 " + speaker + "：" + record.text
-                            + (record.wasDisplayedOnMap ? string.Empty : "（已记录，未显示气泡：" + (record.notDisplayedReason ?? "未知") + "）");
-                        float bodyHeight = Mathf.Max(28f, Text.CalcHeight(body, width - 8f));
-                        Widgets.Label(new Rect(8f, y, width - 8f, bodyHeight), body);
-                        y += bodyHeight + 4f;
-                    }
+                    HistoricalDialogueLogSectionRenderer renderer = new HistoricalDialogueLogSectionRenderer();
+                    HistoricalDetailContext dialogueContext = HistoricalDetailContext.ForEvent(instance);
+                    float logHeight = renderer.GetContentHeight(width, dialogueContext, null);
+                    renderer.DrawContent(new Rect(0f, y, width, logHeight), dialogueContext, null);
+                    y += logHeight;
                 }
             }
 

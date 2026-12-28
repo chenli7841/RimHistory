@@ -62,6 +62,7 @@ namespace RimHistory.Core
         public int phase;
         public int phaseTicks;
         public int lastTick = -1;
+        public List<HistoricalTimelineEntry> timeline = new List<HistoricalTimelineEntry>();
         public string degradationReason;
         public List<Pawn> temporaryActors = new List<Pawn>();
         public List<Pawn> witnesses = new List<Pawn>();
@@ -82,6 +83,7 @@ namespace RimHistory.Core
             Scribe_Values.Look(ref phase, "phase", 0);
             Scribe_Values.Look(ref phaseTicks, "phaseTicks", 0);
             Scribe_Values.Look(ref lastTick, "lastTick", -1);
+            Scribe_Collections.Look(ref timeline, "historicalTimeline", LookMode.Deep);
             Scribe_Values.Look(ref degradationReason, "degradationReason");
             Scribe_Collections.Look(ref temporaryActors, "temporaryActors", LookMode.Reference);
             Scribe_Collections.Look(ref witnesses, "witnesses", LookMode.Reference);
@@ -95,6 +97,8 @@ namespace RimHistory.Core
             if (Scribe.mode == LoadSaveMode.PostLoadInit)
             {
                 temporaryActors = (temporaryActors ?? new List<Pawn>()).Where(pawn => pawn != null).Distinct().ToList();
+                timeline = (timeline ?? new List<HistoricalTimelineEntry>()).Where(entry => entry != null)
+                    .OrderBy(entry => entry.sequence).ToList();
                 witnesses = (witnesses ?? new List<Pawn>()).Where(pawn => pawn != null).Distinct().ToList();
                 officials = (officials ?? new List<Pawn>()).Where(pawn => pawn != null).ToList();
                 guards = (guards ?? new List<Pawn>()).Where(pawn => pawn != null).ToList();
@@ -129,6 +133,7 @@ namespace RimHistory.Core
             {
                 SpawnParticipants(manager, instance, scene, map, runtime);
                 runtime.phase = 0;
+                HistoricalEventTimelineService.RecordScenePhase(instance, runtime, 0, runtime.lastTick);
                 HistoricalAccessionDialogueService.OnScenePhaseEntered(instance, runtime.phase);
                 SendNotice("郑国旧邑人群渐渐聚集，臣属与护卫各自就位。");
                 Log.Message("[RimHistory] Began the Zheng accession scene on Tile " + instance.targetTileId
@@ -190,6 +195,7 @@ namespace RimHistory.Core
             {
                 SendNotice("桓公死于王室之难，郑人聚于旧邑，商议承继之事。此为场景叙述，并非史书原文。");
                 runtime.phase = 1; runtime.phaseTicks = 0;
+                HistoricalEventTimelineService.RecordScenePhase(instance, runtime, 1, currentTick);
                 HistoricalAccessionDialogueService.OnScenePhaseEntered(instance, runtime.phase);
             }
             else if (runtime.phase == 1 && runtime.phaseTicks >= scene.narrationTicks)
@@ -197,6 +203,7 @@ namespace RimHistory.Core
                 MoveToMarker(runtime.successor, map, scene.entrancePositionMarkerId, scene.eventAreaMarkerId);
                 HistoricalCeremonySeatingService.InitializeAudienceAndAssign(instance, map, scene, runtime);
                 runtime.phase = 2; runtime.phaseTicks = 0;
+                HistoricalEventTimelineService.RecordScenePhase(instance, runtime, 2, currentTick);
                 HistoricalAccessionDialogueService.OnScenePhaseEntered(instance, runtime.phase);
             }
             else if (runtime.phase == 2 && runtime.phaseTicks >= scene.entranceTicks)
@@ -206,6 +213,7 @@ namespace RimHistory.Core
                 foreach (Pawn pawn in runtime.officials) Face(pawn, runtime.successor);
                 HistoricalCeremonyPreparationService.CaptureSnapshot(instance, map);
                 runtime.phase = 3; runtime.phaseTicks = 0;
+                HistoricalEventTimelineService.RecordScenePhase(instance, runtime, 3, currentTick);
                 HistoricalAccessionDialogueService.OnScenePhaseEntered(instance, runtime.phase);
             }
             else if (runtime.phase == 3)
@@ -224,7 +232,7 @@ namespace RimHistory.Core
                     EasternZhouHistoricalRulerPatch.RefreshCurrentHistoricalRulers();
                 }
                 if (runtime.phaseTicks >= scene.acclamationTicks)
-                { runtime.phase = 4; runtime.phaseTicks = 0; HistoricalAccessionDialogueService.OnScenePhaseEntered(instance, runtime.phase); }
+                { runtime.phase = 4; runtime.phaseTicks = 0; HistoricalEventTimelineService.RecordScenePhase(instance, runtime, 4, currentTick); HistoricalAccessionDialogueService.OnScenePhaseEntered(instance, runtime.phase); }
             }
             else if (runtime.phase == 4 && runtime.phaseTicks >= scene.closingTicks)
             {
@@ -236,6 +244,7 @@ namespace RimHistory.Core
                     HistoricalAccessionDialogueService.OnBanquetStarted(instance);
                     runtime.phase = 6;
                     runtime.phaseTicks = 0;
+                    HistoricalEventTimelineService.RecordScenePhase(instance, runtime, 6, currentTick);
                     HistoricalAccessionDialogueService.OnScenePhaseEntered(instance, runtime.phase);
                 }
                 else BeginDispersal(instance, scene, runtime, map);
@@ -268,6 +277,7 @@ namespace RimHistory.Core
             MoveToMarker(runtime.successor, map, scene.exitPositionMarkerId, scene.eventAreaMarkerId);
             runtime.phase = 5;
             runtime.phaseTicks = 0;
+            HistoricalEventTimelineService.RecordScenePhase(instance, runtime, 5, Find.TickManager?.TicksGame ?? runtime.lastTick);
             HistoricalAccessionDialogueService.OnScenePhaseEntered(instance, runtime.phase);
         }
 

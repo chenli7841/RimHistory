@@ -658,6 +658,11 @@ namespace RimHistory.Core
             task.report = report;
             WorldComponent_HumanitarianLegacy.Current?.ProcessBurialReport(instance, task, report);
             task.reportFinalized = true;
+            if (instance.finalReport != null && instance.finalReport.finalizedTick >= 0
+                && now > instance.finalReport.finalizedTick)
+                HistoricalReportUpdateService.Record(instance, "battle-burial-finalized:" + task.burialTaskId,
+                    "historical_burial", "战后安葬任务完成",
+                    "登记遗体 " + report.totalEligibleCorpses + " 具，正式安葬 " + report.successfullyBuried + " 具。", now);
             if (showLetter && def.showCompletionLetter && RimHistory.RimHistoryMod.CurrentSettings?.ShowBurialCompletionLetter != false
                 && !task.completionLetterSent)
                 SendCompletionLetter(instance, task, report);
