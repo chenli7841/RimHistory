@@ -1,6 +1,7 @@
 <Defs>
   <RimHistory.Core.DynamicPopulation.HistoricalVillageHousingSubQuestDef>
     <defName>ZW_Accession_VillageHousing</defName>
+    <detailTemplateId>HED_HistoricalSubQuestDefault</detailTemplateId>
     <label>安居之所</label>
     <description>郑国正值王室之乱后的动荡时期，一批村民即将来到旧郑定居。你可以提前为他们修建住宅，使他们在这个动荡的时代拥有安身之所。
 

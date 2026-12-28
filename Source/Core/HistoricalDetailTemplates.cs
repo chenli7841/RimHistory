@@ -94,6 +94,14 @@ namespace RimHistory.Core
         public bool HasSubQuests { get; private set; }
         public long CurrentGameTick { get; private set; }
         public HistoricalDetailDataStatus DataStatus { get; private set; }
+        public Action<string> OpenSubQuestAction { get; private set; }
+        public Action ReturnToParentAction { get; private set; }
+        public HistoricalDetailContext WithNavigation(Action<string> openSubQuest, Action returnToParent)
+        {
+            OpenSubQuestAction = openSubQuest;
+            ReturnToParentAction = returnToParent;
+            return this;
+        }
         public bool TryGetData(string dataSourceKey, out HistoricalDetailDataStatus status, out object value)
         {
             if (dataSourceKey != null && dataSnapshots.TryGetValue(dataSourceKey, out HistoricalDetailProviderResult cached))
@@ -467,6 +475,14 @@ namespace RimHistory.Core
             Register(new ParticipationGuideRenderer());
             Register(new TravelPreparationRenderer());
             Register(new OnSiteActivityGuideRenderer());
+            Register(new SubQuestSummaryRenderer());
+            Register(new SubQuestOverviewRenderer());
+            Register(new SubQuestDataRenderer("SubQuestBackground"));
+            Register(new SubQuestDataRenderer("SubQuestCompletionGuide"));
+            Register(new SubQuestDataRenderer("SubQuestRequirements"));
+            Register(new SubQuestDataRenderer("SubQuestProgress"));
+            Register(new SubQuestDataRenderer("SubQuestDiagnostics"));
+            Register(new SubQuestDataRenderer("SubQuestResult"));
         }
 
         private sealed class StaticTextRenderer : IHistoricalDetailSectionRenderer
@@ -678,7 +694,8 @@ namespace RimHistory.Core
             public bool CanRender(HistoricalDetailContext context, HistoricalDetailSectionConfig config) =>
                 (config.actions ?? new List<HistoricalDetailActionConfig>()).Any(action => action != null && !action.actionId.NullOrEmpty());
             public float GetContentHeight(float width, HistoricalDetailContext context, HistoricalDetailSectionConfig config) =>
-                (config.actions ?? new List<HistoricalDetailActionConfig>()).Count(action => action != null) * 34f;
+                (config.actions ?? new List<HistoricalDetailActionConfig>()).Count(action => action != null
+                    && ResolveAction(action, context)?.IsVisible == true) * 34f;
             public void DrawContent(Rect rect, HistoricalDetailContext context, HistoricalDetailSectionConfig config)
             {
                 float y = rect.y;
@@ -707,6 +724,33 @@ namespace RimHistory.Core
                     return new HistoricalDetailAction { ActionId = id, Label = Resolve(config.label.NullOrEmpty() ? "在世界地图上查看" : config.label),
                         IsEnabled = valid, DisabledReason = valid ? null : Resolve(config.disabledReason.NullOrEmpty() ? "没有可定位的历史地点。" : config.disabledReason),
                         Execute = valid ? (Action)(() => CameraJumper.TryJump(context.HistoricalTile, CameraJumper.MovementMode.Pan)) : null };
+                }
+                if (id == "return_parent")
+                {
+                    bool valid = context.ReturnToParentAction != null;
+                    return new HistoricalDetailAction { ActionId = id,
+                        Label = Resolve(config.label.NullOrEmpty() ? "返回主任务" : config.label),
+                        IsEnabled = valid,
+                        DisabledReason = valid ? null : Resolve(config.disabledReason.NullOrEmpty() ? "当前没有可返回的主任务。" : config.disabledReason),
+                        Execute = context.ReturnToParentAction };
+                }
+                if (id == "housing_zone")
+                {
+                    VillageConstructionProject project = VillageHousingSubQuestService.ProjectFor(context.HistoricalEventInstance);
+                    bool isHousing = context.SelectedSubQuest is VillageHousingSubQuestRuntime
+                        || context.SelectedSubQuest is HistoricalVillageHousingSubQuestDef;
+                    bool valid = context.HasHistoricalMap && project != null
+                        && project.MapCells(context.HistoricalMap, project.ConstructionCells).Count > 0;
+                    return new HistoricalDetailAction { ActionId = id,
+                        Label = Resolve(config.label.NullOrEmpty() ? "定位住宅建设区" : config.label),
+                        IsVisible = isHousing,
+                        IsEnabled = valid,
+                        DisabledReason = valid ? null : Resolve(config.disabledReason.NullOrEmpty() ? "抵达郑邑并生成局部地图后即可定位住宅建设区。" : config.disabledReason),
+                        Execute = valid ? (Action)(() =>
+                        {
+                            VillageConstructionService.VillageOverlayVisible = true;
+                            CameraJumper.TryJump(context.HistoricalTile, CameraJumper.MovementMode.Pan);
+                        }) : null };
                 }
                 LogOnce("action:" + id, "[RimHistory] Unknown historical detail action '" + id + "'.");
                 return null;
@@ -866,7 +910,8 @@ namespace RimHistory.Core
                 }
                 if (config.sectionType == "ActionButtons")
                 {
-                    HistoricalDetailActionConfig invalidAction = config.actions?.FirstOrDefault(action => action != null && action.actionId != "world_map");
+                    HistoricalDetailActionConfig invalidAction = config.actions?.FirstOrDefault(action => action != null
+                        && action.actionId != "world_map" && action.actionId != "return_parent" && action.actionId != "housing_zone");
                     if (invalidAction != null)
                     {
                         reason = "unknown actionId '" + invalidAction.actionId + "'";

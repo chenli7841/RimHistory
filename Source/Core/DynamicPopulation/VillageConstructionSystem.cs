@@ -34,6 +34,8 @@ namespace RimHistory.Core.DynamicPopulation
         public int HousedVillagerCount;
         public int PendingArrivalCount;
         public int UnhousedVillagerCount;
+        public List<string> DiagnosticNotes = new List<string>();
+        public int FinalHousedVillagerCount = -1;
 
         public void ExposeData()
         {
@@ -56,6 +58,9 @@ namespace RimHistory.Core.DynamicPopulation
             Scribe_Values.Look(ref HousedVillagerCount, "housedVillagerCount", 0);
             Scribe_Values.Look(ref PendingArrivalCount, "pendingArrivalCount", 0);
             Scribe_Values.Look(ref UnhousedVillagerCount, "unhousedVillagerCount", 0);
+            Scribe_Collections.Look(ref DiagnosticNotes, "diagnosticNotes", LookMode.Value);
+            Scribe_Values.Look(ref FinalHousedVillagerCount, "finalHousedVillagerCount", -1);
+            if (Scribe.mode == LoadSaveMode.PostLoadInit) DiagnosticNotes = DiagnosticNotes ?? new List<string>();
         }
     }
 

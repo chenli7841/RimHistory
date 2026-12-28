@@ -1,6 +1,29 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Defs>
-  <!-- Debug previews only. Neither template is assigned to a live event. -->
+  <!-- The general subquest template is used by live child tasks. Other templates remain debug previews. -->
+  <RimHistory.Core.HistoricalDetailTemplateDef>
+    <defName>HED_HistoricalSubQuestDefault</defName>
+    <templateId>HED_HistoricalSubQuestDefault</templateId>
+    <useLegacyFallback>true</useLegacyFallback>
+    <sections>
+      <li><sectionId>subquest_overview</sectionId><sectionType>SubQuestOverview</sectionType><showHeader>false</showHeader><collapsible>false</collapsible></li>
+      <li><sectionId>subquest_background</sectionId><sectionType>SubQuestBackground</sectionType><titleKey>任务背景</titleKey><collapsible>true</collapsible><defaultExpanded>false</defaultExpanded></li>
+      <li><sectionId>completion_guide</sectionId><sectionType>SubQuestCompletionGuide</sectionType><titleKey>如何完成</titleKey><collapsible>true</collapsible><defaultExpanded>true</defaultExpanded></li>
+      <li><sectionId>requirements</sectionId><sectionType>SubQuestRequirements</sectionType><titleKey>具体要求</titleKey><collapsible>true</collapsible><defaultExpanded>true</defaultExpanded></li>
+      <li><sectionId>progress</sectionId><sectionType>SubQuestProgress</sectionType><titleKey>当前进度</titleKey><collapsible>true</collapsible><defaultExpanded>true</defaultExpanded></li>
+      <li><sectionId>diagnostics</sectionId><sectionType>SubQuestDiagnostics</sectionType><titleKey>当前提示</titleKey><collapsible>true</collapsible><defaultExpanded>true</defaultExpanded></li>
+      <li><sectionId>result</sectionId><sectionType>SubQuestResult</sectionType><titleKey>截止时间与结果</titleKey><collapsible>true</collapsible><defaultExpanded>true</defaultExpanded></li>
+      <li>
+        <sectionId>return_to_parent</sectionId><sectionType>ActionButtons</sectionType><showHeader>false</showHeader><collapsible>false</collapsible>
+        <actions>
+          <li><actionId>world_map</actionId><label>在世界地图上查看</label></li>
+          <li><actionId>housing_zone</actionId><label>定位住宅建设区</label></li>
+          <li><actionId>return_parent</actionId><label>返回主任务</label></li>
+        </actions>
+      </li>
+    </sections>
+  </RimHistory.Core.HistoricalDetailTemplateDef>
+
   <RimHistory.Core.HistoricalDetailTemplateDef>
     <defName>HED_TestTemplate</defName>
     <templateId>HED_TestTemplate</templateId>
@@ -55,6 +78,14 @@
         <showHeader>true</showHeader>
         <collapsible>true</collapsible>
         <defaultExpanded>false</defaultExpanded>
+      </li>
+      <li>
+        <sectionId>related_subquests</sectionId>
+        <sectionType>SubQuestSummary</sectionType>
+        <titleKey>相关子任务</titleKey>
+        <showHeader>true</showHeader>
+        <collapsible>true</collapsible>
+        <defaultExpanded>true</defaultExpanded>
       </li>
     </sections>
   </RimHistory.Core.HistoricalDetailTemplateDef>

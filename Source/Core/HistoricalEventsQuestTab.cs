@@ -239,13 +239,16 @@ namespace RimHistory.Core
             {
                 HistoricalCeremonialBurialTask ceremonial = instance.ceremonialBurials?.FirstOrDefault(task => task?.taskId == state.SelectedCeremonialTaskId);
                 string templateId = DefDatabase<HistoricalCeremonialBurialDef>.GetNamedSilentFail(ceremonial?.defName)?.detailTemplateId;
+                if (templateId.NullOrEmpty()) templateId = "HED_HistoricalSubQuestDefault";
                 if (ceremonial != null && TryDrawSubQuestTemplate(rect, instance, ceremonial, ceremonial.taskId, templateId, state)) return;
                 if (ceremonial != null) { DrawCeremonialBurialDetails(rect, instance, ceremonial, state); return; }
             }
             if (state.SelectedVillageHousing)
             {
                 string templateId = VillageHousingSubQuestService.ConfigurationFor(instance)?.detailTemplateId;
-                if (TryDrawSubQuestTemplate(rect, instance, VillageHousingSubQuestService.ProjectFor(instance)?.HousingSubQuest,
+                object housingTask = (object)VillageHousingSubQuestService.ProjectFor(instance)?.HousingSubQuest
+                    ?? VillageHousingSubQuestService.ConfigurationFor(instance);
+                if (TryDrawSubQuestTemplate(rect, instance, housingTask,
                     "village_housing", templateId, state)) return;
                 DrawVillageHousingDetails(rect, instance, state);
                 return;
@@ -267,14 +270,18 @@ namespace RimHistory.Core
 
             // Templates are opt-in per event. Events without a valid template keep
             // their established detail renderer and all of its existing controls.
-            if (TryDrawTemplate(rect, HistoricalDetailContext.ForEvent(instance), def.detailTemplateId, state))
+            if (TryDrawTemplate(rect, HistoricalDetailContext.ForEvent(instance)
+                .WithNavigation(stableId => OpenSubQuest(instance, stableId, state), null), def.detailTemplateId, state))
                 return;
 
             float width = rect.width - 18f;
             float y = 0f;
             int dialogueCount = instance.eventId == HistoricalAccessionDialogueService.EventId
                 ? instance.dialogueState?.records?.Count ?? 0 : 0;
-            float contentHeight = 1400f + (state.AccessionDialogueRecordsExpanded ? dialogueCount * 58f : 0f);
+            float subQuestSummaryHeight = HistoricalSubQuestDisplayRenderer.GetSummaryHeight(width,
+                HistoricalSubQuestDisplayDataProvider.ForEvent(instance));
+            float contentHeight = 1400f + (state.AccessionDialogueRecordsExpanded ? dialogueCount * 58f : 0f)
+                + subQuestSummaryHeight;
             Rect viewRect = new Rect(0f, 0f, width, Mathf.Max(rect.height, contentHeight));
             Widgets.BeginScrollView(rect, ref state.DetailScroll, viewRect);
             Text.Font = GameFont.Medium;
@@ -355,6 +362,14 @@ namespace RimHistory.Core
             if (HistoricalBanquetService.ConfigurationFor(instance) != null)
             {
                 y = DrawBanquetDetails(width, y, instance);
+            }
+
+            if (subQuestSummaryHeight > 0f)
+            {
+                y += 6f;
+                HistoricalSubQuestDisplayRenderer.DrawSummary(new Rect(0f, y, width, subQuestSummaryHeight), instance,
+                    stableId => OpenSubQuest(instance, stableId, state));
+                y += subQuestSummaryHeight + 8f;
             }
 
             if (!def.IsNarrativePresentation && manager != null && manager.TryGetTargetTile(instance, out PlanetTile tile))
@@ -464,7 +479,38 @@ namespace RimHistory.Core
             object selectedSubQuest, string stableId, string templateId, HistoricalEventsQuestTabState state)
         {
             return !templateId.NullOrEmpty() && selectedSubQuest != null
-                && TryDrawTemplate(rect, HistoricalDetailContext.ForEvent(instance, selectedSubQuest, stableId), templateId, state);
+                && TryDrawTemplate(rect, HistoricalDetailContext.ForEvent(instance, selectedSubQuest, stableId)
+                    .WithNavigation(null, () => ReturnToParent(instance, state)), templateId, state);
+        }
+
+        private static void OpenSubQuest(HistoricalEventInstance instance, string stableId, HistoricalEventsQuestTabState state)
+        {
+            if (instance == null || state == null || stableId.NullOrEmpty()) return;
+            state.SelectedEventId = instance.eventId;
+            state.SelectedRelief = stableId == "humanitarian_relief";
+            state.SelectedBurial = stableId == "historical_burial";
+            state.SelectedVillageHousing = stableId == "village_housing";
+            state.SelectedCeremonialTaskId = stableId.StartsWith("ceremonial:", StringComparison.Ordinal)
+                ? stableId.Substring("ceremonial:".Length) : null;
+            state.DetailScroll = Vector2.zero;
+        }
+
+        private static void ReturnToParent(HistoricalEventInstance instance, HistoricalEventsQuestTabState state)
+        {
+            if (instance == null || state == null) return;
+            state.SelectedEventId = instance.eventId;
+            state.SelectedRelief = false;
+            state.SelectedBurial = false;
+            state.SelectedCeremonialTaskId = null;
+            state.SelectedVillageHousing = false;
+            state.DetailScroll = Vector2.zero;
+        }
+
+        private static void DrawParentReturnButton(float width, ref float y, HistoricalEventInstance instance,
+            HistoricalEventsQuestTabState state)
+        {
+            if (Widgets.ButtonText(new Rect(0f, y, width, 28f), "返回主任务")) ReturnToParent(instance, state);
+            y += 32f;
         }
 
         private static bool TryDrawTemplate(Rect rect, HistoricalDetailContext context, string templateId,
@@ -994,9 +1040,11 @@ namespace RimHistory.Core
             Widgets.Label(new Rect(0f, y, width, 34f), instance.Definition?.label + " · " + (instance.Definition?.humanitarianBurialDef?.taskLabel ?? "逝者的安息"));
             y += 38f;
             Text.Font = GameFont.Small;
+            DrawParentReturnButton(width, ref y, instance, state);
             Widgets.Label(new Rect(0f, y, width, 28f), "历史日期：" + HistoricalCalendar.FormatDateTime(instance.scheduledTick)); y += 30f;
             Widgets.Label(new Rect(0f, y, width, 28f), "任务状态：" + BurialEntryStatus(instance)); y += 30f;
-            Widgets.Label(new Rect(0f, y, width, 28f), "登记遗体：" + eligibleRecords.Count + "　已安葬：" + eligibleRecords.Count(record => record.hasCompletedBurial)); y += 30f;
+            float sharedProgressHeight = HistoricalSubQuestDisplayRenderer.DrawCompactProgress(new Rect(0f, y, width, 100f), instance, "historical_burial");
+            y += sharedProgressHeight + 4f;
             Widgets.Label(new Rect(0f, y, width, 28f), "待安葬：" + eligibleRecords.Count(record => !record.hasCompletedBurial && record.currentPhysicalStatus == HistoricalBurialStatus.AwaitingBurial)
                 + "　搬运中：" + eligibleRecords.Count(record => record.currentPhysicalStatus == HistoricalBurialStatus.BeingTransported)
                 + "　临时存放：" + eligibleRecords.Count(record => record.currentPhysicalStatus == HistoricalBurialStatus.StoredTemporarily)); y += 30f;
@@ -1113,6 +1161,7 @@ namespace RimHistory.Core
             Widgets.Label(new Rect(0f, y, width, 36f), def?.taskLabel ?? "战火之后的仁慈");
             y += 38f;
             Text.Font = GameFont.Small;
+            DrawParentReturnButton(width, ref y, instance, state);
             Widgets.Label(new Rect(0f, y, width, 24f), (instance.Definition?.label ?? "历史事件")
                 + " · " + HistoricalCalendar.FormatDateTime(instance.scheduledTick));
             y += 25f;
@@ -1130,6 +1179,8 @@ namespace RimHistory.Core
             float descHeight = Mathf.Max(40f, Text.CalcHeight(description, width));
             Widgets.Label(new Rect(0f, y, width, descHeight), description);
             y += descHeight + 8f;
+            float sharedProgressHeight = HistoricalSubQuestDisplayRenderer.DrawCompactProgress(new Rect(0f, y, width, 100f), instance, "humanitarian_relief");
+            y += sharedProgressHeight + 4f;
 
             if (relief.report != null)
             {

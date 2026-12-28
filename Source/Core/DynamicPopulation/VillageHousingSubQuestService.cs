@@ -104,9 +104,10 @@ namespace RimHistory.Core.DynamicPopulation
             if (force || now >= task.NextHousingScanTick)
             {
                 List<SleepingSlot> slots = FindValidHousingSlots(map, project, definition,
-                    out int validHouseCount, out IntVec3 entrance);
+                    out int validHouseCount, out IntVec3 entrance, out List<string> diagnosticNotes);
                 task.ValidHouseCount = validHouseCount;
                 task.TotalValidSleepingSlots = slots.Count;
+                task.DiagnosticNotes = diagnosticNotes;
                 project.CachedHomeCount = validHouseCount;
                 project.CachedBedCount = slots.Count;
                 project.CachedBedCellIndices = slots.Select(slot => slot.CellIndex).Distinct().ToList();
@@ -248,60 +249,110 @@ namespace RimHistory.Core.DynamicPopulation
         }
 
         private static List<SleepingSlot> FindValidHousingSlots(Map map, VillageConstructionProject project,
-            HistoricalVillageHousingSubQuestDef definition, out int validHouseCount, out IntVec3 entrance)
+            HistoricalVillageHousingSubQuestDef definition, out int validHouseCount, out IntVec3 entrance,
+            out List<string> diagnosticNotes)
         {
             validHouseCount = 0;
+            diagnosticNotes = new List<string>();
+            var reasons = new Dictionary<string, int>();
             List<IntVec3> housingCells = project.MapCells(map, project.ConstructionCells);
             var housing = new HashSet<IntVec3>(housingCells);
             entrance = FindEntrance(map, project, null);
             IntVec3 roomEntrance = entrance;
-            if (housing.Count == 0) return new List<SleepingSlot>();
+            if (housing.Count == 0)
+            {
+                diagnosticNotes.Add("住宅建设区域内没有可检查的格子。");
+                return new List<SleepingSlot>();
+            }
             List<Room> validRooms = new List<Room>();
             foreach (Room room in housing.Select(cell => RegionAndRoomQuery.RoomAt(cell, map, RegionType.Set_Passable))
                 .Where(room => room != null).Distinct())
             {
-                if (room.PsychologicallyOutdoors || room.CellCount < definition.minimumRoomArea) continue;
                 List<IntVec3> roomCells = room.Cells.ToList();
-                if (roomCells.Any(cell => !housing.Contains(cell))) continue;
+                if (room.PsychologicallyOutdoors) AddReason(reasons, "房间未形成完整封闭的室内空间");
+                if (room.CellCount < definition.minimumRoomArea) AddReason(reasons, "室内面积小于 " + definition.minimumRoomArea + " 格");
+                if (roomCells.Any(cell => !housing.Contains(cell))) AddReason(reasons, "房间有部分格子位于住宅建设区域之外");
                 float roofCoverage = roomCells.Count(cell => map.roofGrid.Roofed(cell)) / (float)roomCells.Count;
-                if (roofCoverage + 0.0001f < definition.requiredRoofCoverage) continue;
-                if (definition.requireArtificialFloor && roomCells.Any(cell => !map.terrainGrid.TerrainAt(cell).IsFloor)) continue;
+                if (roofCoverage + 0.0001f < definition.requiredRoofCoverage)
+                    AddReason(reasons, "屋顶覆盖率低于 " + Mathf.RoundToInt(definition.requiredRoofCoverage * 100f) + "%");
+                if (definition.requireArtificialFloor && roomCells.Any(cell => !map.terrainGrid.TerrainAt(cell).IsFloor))
+                    AddReason(reasons, "房间内仍有未铺设人工地板的格子");
                 if (definition.requireTemperatureComfort && roomCells.Any(cell =>
-                    map.mapTemperature.OutdoorTemp < -10f || map.mapTemperature.OutdoorTemp > 40f)) continue;
-                if (!HasDoorToOutside(room, map)) continue;
-                if (roomEntrance.InBounds(map) && !roomCells.Any(cell => map.reachability.CanReach(roomEntrance, cell,
-                    PathEndMode.OnCell, TraverseParms.For(TraverseMode.PassDoors, Danger.Deadly)))) continue;
+                    map.mapTemperature.OutdoorTemp < -10f || map.mapTemperature.OutdoorTemp > 40f))
+                    AddReason(reasons, "当前室外温度超出住宅任务要求范围");
+                bool hasDoor = HasDoorToOutside(room, map);
+                bool roomReachable = !roomEntrance.InBounds(map) || roomCells.Any(cell => map.reachability.CanReach(roomEntrance, cell,
+                    PathEndMode.OnCell, TraverseParms.For(TraverseMode.PassDoors, Danger.Deadly)));
+                if (!hasDoor) AddReason(reasons, "房间缺少通向室外的门");
+                if (!roomReachable) AddReason(reasons, "村民无法从入口抵达房间");
+                bool roomValid = !room.PsychologicallyOutdoors && room.CellCount >= definition.minimumRoomArea
+                    && !roomCells.Any(cell => !housing.Contains(cell))
+                    && roofCoverage + 0.0001f >= definition.requiredRoofCoverage
+                    && (!definition.requireArtificialFloor || !roomCells.Any(cell => !map.terrainGrid.TerrainAt(cell).IsFloor))
+                    && (!definition.requireTemperatureComfort || !roomCells.Any(cell => map.mapTemperature.OutdoorTemp < -10f || map.mapTemperature.OutdoorTemp > 40f))
+                    && hasDoor && roomReachable;
+                if (!roomValid) continue;
                 validRooms.Add(room);
             }
             validHouseCount = validRooms.Count;
             var slots = new List<SleepingSlot>();
             foreach (Room room in validRooms)
-            foreach (Building_Bed bed in room.Cells.SelectMany(cell => map.thingGrid.ThingsListAtFast(cell))
-                .OfType<Building_Bed>().Distinct().OrderBy(item => map.cellIndices.CellToIndex(item.Position)))
             {
-                if (!IsValidHumanBed(bed, definition)) continue;
-                if (entrance.InBounds(map) && !map.reachability.CanReach(entrance, bed.InteractionCell,
-                    PathEndMode.OnCell, TraverseParms.For(TraverseMode.PassDoors, Danger.Deadly))) continue;
-                int capacity = Math.Max(1, bed.SleepingSlotsCount);
-                if (!definition.allowDoubleBeds) capacity = Math.Min(1, capacity);
-                for (int slotIndex = 0; slotIndex < capacity; slotIndex++)
+                List<Building_Bed> beds = room.Cells.SelectMany(cell => map.thingGrid.ThingsListAtFast(cell))
+                    .OfType<Building_Bed>().Distinct().OrderBy(item => map.cellIndices.CellToIndex(item.Position)).ToList();
+                if (beds.Count == 0) AddReason(reasons, "有效住宅内没有床或睡眠点");
+                foreach (Building_Bed bed in beds)
                 {
-                    Pawn occupant = bed.GetCurOccupant(slotIndex);
-                    if (occupant != null && (!CivilianResidentIdentity.TryGetResidentSettlementId(occupant, out string id)
-                        || id != project.VillageId)) continue;
-                    if (bed.OwnersForReading?.Any(owner => owner?.Faction?.IsPlayer == true) == true) break;
-                    int cellIndex = map.cellIndices.CellToIndex(bed.Position);
-                    slots.Add(new SleepingSlot
+                    if (!IsValidHumanBed(bed, definition))
                     {
-                        Bed = bed,
-                        SlotIndex = slotIndex,
-                        CellIndex = cellIndex,
-                        FacilityId = SlotId(project.VillageId, cellIndex, slotIndex)
-                    });
+                        if (bed.Medical) AddReason(reasons, "医疗床不能作为村民睡眠位置");
+                        if (bed.ForPrisoners) AddReason(reasons, "囚犯床不能作为村民睡眠位置");
+                        if (bed.ForSlaves) AddReason(reasons, "奴隶床不能作为村民睡眠位置");
+                        if (bed.HitPoints < bed.MaxHitPoints) AddReason(reasons, "受损床铺不能计入有效睡眠位置");
+                        if (!bed.Medical && !bed.ForPrisoners && !bed.ForSlaves && bed.HitPoints >= bed.MaxHitPoints
+                            && bed.def.defName.IndexOf("SleepingSpot", StringComparison.OrdinalIgnoreCase) >= 0 && !definition.allowSleepingSpots)
+                            AddReason(reasons, "当前配置不允许使用睡眠点");
+                        else if (!bed.Medical && !bed.ForPrisoners && !bed.ForSlaves && bed.HitPoints >= bed.MaxHitPoints
+                            && bed.def.defName.IndexOf("SleepingSpot", StringComparison.OrdinalIgnoreCase) < 0
+                            && bed.def?.building?.bed_humanlike != true)
+                            AddReason(reasons, "床铺不支持人类睡眠");
+                        continue;
+                    }
+                    if (entrance.InBounds(map) && !map.reachability.CanReach(entrance, bed.InteractionCell,
+                        PathEndMode.OnCell, TraverseParms.For(TraverseMode.PassDoors, Danger.Deadly)))
+                    { AddReason(reasons, "村民无法从入口抵达床铺"); continue; }
+                    int capacity = Math.Max(1, bed.SleepingSlotsCount);
+                    if (!definition.allowDoubleBeds) capacity = Math.Min(1, capacity);
+                    for (int slotIndex = 0; slotIndex < capacity; slotIndex++)
+                    {
+                        Pawn occupant = bed.GetCurOccupant(slotIndex);
+                        if (occupant != null && (!CivilianResidentIdentity.TryGetResidentSettlementId(occupant, out string id)
+                            || id != project.VillageId)) { AddReason(reasons, "睡眠位置已被非本村村民占用"); continue; }
+                        if (bed.OwnersForReading?.Any(owner => owner?.Faction?.IsPlayer == true) == true)
+                        { AddReason(reasons, "睡眠位置已分配给玩家殖民者"); break; }
+                        int cellIndex = map.cellIndices.CellToIndex(bed.Position);
+                        slots.Add(new SleepingSlot
+                        {
+                            Bed = bed,
+                            SlotIndex = slotIndex,
+                            CellIndex = cellIndex,
+                            FacilityId = SlotId(project.VillageId, cellIndex, slotIndex)
+                        });
+                    }
                 }
             }
+            if (validRooms.Count > 0 && slots.Count == 0 && reasons.Count == 0)
+                AddReason(reasons, "有效住宅中没有可分配的睡眠位置");
+            diagnosticNotes = reasons.OrderByDescending(pair => pair.Value).ThenBy(pair => pair.Key)
+                .Take(5).Select(pair => pair.Key + (pair.Value > 1 ? "（" + pair.Value + "处）" : string.Empty)).ToList();
             if (!entrance.InBounds(map) && slots.Count > 0) entrance = FindEntrance(map, project, slots);
             return slots;
+        }
+
+        private static void AddReason(Dictionary<string, int> reasons, string text)
+        {
+            if (reasons == null || text.NullOrEmpty()) return;
+            reasons[text] = reasons.TryGetValue(text, out int count) ? count + 1 : 1;
         }
 
         private static bool IsValidHumanBed(Building_Bed bed, HistoricalVillageHousingSubQuestDef definition)
@@ -570,6 +621,7 @@ namespace RimHistory.Core.DynamicPopulation
             task.Completed = true;
             task.Status = VillageHousingSubQuestStatus.Completed;
             task.CompletedTick = now;
+            task.FinalHousedVillagerCount = task.HousedVillagerCount;
             if (!task.CompletionNotificationSent)
             {
                 task.CompletionNotificationSent = true;
@@ -586,6 +638,7 @@ namespace RimHistory.Core.DynamicPopulation
             task.Status = VillageHousingSubQuestStatus.ClosedIncomplete;
             task.NextArrivalTick = long.MaxValue;
             task.NextHousingScanTick = long.MaxValue;
+            task.FinalHousedVillagerCount = task.HousedVillagerCount;
             Log.Message("[RimHistory][VillageHousing] Closed incomplete subquest " + task.SubQuestId
                 + " with " + task.HousedVillagerCount + " housed residents.");
         }
