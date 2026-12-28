@@ -356,6 +356,55 @@ namespace RimHistory.Core
     public static class HistoricalOnSitePreparationRenderer
     {
         private static readonly HashSet<string> CollapsedGroups = new HashSet<string>(StringComparer.Ordinal);
+        private static string pendingScrollInstanceKey;
+        private static string pendingScrollGroupId;
+
+        public static void ExpandGroup(HistoricalEventInstance instance, string groupId)
+        {
+            if (instance == null || groupId.NullOrEmpty()) return;
+            CollapsedGroups.Remove(GroupKey(instance, groupId));
+            pendingScrollInstanceKey = instance.eventId + "@" + instance.scheduledTick;
+            pendingScrollGroupId = groupId;
+        }
+
+        public static bool TryConsumeScrollTarget(HistoricalEventInstance instance, float width, out float targetOffset)
+        {
+            targetOffset = 0f;
+            string instanceKey = instance == null ? null : instance.eventId + "@" + instance.scheduledTick;
+            if (pendingScrollGroupId.NullOrEmpty()) return false;
+            if (pendingScrollInstanceKey != instanceKey)
+            {
+                pendingScrollInstanceKey = null;
+                pendingScrollGroupId = null;
+                return false;
+            }
+            string groupId = pendingScrollGroupId;
+            pendingScrollGroupId = null;
+            pendingScrollInstanceKey = null;
+            List<HistoricalPreparationGroupData> groups = HistoricalOnSitePreparationDataProvider.Build(instance);
+            targetOffset = 38f;
+            foreach (HistoricalPreparationGroupData group in groups)
+            {
+                if (group.Id == groupId) return true;
+                targetOffset += 25f;
+                if (CollapsedGroups.Contains(GroupKey(instance, group.Id))) continue;
+                if (!group.Description.NullOrEmpty()) targetOffset += Mathf.Max(24f, Text.CalcHeight(group.Description, width)) + 2f;
+                foreach (HistoricalPreparationProgressData item in group.Entries)
+                {
+                    string line = item.Label + "：" + item.CurrentText + "（" + AvailabilityLabel(item.Availability)
+                        + " · " + EvaluationLabel(item.EvaluationState) + "）";
+                    targetOffset += Mathf.Max(24f, Text.CalcHeight(line, width));
+                    if (!item.DiagnosticText.NullOrEmpty()) targetOffset += Mathf.Max(22f, Text.CalcHeight(item.DiagnosticText, width - 16f)) + 2f;
+                    if (!item.TargetText.NullOrEmpty()) targetOffset += 23f;
+                    if (!item.RemainingText.NullOrEmpty()) targetOffset += 23f;
+                    if (item.HasNumericProgress) targetOffset += 10f;
+                }
+                if (!group.DeadlineText.NullOrEmpty()) targetOffset += 25f;
+                if (HasCachedMapAction(instance, group.Id)) targetOffset += 34f;
+                targetOffset += 4f;
+            }
+            return false;
+        }
 
         public static float GetContentHeight(float width, HistoricalEventInstance instance, bool showTitle = false)
         {

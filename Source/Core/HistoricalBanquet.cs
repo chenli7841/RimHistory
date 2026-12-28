@@ -190,6 +190,9 @@ namespace RimHistory.Core
 
     internal static class HistoricalBanquetService
     {
+        public const float BronzeMealServiceRatio = 0.5f;
+        public const float SilverMealServiceRatio = 1f;
+        public const float GoldLavishMealServiceRatio = 1f;
         private const string EventId = "HE_ZhengWuGongAccession";
         private static int lastPreviewPassTick = -1;
         private sealed class MealCache
@@ -638,9 +641,9 @@ namespace RimHistory.Core
                 snapshot.lavishMealServiceRatio = snapshot.lavishMealsConsumed / (float)snapshot.eligibleParticipantCount;
             }
             snapshot.tier = !snapshot.evaluationAvailable ? HistoricalBanquetAchievementTier.NotEvaluated
-                : snapshot.lavishMealServiceRatio >= 1f ? HistoricalBanquetAchievementTier.Gold
-                : snapshot.mealServiceRatio >= 1f ? HistoricalBanquetAchievementTier.Silver
-                : snapshot.mealServiceRatio >= 0.5f ? HistoricalBanquetAchievementTier.Bronze
+                : snapshot.lavishMealServiceRatio >= GoldLavishMealServiceRatio ? HistoricalBanquetAchievementTier.Gold
+                : snapshot.mealServiceRatio >= SilverMealServiceRatio ? HistoricalBanquetAchievementTier.Silver
+                : snapshot.mealServiceRatio >= BronzeMealServiceRatio ? HistoricalBanquetAchievementTier.Bronze
                 : HistoricalBanquetAchievementTier.NotAchieved;
             runtime.active = false;
             runtime.finished = true;

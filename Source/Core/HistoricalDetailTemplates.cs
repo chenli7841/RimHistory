@@ -484,6 +484,7 @@ namespace RimHistory.Core
             Register(new SubQuestDataRenderer("SubQuestDiagnostics"));
             Register(new SubQuestDataRenderer("SubQuestResult"));
             Register(new OnSitePreparationSectionRenderer());
+            Register(new AchievementSummarySectionRenderer());
         }
 
         private sealed class StaticTextRenderer : IHistoricalDetailSectionRenderer

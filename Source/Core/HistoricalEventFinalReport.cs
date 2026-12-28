@@ -8,7 +8,11 @@ using Verse;
 
 namespace RimHistory.Core
 {
-    public enum HistoricalReportEvaluationState { NotAchieved, Bronze, Silver, Gold, NotEvaluated }
+    public enum HistoricalReportEvaluationState
+    {
+        NotAchieved, Bronze, Silver, Gold, NotEvaluated,
+        Awarded, NotAwarded, AwaitingLaterCompletion
+    }
 
     public sealed class HistoricalReportMetric : IExposable
     {

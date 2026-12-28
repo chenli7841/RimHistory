@@ -80,6 +80,14 @@
         <defaultExpanded>true</defaultExpanded>
       </li>
       <li>
+        <sectionId>achievement_summary</sectionId>
+        <sectionType>AchievementSummary</sectionType>
+        <titleKey>历史成就</titleKey>
+        <showHeader>true</showHeader>
+        <collapsible>true</collapsible>
+        <defaultExpanded>true</defaultExpanded>
+      </li>
+      <li>
         <sectionId>historical_source_notes</sectionId>
         <sectionType>HistoricalSourceNotes</sectionType>
         <titleKey>历史资料与演绎说明</titleKey>

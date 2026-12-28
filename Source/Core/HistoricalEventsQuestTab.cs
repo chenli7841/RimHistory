@@ -280,8 +280,9 @@ namespace RimHistory.Core
                 ? instance.dialogueState?.records?.Count ?? 0 : 0;
             float subQuestSummaryHeight = HistoricalSubQuestDisplayRenderer.GetSummaryHeight(width,
                 HistoricalSubQuestDisplayDataProvider.ForEvent(instance));
+            float achievementSummaryHeight = HistoricalAchievementSummaryRenderer.GetContentHeight(width, instance);
             float contentHeight = 1400f + (state.AccessionDialogueRecordsExpanded ? dialogueCount * 58f : 0f)
-                + subQuestSummaryHeight;
+                + subQuestSummaryHeight + achievementSummaryHeight;
             Rect viewRect = new Rect(0f, 0f, width, Mathf.Max(rect.height, contentHeight));
             Widgets.BeginScrollView(rect, ref state.DetailScroll, viewRect);
             Text.Font = GameFont.Medium;
@@ -351,7 +352,12 @@ namespace RimHistory.Core
                 y += noteHeight + 8f;
             }
 
+            float preparationTop = y;
+            if (HistoricalOnSitePreparationRenderer.TryConsumeScrollTarget(instance, width, out float preparationOffset))
+                state.DetailScroll = new Vector2(state.DetailScroll.x, Mathf.Max(0f, preparationTop + preparationOffset - 24f));
             y = HistoricalOnSitePreparationRenderer.Draw(width, y, instance);
+            y += 6f;
+            y = HistoricalAchievementSummaryRenderer.Draw(width, y, instance);
 
             if (subQuestSummaryHeight > 0f)
             {
