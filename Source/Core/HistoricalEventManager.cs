@@ -23,6 +23,7 @@ namespace RimHistory.Core
         public bool resultApplied;
         public bool resultNotificationSent;
         public bool firstHandRecordUnlocked;
+        public HistoricalEventFinalReport finalReport;
         public List<Pawn> historicalWitnesses = new List<Pawn>();
         public HistoricalAccessionSceneRuntime accessionScene = new HistoricalAccessionSceneRuntime();
         public List<string> appliedWorldStateChangeIds = new List<string>();
@@ -69,6 +70,7 @@ namespace RimHistory.Core
             Scribe_Values.Look(ref resultApplied, "resultApplied", false);
             Scribe_Values.Look(ref resultNotificationSent, "resultNotificationSent", false);
             Scribe_Values.Look(ref firstHandRecordUnlocked, "firstHandRecordUnlocked", false);
+            Scribe_Deep.Look(ref finalReport, "finalReport");
             Scribe_Collections.Look(ref historicalWitnesses, "historicalWitnesses", LookMode.Reference);
             Scribe_Deep.Look(ref accessionScene, "accessionScene");
             Scribe_Collections.Look(ref appliedWorldStateChangeIds, "appliedWorldStateChangeIds", LookMode.Value);
@@ -327,6 +329,7 @@ namespace RimHistory.Core
         public override void LoadedGame()
         {
             EnsureEventInstances();
+            RestoreCompletedMilestoneReports();
             HistoricalEnvironmentalProtectionUtility.RebuildCache(this);
             HistoricalReliefUtility.RebuildCaches(this);
             restoreObservationStatePending = true;
@@ -335,7 +338,35 @@ namespace RimHistory.Core
         public override void FinalizeInit()
         {
             EnsureEventInstances();
+            RestoreCompletedMilestoneReports();
             restoreObservationStatePending = true;
+        }
+
+        private void RestoreCompletedMilestoneReports()
+        {
+            foreach (HistoricalEventInstance instance in instances.Where(item => item != null
+                && item.state == HistoricalEventState.Completed && item.finalReport == null).ToList())
+            {
+                HistoricalEventDef definition = instance.Definition;
+                if (definition == null || string.IsNullOrWhiteSpace(definition.milestoneSceneDefName)) continue;
+                HistoricalEventFinalReport report = HistoricalEventFinalizationService.Finalize(instance, definition,
+                    instance.actualEndTick >= 0 ? instance.actualEndTick : Find.TickManager?.TicksAbs ?? 0,
+                    instance.witnessStatus, captureVillageSnapshot: false);
+                if (report == null) continue;
+                report.finalizationReason = "旧存档兼容迁移：仅使用存档中已有的历史结果和评价快照。";
+                report.notificationSent = instance.resultNotificationSent;
+                Log.Message("[RimHistory] Restored final report for completed milestone " + definition.defName
+                    + " from persisted data; no map evaluation was performed.");
+            }
+
+            foreach (HistoricalEventInstance instance in instances.Where(item => item?.finalReport != null
+                && !item.finalReport.notificationSent && !item.resultNotificationSent).ToList())
+            {
+                SendLetter(instance.Definition?.label + "：庆典结束",
+                    HistoricalEventFinalizationService.BuildNotificationText(instance.finalReport), "NeutralEvent");
+                instance.finalReport.notificationSent = true;
+                instance.resultNotificationSent = true;
+            }
         }
 
         public override void ExposeData()
@@ -904,22 +935,26 @@ namespace RimHistory.Core
             }
             instance.state = HistoricalEventState.Completed;
             instance.actualEndTick = now;
-            string preparationSummary = HistoricalCeremonyPreparationService.Finalize(instance);
-            string seatingSummary = HistoricalCeremonySeatingService.Finalize(instance);
-            string banquetSummary = HistoricalBanquetService.Finalize(instance);
+            bool sceneWasRun = instance.accessionScene?.started == true;
+            string preparationSummary = sceneWasRun ? HistoricalCeremonyPreparationService.Finalize(instance) : string.Empty;
+            string seatingSummary = sceneWasRun ? HistoricalCeremonySeatingService.Finalize(instance) : string.Empty;
+            string banquetSummary = sceneWasRun ? HistoricalBanquetService.Finalize(instance) : string.Empty;
+            HistoricalEventFinalReport finalReport = HistoricalEventFinalizationService.Finalize(instance, def, now, witnessStatus);
             if (!instance.resultNotificationSent)
             {
-                string text = def.label + "已发生。\n历史时间："
-                    + HistoricalCalendar.FormatDateTime(instance.scheduledTick)
-                    + "\n地点：" + GetLocationLabel(instance)
-                    + "\n史书记载：《史记·郑世家》记载郑桓公死后，郑人共立其子掘突为君，后世称郑武公。"
-                    + "\n场景配置的具体日期、地点和仪式动作属于游戏演绎设计。"
-                    + "\n见证状态：" + WitnessLabel(witnessStatus)
-                    + (preparationSummary ?? string.Empty)
-                    + (seatingSummary ?? string.Empty)
-                    + (banquetSummary ?? string.Empty);
-                SendLetter("历史事件结算：" + def.label, text, "NeutralEvent");
+                bool accessionReport = finalReport != null && !string.IsNullOrWhiteSpace(def.milestoneSceneDefName);
+                string text = accessionReport
+                    ? HistoricalEventFinalizationService.BuildNotificationText(finalReport)
+                    : def.label + "已发生。\n历史时间："
+                        + HistoricalCalendar.FormatDateTime(instance.scheduledTick)
+                        + "\n地点：" + GetLocationLabel(instance)
+                        + "\n见证状态：" + WitnessLabel(witnessStatus)
+                        + (preparationSummary ?? string.Empty)
+                        + (seatingSummary ?? string.Empty)
+                        + (banquetSummary ?? string.Empty);
+                SendLetter(accessionReport ? def.label + "：庆典结束" : "历史事件结算：" + def.label, text, "NeutralEvent");
                 instance.resultNotificationSent = true;
+                if (finalReport != null) finalReport.notificationSent = true;
             }
             Log.Message("[RimHistory] Milestone " + def.defName + " completed; witness=" + witnessStatus + ".");
         }

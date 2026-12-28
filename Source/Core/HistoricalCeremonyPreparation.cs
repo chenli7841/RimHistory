@@ -390,12 +390,6 @@ namespace RimHistory.Core
                 ?? (instance.preparationAchievements = new HistoricalCeremonyPreparationRuntime());
             if (runtime.lifecycle != HistoricalPreparationLifecycle.Finalized)
             {
-                bool passedFormalAccessionWithoutSnapshot = runtime.snapshot == null
-                    && instance.accessionScene?.started == true && instance.accessionScene.phase >= 3;
-                if (passedFormalAccessionWithoutSnapshot)
-                    SetUnavailable(instance, "正式即位已经开始但没有保存评价快照，无法事后补算。");
-                else if (runtime.snapshot == null && runtime.lifecycle != HistoricalPreparationLifecycle.Unavailable)
-                    CaptureSnapshot(instance, FindEventMap(instance));
                 if (runtime.snapshot != null)
                 {
                     runtime.current = runtime.snapshot.result?.Copy() ?? new HistoricalCeremonyPreparationResult();
@@ -403,7 +397,8 @@ namespace RimHistory.Core
                     runtime.finalizedTick = Find.TickManager?.TicksGame ?? 0;
                     runtime.unavailableReason = null;
                 }
-                else SetUnavailable(instance, runtime.unavailableReason ?? "正式仪式时没有可用的场地评价数据。");
+                else SetUnavailable(instance, runtime.unavailableReason
+                    ?? "正式评价快照未保存；历史结算不会在仪式结束后重新扫描现场。");
             }
             if (runtime.completionNotificationSent) return string.Empty;
             runtime.completionNotificationSent = true;

@@ -360,9 +360,20 @@ namespace RimHistory.Core
                 }
                 Widgets.Label(new Rect(0f, y, width, 36f),
                     "见证记录：" + WitnessLabel(instance.witnessStatus));
+                y += 38f;
+                if (instance.finalReport != null)
+                {
+                    HistoricalEventFinalReport report = instance.finalReport;
+                    Widgets.Label(new Rect(0f, y, width, 30f), "庆典结果：金级 " + report.GoldCount
+                        + " · 银级 " + report.SilverCount + " · 铜级 " + report.BronzeCount
+                        + " · 未达成 " + report.NotAchievedCount + " · 无法评价 " + report.NotEvaluatedCount);
+                    y += 32f;
+                    if (Widgets.ButtonText(new Rect(0f, y, width, 32f), "查看历史报告"))
+                        Find.WindowStack.Add(new Window_HistoricalEventFinalReport(report));
+                    y += 38f;
+                }
                 if (instance.firstHandRecordUnlocked)
                 {
-                    y += 38f;
                     Widgets.Label(new Rect(0f, y, width, 36f), "第一手历史记录：已解锁");
                     y += 38f;
                     string witnesses = (instance.historicalWitnesses ?? new List<Pawn>())
