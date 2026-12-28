@@ -32,6 +32,7 @@ namespace RimHistory.Core
         public bool showStartLetter = true;
         public bool showCompletionLetter = true;
         public string taskLabel = "逝者的安息";
+        public string detailTemplateId;
 
         public override IEnumerable<string> ConfigErrors()
         {

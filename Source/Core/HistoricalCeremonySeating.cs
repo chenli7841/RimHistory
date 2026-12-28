@@ -436,7 +436,7 @@ namespace RimHistory.Core
         {
             HistoricalCeremonySeatingRuntime runtime = instance?.accessionScene?.seating;
             if (runtime == null || runtime.lastPreviewTick < 0)
-                return "座位数据将在郑武公即位地图加载后扫描。";
+                return "载入郑邑地图后，将统计观礼人数与可用座位。";
             if (!runtime.unavailableReason.NullOrEmpty()) return "无法评价：" + runtime.unavailableReason;
             if (runtime.expectedAudienceCount <= 0)
                 return "已建座位：" + runtime.totalSeatBuildingCount + "座；当前可用座位：" + runtime.currentValidSeatCount

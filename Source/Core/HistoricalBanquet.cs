@@ -435,6 +435,8 @@ namespace RimHistory.Core
             if (def == null) return "未配置即位宴席。";
             if (instance?.state == HistoricalEventState.Completed && runtime?.snapshot == null)
                 return "本事件在宴席系统加入前已完成，无法追溯评价。";
+            if (runtime?.startAttempted != true && instance?.state == HistoricalEventState.Scheduled)
+                return "即位仪式结束后将举行宴席。届时会按实际到场人数安排席位，并依据宾客实际享用的食物进行评价。";
             if (runtime?.snapshot != null) return "最终评价：" + TierLabel(runtime.snapshot.tier) + "\n" + Finalize(instance).TrimStart();
             int expected = runtime?.participants?.Count > 0 ? runtime.participants.Count
                 : runtime?.expectedParticipantCount > 0 ? runtime.expectedParticipantCount

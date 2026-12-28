@@ -41,6 +41,7 @@ namespace RimHistory.Core
         public int reputationRewardOverride = -1;
         public string achievementDefName;
         public string futureCeremonyDefName;
+        public string detailTemplateId;
 
         public HistoricalBuildingPlanDef Plan => buildingPlanOverride ?? profile?.buildingPlan;
         public int TotalReward => reputationRewardOverride >= 0 ? reputationRewardOverride : profile?.totalReputationReward ?? 0;

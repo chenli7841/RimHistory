@@ -422,7 +422,7 @@ namespace RimHistory.Core
                 case HistoricalPreparationLifecycle.SnapshotCaptured: return "评价已锁定，等待仪式结束";
                 case HistoricalPreparationLifecycle.Finalized: return "最终历史评价";
                 case HistoricalPreparationLifecycle.Unavailable: return "无法评价：" + (runtime.unavailableReason ?? "缺少正式评价数据");
-                default: return "尚未进入筹备阶段；不会显示虚假的零进度。";
+                default: return "筹备评价将在即位仪式开始时锁定；目前尚未开始统计。";
             }
         }
 

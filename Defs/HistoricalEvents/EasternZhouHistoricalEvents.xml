@@ -182,7 +182,7 @@
   <RimHistory.Core.HistoricalEventDef>
     <defName>HE_ZhengWuGongAccession</defName>
     <label>郑武公即位</label>
-    <description>《史记·郑世家》记载，郑桓公死后，郑人共立其子掘突为君。此事件的具体游戏日期、地点和现场仪式属于场景设计。</description>
+    <description>《史记·郑世家》记载，郑桓公死于西周之乱后，郑人拥立其子掘突为君，是为郑武公。本事件呈现郑国在王室动荡中迎立新君的场景。游戏中的日期、地点与仪式细节属于剧情演绎，并非史料所载的确切时间和仪式。</description>
     <scenarioName>先秦</scenarioName>
     <!-- 771 BC autumn, first day. This is a game-calendar date, not a source-confirmed accession date. -->
     <historicalYear>771</historicalYear>

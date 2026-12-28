@@ -20,6 +20,8 @@ namespace RimHistory.Core
         public string SelectedCeremonialTaskId;
         public bool SelectedVillageHousing;
         public bool AccessionDialogueRecordsExpanded;
+        public HistoricalDetailUIState DetailTemplateState = new HistoricalDetailUIState();
+        public Game DetailStateGame;
         public Vector2 ListScroll;
         public Vector2 DetailScroll;
         public HistoricalReliefViewSnapshot ReliefSnapshot;
@@ -93,6 +95,11 @@ namespace RimHistory.Core
 
         private static void DrawMainline(Rect inRect, HistoricalEventsQuestTabState state)
         {
+            if (state.DetailStateGame != Current.Game)
+            {
+                state.DetailStateGame = Current.Game;
+                state.DetailTemplateState = new HistoricalDetailUIState();
+            }
             // Cover the vanilla quest controls first, including the lower-left button
             // area that sits outside the two custom panels. Keep the native tab strip
             // exposed and align the content panels directly below it.
@@ -222,23 +229,37 @@ namespace RimHistory.Core
             if (!state.SelectedCeremonialTaskId.NullOrEmpty())
             {
                 HistoricalCeremonialBurialTask ceremonial = instance.ceremonialBurials?.FirstOrDefault(task => task?.taskId == state.SelectedCeremonialTaskId);
+                string templateId = DefDatabase<HistoricalCeremonialBurialDef>.GetNamedSilentFail(ceremonial?.defName)?.detailTemplateId;
+                if (ceremonial != null && TryDrawSubQuestTemplate(rect, instance, ceremonial, ceremonial.taskId, templateId, state)) return;
                 if (ceremonial != null) { DrawCeremonialBurialDetails(rect, instance, ceremonial, state); return; }
             }
             if (state.SelectedVillageHousing)
             {
+                string templateId = VillageHousingSubQuestService.ConfigurationFor(instance)?.detailTemplateId;
+                if (TryDrawSubQuestTemplate(rect, instance, VillageHousingSubQuestService.ProjectFor(instance)?.HousingSubQuest,
+                    "village_housing", templateId, state)) return;
                 DrawVillageHousingDetails(rect, instance, state);
                 return;
             }
             if (state.SelectedBurial && instance.historicalBurial != null)
             {
+                if (TryDrawSubQuestTemplate(rect, instance, instance.historicalBurial,
+                    "historical_burial", def.humanitarianBurialDef?.detailTemplateId, state)) return;
                 DrawBurialDetails(rect, instance, state);
                 return;
             }
             if (state.SelectedRelief && instance.humanitarianRelief != null)
             {
+                if (TryDrawSubQuestTemplate(rect, instance, instance.humanitarianRelief,
+                    "humanitarian_relief", def.humanitarianReliefDef?.detailTemplateId, state)) return;
                 DrawReliefDetails(rect, instance, manager, state);
                 return;
             }
+
+            // Templates are opt-in per event. Events without a valid template keep
+            // their established detail renderer and all of its existing controls.
+            if (TryDrawTemplate(rect, HistoricalDetailContext.ForEvent(instance), def.detailTemplateId, state))
+                return;
 
             float width = rect.width - 18f;
             float y = 0f;
@@ -308,7 +329,7 @@ namespace RimHistory.Core
             }
             else if (!string.IsNullOrWhiteSpace(def.milestoneSceneDefName))
             {
-                string note = "场景配置时间与地点是游戏调度设置。亲历判定只在拥立节点进行，不检查镜头方向。";
+                string note = "你可以提前前往郑邑，为村民安居和即位仪式作准备。亲历资格在拥立发生时判定：届时至少一名未倒地的殖民者须位于观礼区内，或在仪式中心35格范围内。";
                 float noteHeight = Mathf.Max(30f, Text.CalcHeight(note, width));
                 Widgets.Label(new Rect(0f, y, width, noteHeight), note);
                 y += noteHeight + 8f;
@@ -430,12 +451,33 @@ namespace RimHistory.Core
             Text.Font = GameFont.Small;
         }
 
+        private static bool TryDrawSubQuestTemplate(Rect rect, HistoricalEventInstance instance,
+            object selectedSubQuest, string stableId, string templateId, HistoricalEventsQuestTabState state)
+        {
+            return !templateId.NullOrEmpty() && selectedSubQuest != null
+                && TryDrawTemplate(rect, HistoricalDetailContext.ForEvent(instance, selectedSubQuest, stableId), templateId, state);
+        }
+
+        private static bool TryDrawTemplate(Rect rect, HistoricalDetailContext context, string templateId,
+            HistoricalEventsQuestTabState state)
+        {
+            if (templateId.NullOrEmpty()) return false;
+            HistoricalDetailTemplateDef template = DefDatabase<HistoricalDetailTemplateDef>.GetNamedSilentFail(templateId);
+            bool rendered = HistoricalDetailTemplateRenderer.TryDraw(rect, context, templateId, state.DetailTemplateState);
+            if (!rendered && template != null && !template.useLegacyFallback)
+            {
+                Widgets.Label(rect, "此历史事件详情模板暂时无法显示。");
+                return true;
+            }
+            return rendered;
+        }
+
         private static float DrawCeremonyPreparationDetails(float width, float y, HistoricalEventInstance instance)
         {
             HistoricalCeremonyPreparationRuntime runtime = instance.preparationAchievements;
             HistoricalCeremonyPreparationDef definition = HistoricalCeremonyPreparationService.ConfigurationFor(instance);
             HistoricalCeremonyPreparationResult result = HistoricalCeremonyPreparationService.ResultFor(instance);
-            Widgets.Label(new Rect(0f, y, width, 30f), "即位仪式筹备成就");
+            Widgets.Label(new Rect(0f, y, width, 30f), "即位仪式筹备");
             y += 30f;
             float lifecycleHeight = Mathf.Max(25f, Text.CalcHeight(HistoricalCeremonyPreparationService.LifecycleLabel(runtime), width));
             Widgets.Label(new Rect(0f, y, width, lifecycleHeight), HistoricalCeremonyPreparationService.LifecycleLabel(runtime));
@@ -453,11 +495,13 @@ namespace RimHistory.Core
             if (runtime?.lifecycle == HistoricalPreparationLifecycle.Inactive || result == null
                 || !result.EvaluationAvailable)
             {
-                Widgets.Label(new Rect(0f, y, width, 48f),
-                    "礼乐未绝：人工地板覆盖率达到50% / 80% / 100%，分别获得铜 / 银 / 金级。\n"
-                    + "一尘不染：洁净地格达到90% / 98% / 100%，且不能有暴露尸体。\n"
-                    + "礼火长明：正常燃烧的火把或火盆达到4 / 8 / 12座。正式仪式开始时才锁定评价。");
-                y += 52f;
+                string preparationGuide = "评价会在正式仪式开始时锁定。\n"
+                    + "礼乐未绝：人工地板覆盖率达50% / 80% / 100%，依次获得铜 / 银 / 金级。\n"
+                    + "一尘不染：洁净地格达90% / 98% / 100%；场地不得有暴露遗体。\n"
+                    + "礼火长明：场地内正常燃烧的火把或火盆达4 / 8 / 12座。";
+                float guideHeight = Mathf.Max(60f, Text.CalcHeight(preparationGuide, width));
+                Widgets.Label(new Rect(0f, y, width, guideHeight), preparationGuide);
+                y += guideHeight + 4f;
             }
             else
             {
@@ -511,7 +555,7 @@ namespace RimHistory.Core
             }
             else
             {
-                Widgets.Label(new Rect(0f, y, width, 26f), "仪式地图当前未加载，无法定位场地。");
+                Widgets.Label(new Rect(0f, y, width, 26f), "载入郑邑地图后，可查看并标记仪式场地。");
                 y += 28f;
             }
             return y + 4f;
@@ -521,7 +565,7 @@ namespace RimHistory.Core
         {
             HistoricalCeremonySeatingRuntime runtime = instance.accessionScene?.seating;
             HistoricalCeremonySeatingSnapshot snapshot = runtime?.snapshot;
-            Widgets.Label(new Rect(0f, y, width, 30f), "宾至如归 · 仪式座位");
+            Widgets.Label(new Rect(0f, y, width, 30f), "观礼座位");
             y += 30f;
             string status;
             if (snapshot?.evaluationAvailable == true || runtime?.finalized == true)
@@ -566,7 +610,7 @@ namespace RimHistory.Core
         {
             HistoricalBanquetRuntime runtime = instance.accessionScene?.banquet;
             HistoricalBanquetSnapshot snapshot = runtime?.snapshot;
-            Widgets.Label(new Rect(0f, y, width, 30f), "礼宴嘉宾 · 即位宴席");
+            Widgets.Label(new Rect(0f, y, width, 30f), "即位宴席");
             y += 30f;
             string status = HistoricalBanquetService.PreviewText(instance);
             float statusHeight = Mathf.Max(40f, Text.CalcHeight(status, width));
@@ -615,7 +659,7 @@ namespace RimHistory.Core
             }
             else
             {
-                Widgets.Label(new Rect(0f, y, width, 25f), "仪式地图当前未加载，无法定位宴席区域。");
+                Widgets.Label(new Rect(0f, y, width, 25f), "载入郑邑地图后，可定位宴席和食物供应区域。");
                 y += 28f;
             }
             return y + 4f;

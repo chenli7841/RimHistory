@@ -35,6 +35,7 @@ namespace RimHistory.Core
         public int stableBeforeDepartureTicks = 2500;
         public string taskLabel = "战火之后的仁慈";
         public string taskDescription = "战争已经结束，但战场上仍有许多尚未死亡的伤员。\n他们来自不同的国家，曾经彼此为敌，如今却同样需要医治。\n你无法改变这场战争的结果，但仍然可以帮助那些活下来的人。";
+        public string detailTemplateId;
         public float criticalBleedRate = 0.25f;
         public float urgentBleedRate = 0.08f;
         public bool showMedicalResources = true;

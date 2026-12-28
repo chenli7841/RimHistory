@@ -2,7 +2,28 @@
   <RimHistory.Core.DynamicPopulation.HistoricalVillageHousingSubQuestDef>
     <defName>ZW_Accession_VillageHousing</defName>
     <label>安居之所</label>
-    <description>为即将入住郑邑的村民修建住宅和睡眠位置。村民将根据可用住宿容量陆续入住，建设完全自愿，不影响郑武公即位仪式。</description>
+    <description>郑国正值王室之乱后的动荡时期，一批村民即将来到旧郑定居。你可以提前为他们修建住宅，使他们在这个动荡的时代拥有安身之所。
+
+建设目标
+
+为16名村民提供住宅及睡眠位置。你可以建造多间独立住宅，也可以建造供多人共同居住的大屋。
+
+有效住宅需要满足以下条件：
+- 位于指定的住宅建设区内。
+- 具有完整的墙壁、房门及屋顶。
+- 每间住宅至少拥有6格室内空间。
+- 室内设有可供村民使用的床铺或睡眠点。
+- 村民能够正常进入住宅并抵达睡眠位置。
+
+每当新的有效住宿位置准备就绪，相应数量的村民便会自动分批抵达地图，入住你为他们准备的住宅。无需等待所有住宅建造完成。
+
+例如，建造4间住宅，每间提供4个睡眠位置，即可容纳全部16名村民。
+
+村民入住后，将在村庄内进行休息、散步及其他日常活动。如果你在指定的食物供应区提供饭食，村民也会根据自身的饥饿程度领取并实际食用这些食物。即使没有额外的食物供应，他们也能依靠自备干粮维持生活。
+
+当全部16名村民成功入住后，本子任务即告完成。
+
+本任务完全自愿，不影响郑武公即位仪式的正常举行。</description>
     <parentEventId>HE_ZhengWuGongAccession</parentEventId>
     <villageId>zhengyivillage</villageId>
     <targetPopulation>16</targetPopulation>

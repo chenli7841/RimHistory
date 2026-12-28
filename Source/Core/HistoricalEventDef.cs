@@ -29,6 +29,7 @@ namespace RimHistory.Core
         public List<HistoricalVictoryCondition> victoryConditions = new List<HistoricalVictoryCondition>();
         public List<HistoricalWorldStateChange> worldStateChanges = new List<HistoricalWorldStateChange>();
         public string outcomeDescription;
+        public string detailTemplateId;
         public List<int> reminderDays = new List<int> { 15, 5, 1 };
 
         public bool IsNarrativePresentation => presentationType == "Narrative"
@@ -48,6 +49,9 @@ namespace RimHistory.Core
             if (string.IsNullOrWhiteSpace(locationId) && string.IsNullOrWhiteSpace(locationLabel))
                 yield return "locationId or locationLabel is required.";
             if (string.IsNullOrWhiteSpace(eventType)) yield return "eventType is required.";
+            if (!string.IsNullOrWhiteSpace(detailTemplateId)
+                && DefDatabase<HistoricalDetailTemplateDef>.GetNamedSilentFail(detailTemplateId) == null)
+                yield return "detailTemplateId references missing HistoricalDetailTemplateDef '" + detailTemplateId + "'.";
             if (eventType != "HistoricalBattle" && eventType != "HistoricalMilestone"
                 && eventType != "HistoricalNarrative")
                 yield return "Unsupported historical event type '" + eventType + "'.";

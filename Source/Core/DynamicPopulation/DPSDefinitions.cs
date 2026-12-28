@@ -97,6 +97,7 @@ namespace RimHistory.Core.DynamicPopulation
     public sealed class HistoricalVillageHousingSubQuestDef : Def
     {
         public string parentEventId;
+        public string detailTemplateId;
         public string villageId;
         public int targetPopulation = 16;
         public int minimumRoomArea = 6;
