@@ -4,6 +4,7 @@ using System.Linq;
 using System.Runtime.CompilerServices;
 using HarmonyLib;
 using RimWorld;
+using RimHistory.Core;
 using UnityEngine;
 using Verse;
 using Verse.AI;
@@ -125,7 +126,8 @@ namespace RimHistory.Core.DynamicPopulation
             {
                 EasternZhouBattleMarker marker = layouts?.GetMarkerById(map, markerId);
                 if (marker?.Type == "VillageFoodSupplyArea" && marker.Shape == "Zone"
-                    && layouts.IsCellInMarkerZone(map, markerId, thing.Position)) return true;
+                    && layouts.IsCellInMarkerZone(map, markerId, thing.Position)
+                    && !HistoricalBanquetService.IsReservedBanquetFoodArea(map, thing.Position)) return true;
             }
             return false;
         }
@@ -190,6 +192,15 @@ namespace RimHistory.Core.DynamicPopulation
             pawn.jobs.EndCurrentJob(JobCondition.InterruptForced);
             resident.AuthorizedFoodThingId = -1;
             resident.AuthorizedFoodAreaId = null;
+        }
+
+        public static void ClearClaimForHistoricalBanquet(Pawn pawn)
+        {
+            if (pawn == null || !CivilianResidentIdentity.TryGetResidentRecord(pawn, out CivilianResidentRecord resident)) return;
+            if (pawn.CurJob?.def == JobDefOf.Ingest) pawn.jobs.EndCurrentJob(JobCondition.InterruptForced);
+            resident.AuthorizedFoodThingId = -1;
+            resident.AuthorizedFoodAreaId = null;
+            resident.NextAllowedFoodSearchTick = 0;
         }
 
         internal static bool IsAuthorizedIngest(Pawn pawn, Thing food, out IngestState state)
@@ -407,7 +418,8 @@ namespace RimHistory.Core.DynamicPopulation
             {
                 EasternZhouBattleMarker marker = layouts?.GetMarkerById(map, markerId);
                 if (marker?.Type == "VillageFoodSupplyArea" && marker.Shape == "Zone"
-                    && layouts.IsCellInMarkerZone(map, markerId, thing.Position))
+                    && layouts.IsCellInMarkerZone(map, markerId, thing.Position)
+                    && !HistoricalBanquetService.IsReservedBanquetFoodArea(map, thing.Position))
                 {
                     areaId = markerId;
                     return true;
@@ -530,6 +542,12 @@ namespace RimHistory.Core.DynamicPopulation
     {
         private static void Postfix(Pawn __2, ref IntVec3 __3, ref bool __result)
         {
+            if (HistoricalBanquetService.TryGetDiningCell(__2, out IntVec3 banquetCell))
+            {
+                __3 = banquetCell;
+                __result = true;
+                return;
+            }
             if (!VillageFoodSupplyService.HasActiveFoodClaim(__2) || !__result) return;
             if (!__3.InBounds(__2.Map) || !CivilianResidentIdentity.IsInsideOwnSettlement(__2, __3))
             {

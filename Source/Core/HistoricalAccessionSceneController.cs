@@ -69,6 +69,7 @@ namespace RimHistory.Core
         public List<Pawn> guards = new List<Pawn>();
         public List<Pawn> crowd = new List<Pawn>();
         public HistoricalCeremonySeatingRuntime seating;
+        public HistoricalBanquetRuntime banquet;
 
         public void ExposeData()
         {
@@ -88,6 +89,7 @@ namespace RimHistory.Core
             Scribe_Collections.Look(ref guards, "guards", LookMode.Reference);
             Scribe_Collections.Look(ref crowd, "crowd", LookMode.Reference);
             Scribe_Deep.Look(ref seating, "seating");
+            Scribe_Deep.Look(ref banquet, "banquet");
             if (Scribe.mode == LoadSaveMode.PostLoadInit)
             {
                 temporaryActors = (temporaryActors ?? new List<Pawn>()).Where(pawn => pawn != null).Distinct().ToList();
@@ -219,11 +221,20 @@ namespace RimHistory.Core
             }
             else if (runtime.phase == 4 && runtime.phaseTicks >= scene.closingTicks)
             {
-                SendNotice("即位礼毕，臣属、护卫与来观郑人陆续散去。");
+                SendNotice("即位仪式结束，庆典宴席开始。");
                 HistoricalCeremonySeatingService.ReleaseAssignments(instance);
-                MoveManyToMarker(runtime.temporaryActors, map, scene.exitPositionMarkerId, scene.eventAreaMarkerId);
-                MoveToMarker(runtime.successor, map, scene.exitPositionMarkerId, scene.eventAreaMarkerId);
-                runtime.phase = 5; runtime.phaseTicks = 0;
+                bool banquetStarted = HistoricalBanquetService.TryStart(instance, scene, runtime, map);
+                if (banquetStarted)
+                {
+                    runtime.phase = 6;
+                    runtime.phaseTicks = 0;
+                }
+                else BeginDispersal(instance, scene, runtime, map);
+            }
+            else if (runtime.phase == 6 && HistoricalBanquetService.Tick(instance, scene, runtime, map))
+            {
+                SendNotice("即位宴席结束，臣属、护卫与来观郑人陆续散去。");
+                BeginDispersal(instance, scene, runtime, map);
             }
             else if (runtime.phase == 5 && runtime.phaseTicks >= scene.dispersalTicks)
             {
@@ -236,6 +247,17 @@ namespace RimHistory.Core
                     : HistoricalWitnessStatus.Missed;
                 manager.CompleteMilestone(instance, eventDef, now, witness);
             }
+        }
+
+        private static void BeginDispersal(HistoricalEventInstance instance, HistoricalAccessionSceneDef scene,
+            HistoricalAccessionSceneRuntime runtime, Map map)
+        {
+            if (runtime.phase == 5) return;
+            HistoricalBanquetService.ReleaseControls(instance);
+            MoveManyToMarker(runtime.temporaryActors, map, scene.exitPositionMarkerId, scene.eventAreaMarkerId);
+            MoveToMarker(runtime.successor, map, scene.exitPositionMarkerId, scene.eventAreaMarkerId);
+            runtime.phase = 5;
+            runtime.phaseTicks = 0;
         }
 
         private static void SpawnParticipants(HistoricalEventManager manager, HistoricalEventInstance instance,

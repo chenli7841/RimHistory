@@ -318,6 +318,10 @@ namespace RimHistory.Core
             {
                 y = DrawCeremonySeatingDetails(width, y, instance);
             }
+            if (HistoricalBanquetService.ConfigurationFor(instance) != null)
+            {
+                y = DrawBanquetDetails(width, y, instance);
+            }
 
             if (!def.IsNarrativePresentation && manager != null && manager.TryGetTargetTile(instance, out PlanetTile tile))
             {
@@ -505,6 +509,65 @@ namespace RimHistory.Core
                     else CameraJumper.TryJump(new GlobalTargetInfo(center, map), CameraJumper.MovementMode.Pan);
                 }
                 y += 34f;
+            }
+            return y + 4f;
+        }
+
+        private static float DrawBanquetDetails(float width, float y, HistoricalEventInstance instance)
+        {
+            HistoricalBanquetRuntime runtime = instance.accessionScene?.banquet;
+            HistoricalBanquetSnapshot snapshot = runtime?.snapshot;
+            Widgets.Label(new Rect(0f, y, width, 30f), "礼宴嘉宾 · 即位宴席");
+            y += 30f;
+            string status = HistoricalBanquetService.PreviewText(instance);
+            float statusHeight = Mathf.Max(40f, Text.CalcHeight(status, width));
+            Widgets.Label(new Rect(0f, y, width, statusHeight), status);
+            y += statusHeight + 6f;
+            if (snapshot != null)
+            {
+                Widgets.Label(new Rect(0f, y, width, 24f), "评价：" + HistoricalBanquetService.TierLabel(snapshot.tier)
+                    + "　精致 " + snapshot.fineMealsConsumed + " 份　奢侈 " + snapshot.lavishMealsConsumed + " 份");
+                y += 28f;
+            }
+            Map map = Find.Maps?.FirstOrDefault(candidate => candidate != null && !candidate.IsPocketMap
+                && !candidate.Disposed && candidate.Tile.Valid && (int)candidate.Tile == instance.targetTileId);
+            if (map != null)
+            {
+                Rect buttons = new Rect(0f, y, width, 30f);
+                float gap = 6f;
+                float buttonWidth = (width - gap) / 2f;
+                if (Widgets.ButtonText(new Rect(buttons.x, buttons.y, buttonWidth, buttons.height), "定位宴席区域"))
+                {
+                    List<IntVec3> cells = runtime?.diningCells;
+                    if (cells == null || cells.Count == 0)
+                        cells = HistoricalBanquetService.PreviewDiningCells(instance, map);
+                    HistoricalBanquetService.ShowArea(map, cells);
+                    if (cells.Count > 0)
+                    {
+                        IntVec3 center = cells[cells.Count / 2];
+                        if (Find.CurrentMap == map) Find.CameraDriver.JumpToCurrentMapLoc(center);
+                        else CameraJumper.TryJump(new GlobalTargetInfo(center, map), CameraJumper.MovementMode.Pan);
+                    }
+                }
+                if (Widgets.ButtonText(new Rect(buttons.x + buttonWidth + gap, buttons.y, buttonWidth, buttons.height), "定位宴席食物区"))
+                {
+                    List<IntVec3> cells = runtime?.foodCells;
+                    if (cells == null || cells.Count == 0)
+                        cells = HistoricalBanquetService.PreviewFoodCells(instance, map);
+                    HistoricalBanquetService.ShowArea(map, cells);
+                    if (cells.Count > 0)
+                    {
+                        IntVec3 center = cells[cells.Count / 2];
+                        if (Find.CurrentMap == map) Find.CameraDriver.JumpToCurrentMapLoc(center);
+                        else CameraJumper.TryJump(new GlobalTargetInfo(center, map), CameraJumper.MovementMode.Pan);
+                    }
+                }
+                y += 34f;
+            }
+            else
+            {
+                Widgets.Label(new Rect(0f, y, width, 25f), "仪式地图当前未加载，无法定位宴席区域。");
+                y += 28f;
             }
             return y + 4f;
         }

@@ -374,6 +374,7 @@ namespace RimHistory.Core
             HistoricalBurialUtility.Tick(this, now);
             HistoricalCeremonyPreparationService.Tick(this);
             HistoricalCeremonySeatingService.TickPreview(this);
+            HistoricalBanquetService.TickPreview(this);
             eventScratch.Clear();
             eventScratch.AddRange(instances.OrderBy(item => item.scheduledTick)
                 .ThenBy(item => item.Definition?.eventOrder ?? 0)
@@ -905,6 +906,7 @@ namespace RimHistory.Core
             instance.actualEndTick = now;
             string preparationSummary = HistoricalCeremonyPreparationService.Finalize(instance);
             string seatingSummary = HistoricalCeremonySeatingService.Finalize(instance);
+            string banquetSummary = HistoricalBanquetService.Finalize(instance);
             if (!instance.resultNotificationSent)
             {
                 string text = def.label + "已发生。\n历史时间："
@@ -914,7 +916,8 @@ namespace RimHistory.Core
                     + "\n场景配置的具体日期、地点和仪式动作属于游戏演绎设计。"
                     + "\n见证状态：" + WitnessLabel(witnessStatus)
                     + (preparationSummary ?? string.Empty)
-                    + (seatingSummary ?? string.Empty);
+                    + (seatingSummary ?? string.Empty)
+                    + (banquetSummary ?? string.Empty);
                 SendLetter("历史事件结算：" + def.label, text, "NeutralEvent");
                 instance.resultNotificationSent = true;
             }

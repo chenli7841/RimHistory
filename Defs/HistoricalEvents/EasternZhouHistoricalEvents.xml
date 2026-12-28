@@ -226,4 +226,18 @@
     <closingTicks>2400</closingTicks>
     <dispersalTicks>2400</dispersalTicks>
   </RimHistory.Core.HistoricalAccessionSceneDef>
+
+  <RimHistory.Core.HistoricalBanquetDef>
+    <defName>HR_ZhengWuGongAccessionBanquet</defName>
+    <label>郑武公即位宴席</label>
+    <eventId>HE_ZhengWuGongAccession</eventId>
+    <feastAreaMarkerId>zw_accession_feast_area</feastAreaMarkerId>
+    <foodAreaMarkerId>zw_accession_feast_food_area</foodAreaMarkerId>
+    <allowEventAreaDiningFallback>true</allowEventAreaDiningFallback>
+    <includeGuards>false</includeGuards>
+    <durationTicks>7500</durationTicks>
+    <retryIntervalTicks>120</retryIntervalTicks>
+    <inventoryRefreshIntervalTicks>600</inventoryRefreshIntervalTicks>
+    <maximumSearchAttempts>3</maximumSearchAttempts>
+  </RimHistory.Core.HistoricalBanquetDef>
 </Defs>
