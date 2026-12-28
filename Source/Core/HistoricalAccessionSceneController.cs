@@ -68,6 +68,7 @@ namespace RimHistory.Core
         public List<Pawn> officials = new List<Pawn>();
         public List<Pawn> guards = new List<Pawn>();
         public List<Pawn> crowd = new List<Pawn>();
+        public HistoricalCeremonySeatingRuntime seating;
 
         public void ExposeData()
         {
@@ -86,6 +87,7 @@ namespace RimHistory.Core
             Scribe_Collections.Look(ref officials, "officials", LookMode.Reference);
             Scribe_Collections.Look(ref guards, "guards", LookMode.Reference);
             Scribe_Collections.Look(ref crowd, "crowd", LookMode.Reference);
+            Scribe_Deep.Look(ref seating, "seating");
             if (Scribe.mode == LoadSaveMode.PostLoadInit)
             {
                 temporaryActors = (temporaryActors ?? new List<Pawn>()).Where(pawn => pawn != null).Distinct().ToList();
@@ -172,6 +174,12 @@ namespace RimHistory.Core
             runtime.lastTick = currentTick;
             runtime.phaseTicks += delta;
 
+            if (runtime.phase == 2 && runtime.seating != null && !runtime.seating.audienceInitialized
+                && !runtime.seating.snapshotCaptured)
+                HistoricalCeremonySeatingService.InitializeAudienceAndAssign(instance, map, scene, runtime);
+            if (runtime.phase < 3)
+                HistoricalCeremonySeatingService.ReconcileBeforeFormalStart(instance, map, scene, runtime);
+
             if (runtime.phase == 0 && runtime.phaseTicks >= scene.gatheringTicks)
             {
                 SendNotice("桓公死于王室之难，郑人聚于旧邑，商议承继之事。此为场景叙述，并非史书原文。");
@@ -180,6 +188,7 @@ namespace RimHistory.Core
             else if (runtime.phase == 1 && runtime.phaseTicks >= scene.narrationTicks)
             {
                 MoveToMarker(runtime.successor, map, scene.entrancePositionMarkerId, scene.eventAreaMarkerId);
+                HistoricalCeremonySeatingService.InitializeAudienceAndAssign(instance, map, scene, runtime);
                 runtime.phase = 2; runtime.phaseTicks = 0;
             }
             else if (runtime.phase == 2 && runtime.phaseTicks >= scene.entranceTicks)
@@ -192,8 +201,11 @@ namespace RimHistory.Core
             }
             else if (runtime.phase == 3)
             {
-                if (!runtime.resultApplied && runtime.phaseTicks >= Math.Min(600, Math.Max(1, scene.acclamationTicks / 3)))
+                int evaluationGraceTicks = HistoricalCeremonySeatingService.EvaluationGraceTicks(instance);
+                if (!runtime.resultApplied && runtime.phaseTicks >= Math.Min(evaluationGraceTicks,
+                    Math.Max(1, scene.acclamationTicks / 3)))
                 {
+                    HistoricalCeremonySeatingService.CaptureSnapshot(instance, map);
                     runtime.resultApplied = true;
                     RecordWitnesses(instance, scene, map, runtime);
                     SendNotice("郑人共立公子掘突为新君。后世称郑武公。\n\n主持臣属：国不可无主，请公子承继。\n公子掘突：当承先君之志，安集郑人。\n\n人物称谓与对白为场景演绎。"
@@ -208,6 +220,7 @@ namespace RimHistory.Core
             else if (runtime.phase == 4 && runtime.phaseTicks >= scene.closingTicks)
             {
                 SendNotice("即位礼毕，臣属、护卫与来观郑人陆续散去。");
+                HistoricalCeremonySeatingService.ReleaseAssignments(instance);
                 MoveManyToMarker(runtime.temporaryActors, map, scene.exitPositionMarkerId, scene.eventAreaMarkerId);
                 MoveToMarker(runtime.successor, map, scene.exitPositionMarkerId, scene.eventAreaMarkerId);
                 runtime.phase = 5; runtime.phaseTicks = 0;

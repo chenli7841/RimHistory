@@ -314,6 +314,10 @@ namespace RimHistory.Core
             {
                 y = DrawCeremonyPreparationDetails(width, y, instance);
             }
+            if (HistoricalCeremonySeatingService.ConfigurationFor(instance) != null)
+            {
+                y = DrawCeremonySeatingDetails(width, y, instance);
+            }
 
             if (!def.IsNarrativePresentation && manager != null && manager.TryGetTargetTile(instance, out PlanetTile tile))
             {
@@ -456,6 +460,51 @@ namespace RimHistory.Core
             {
                 Widgets.Label(new Rect(0f, y, width, 26f), "仪式地图当前未加载，无法定位场地。");
                 y += 28f;
+            }
+            return y + 4f;
+        }
+
+        private static float DrawCeremonySeatingDetails(float width, float y, HistoricalEventInstance instance)
+        {
+            HistoricalCeremonySeatingRuntime runtime = instance.accessionScene?.seating;
+            HistoricalCeremonySeatingSnapshot snapshot = runtime?.snapshot;
+            Widgets.Label(new Rect(0f, y, width, 30f), "宾至如归 · 仪式座位");
+            y += 30f;
+            string status;
+            if (snapshot?.evaluationAvailable == true || runtime?.finalized == true)
+            {
+                status = HistoricalCeremonySeatingService.CompletionSummary(runtime);
+            }
+            else if (runtime?.audienceInitialized == true)
+            {
+                int seated = runtime.assignments.Count(item => HistoricalCeremonySeatingService.IsActuallySeated(
+                    item, Find.Maps?.FirstOrDefault(map => map != null && !map.Disposed
+                        && map.uniqueID == runtime.mapUniqueId)));
+                int assigned = runtime.assignments.Count(item => item.everAssigned);
+                status = "正式观礼名单：" + runtime.eligibleAudience.Count + "人；已获座位：" + assigned
+                    + "人；当前实际就座：" + seated + "人；未获座位："
+                    + Math.Max(0, runtime.eligibleAudience.Count - assigned) + "人。\n正式仪式开始后锁定评价。";
+            }
+            else
+            {
+                status = HistoricalCeremonySeatingService.PreviewText(instance);
+            }
+            float statusHeight = Mathf.Max(38f, Text.CalcHeight(status, width));
+            Widgets.Label(new Rect(0f, y, width, statusHeight), status);
+            y += statusHeight + 6f;
+
+            Map map = Find.Maps?.FirstOrDefault(candidate => candidate != null && !candidate.IsPocketMap
+                && !candidate.Disposed && candidate.Tile.Valid && (int)candidate.Tile == instance.targetTileId);
+            if (map != null && runtime?.audienceAreaCells?.Count > 0)
+            {
+                if (Widgets.ButtonText(new Rect(0f, y, width, 30f), "定位观礼区域"))
+                {
+                    IntVec3 center = runtime.audienceAreaCells[runtime.audienceAreaCells.Count / 2];
+                    HistoricalCeremonySeatingService.ShowAudienceArea(map, instance);
+                    if (Find.CurrentMap == map) Find.CameraDriver.JumpToCurrentMapLoc(center);
+                    else CameraJumper.TryJump(new GlobalTargetInfo(center, map), CameraJumper.MovementMode.Pan);
+                }
+                y += 34f;
             }
             return y + 4f;
         }

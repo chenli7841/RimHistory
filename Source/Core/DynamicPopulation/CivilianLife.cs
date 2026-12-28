@@ -376,7 +376,8 @@ namespace RimHistory.Core.DynamicPopulation
             if (!CivilianResidentIdentity.TryGetResidentRecord(___pawn, out CivilianResidentRecord record)
                 || !___pawn.Spawned || ___pawn.Downed || ___pawn.Dead || ___pawn.InMentalState) return true;
             VillageFoodSupplyService.ClearStaleClaim(___pawn, record);
-            if (HistoricalCinematicManager.IsControlled(___pawn)) return true;
+            if (HistoricalCinematicManager.IsControlled(___pawn)
+                || HistoricalCeremonySeatingService.IsControlled(___pawn)) return true;
             if (record.ArrivalInProgress && VillageHousingSubQuestService.IsManagedHousingArrival(___pawn, record))
             {
                 if (VillageHousingSubQuestService.IsInsideAssignedHome(___pawn, record))
@@ -427,6 +428,7 @@ namespace RimHistory.Core.DynamicPopulation
             if (!___pawn.Spawned || ___pawn.Downed || ___pawn.CurJob == null
                 || !CivilianResidentIdentity.TryGetResidentRecord(___pawn, out CivilianResidentRecord resident)) return;
             VillageFoodSupplyService.SuspendForHistoricalControl(___pawn, resident);
+            if (HistoricalCeremonySeatingService.IsControlled(___pawn)) return;
             if (___pawn.CurJob?.GetCachedDriver(___pawn) is JobDriver_CivilianActivity
                 && ___pawn.CurJob.count == (int)CivilianActivity.Eating)
             {

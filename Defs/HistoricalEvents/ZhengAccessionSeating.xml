@@ -1,0 +1,36 @@
+<Defs>
+  <RimHistory.Core.HistoricalCeremonySeatingDef>
+    <defName>ZW_Accession_CeremonySeating</defName>
+    <label>郑武公即位仪式座位</label>
+    <description>识别观礼区域内的座位，分配并记录历史人物的实际就座情况。</description>
+    <eventId>HE_ZhengWuGongAccession</eventId>
+    <eventAreaMarkerId>zw_accession_event_area</eventAreaMarkerId>
+    <seatingAreaMarkerId>zw_accession_seating_area</seatingAreaMarkerId>
+    <officialPositionsMarkerId>zw_accession_official_positions</officialPositionsMarkerId>
+    <crowdAreaMarkerId>zw_accession_crowd_area</crowdAreaMarkerId>
+    <mainPositionMarkerId>zw_accession_main_position</mainPositionMarkerId>
+    <hostPositionMarkerId>zw_accession_host_position</hostPositionMarkerId>
+    <guardPositionsMarkerId>zw_accession_guard_positions</guardPositionsMarkerId>
+    <entrancePositionMarkerId>zw_accession_entrance_position</entrancePositionMarkerId>
+    <exitPositionMarkerId>zw_accession_exit_position</exitPositionMarkerId>
+    <assemblyPositionMarkerId>zw_accession_assembly_position</assemblyPositionMarkerId>
+    <allowedSeatDefs>
+      <li>Stool</li>
+      <li>DiningChair</li>
+      <li>Armchair</li>
+    </allowedSeatDefs>
+    <allowGenericSittableBuildings>true</allowGenericSittableBuildings>
+    <seatingEvaluationGraceTicks>600</seatingEvaluationGraceTicks>
+    <maxSeatReassignmentAttempts>2</maxSeatReassignmentAttempts>
+    <bronzeThreshold>0.50</bronzeThreshold>
+    <silverThreshold>0.80</silverThreshold>
+    <goldThreshold>1.00</goldThreshold>
+  </RimHistory.Core.HistoricalCeremonySeatingDef>
+
+  <JobDef>
+    <defName>HR_HistoricalCeremonySit</defName>
+    <driverClass>RimHistory.Core.JobDriver_HistoricalCeremonySit</driverClass>
+    <reportString>观礼中。</reportString>
+    <casualInterruptible>false</casualInterruptible>
+  </JobDef>
+</Defs>
