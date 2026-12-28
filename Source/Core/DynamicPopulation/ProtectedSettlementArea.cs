@@ -194,24 +194,34 @@ namespace RimHistory.Core.DynamicPopulation
             base.MapComponentOnGUI();
             VillageConstructionProject project = SettlementState?.VillageProject;
             if (project == null || !project.Enabled) return;
+            VillageHousingSubQuestRuntime housing = project.HousingSubQuest;
             Rect panel = new Rect(12f, 110f, 410f, 222f);
             Widgets.DrawMenuSection(panel);
-            string status = project.Status == VillageConstructionStatus.Active ? "村庄已入住"
+            string status = housing?.Status == VillageHousingSubQuestStatus.Completed ? "已完成"
+                : housing?.Status == VillageHousingSubQuestStatus.ClosedIncomplete ? "已结束：部分完成"
+                : housing?.Status == VillageHousingSubQuestStatus.ReceivingVillagers ? "村民正在入住"
+                : housing?.Activated == true ? "筹备中"
+                : project.Status == VillageConstructionStatus.Active ? "村庄已入住"
                 : project.Status == VillageConstructionStatus.Arriving ? "居民正在抵达"
                 : project.Status == VillageConstructionStatus.ArrivalPending ? "等待居民抵达"
                 : project.Status == VillageConstructionStatus.ReadyPending ? "条件稳定确认中"
                 : project.Status == VillageConstructionStatus.ConfigurationError ? "配置错误" : "建设中";
             Widgets.Label(new Rect(panel.x + 8f, panel.y + 6f, 360f, 24f), project.DisplayName + " · " + status);
-            Widgets.Label(new Rect(panel.x + 8f, panel.y + 30f, 394f, 23f),
-                "合格住宅 " + project.CachedHomeCount + "/" + project.RequiredHomes
-                + "　有效床位 " + project.CachedBedCount + "/" + project.RequiredBeds);
-            Widgets.Label(new Rect(panel.x + 8f, panel.y + 53f, 394f, 22f),
-                "居民 " + project.CachedResidentCount + "　已分配床位 " + project.CachedAssignedResidentCount
-                + "　暂无床位 " + project.CachedResidentsWithoutBeds);
-            Widgets.Label(new Rect(panel.x + 8f, panel.y + 76f, 394f, 22f),
-                "入口可达 " + (project.CachedReachability ? "通过" : "未通过")
-                + "　公共空地 " + (project.CachedPublicSpaceClear ? "通过" : "被占用")
-                + "　保留区 " + (project.CachedReservedSpaceClear ? "通过" : "被占用"));
+            Widgets.Label(new Rect(panel.x + 8f, panel.y + 30f, 394f, 23f), housing?.Activated == true
+                ? "有效住宅 " + housing.ValidHouseCount + "间　有效睡眠位置 "
+                    + Math.Min(housing.TotalValidSleepingSlots, housing.TargetPopulation) + "/" + housing.TargetPopulation
+                : "合格住宅 " + project.CachedHomeCount + "/" + project.RequiredHomes
+                    + "　有效床位 " + project.CachedBedCount + "/" + project.RequiredBeds);
+            Widgets.Label(new Rect(panel.x + 8f, panel.y + 53f, 394f, 22f), housing?.Activated == true
+                ? "已入住 " + housing.HousedVillagerCount + "/" + housing.TargetPopulation
+                    + "　正在入住 " + housing.PendingArrivalCount + "　无住所 " + housing.UnhousedVillagerCount
+                : "居民 " + project.CachedResidentCount + "　已分配床位 " + project.CachedAssignedResidentCount
+                    + "　暂无床位 " + project.CachedResidentsWithoutBeds);
+            Widgets.Label(new Rect(panel.x + 8f, panel.y + 76f, 394f, 22f), housing?.Activated == true
+                ? "可分配睡眠位置 " + housing.AvailableSleepingSlots
+                : "入口可达 " + (project.CachedReachability ? "通过" : "未通过")
+                    + "　公共空地 " + (project.CachedPublicSpaceClear ? "通过" : "被占用")
+                    + "　保留区 " + (project.CachedReservedSpaceClear ? "通过" : "被占用"));
             Widgets.Label(new Rect(panel.x + 8f, panel.y + 99f, 394f, 22f),
                 "活动区可用 " + project.CachedAvailableActivityAreas + "/" + project.CachedEnabledActivityAreas
                 + "　临时休息区 " + (project.CachedTemporaryRestAvailable ? "可用" : "未配置，使用安全位置"));
@@ -222,9 +232,11 @@ namespace RimHistory.Core.DynamicPopulation
             if (project.Status == VillageConstructionStatus.ReadyPending)
                 checks = "稳定确认 " + Mathf.Min(project.StableTicks, project.StableTicksRequired) + "/" + project.StableTicksRequired + " tick";
             Widgets.Label(new Rect(panel.x + 8f, panel.y + 122f, 394f, 38f), checks);
-            Widgets.Label(new Rect(panel.x + 8f, panel.y + 160f, 394f, 22f),
-                "到达进度 " + project.ResidentsArrived + "/" + project.Population
-                + "　活动区中的站位和容量会按当前行为动态释放。");
+            Widgets.Label(new Rect(panel.x + 8f, panel.y + 160f, 394f, 22f), housing?.Activated == true
+                ? "入住房间需完整封闭、至少 " + (VillageHousingSubQuestService.TryGetConfiguration(project, out HistoricalVillageHousingSubQuestDef config)
+                    ? config.minimumRoomArea : 6) + " 格且有完整屋顶。"
+                : "到达进度 " + project.ResidentsArrived + "/" + project.Population
+                    + "　活动区中的站位和容量会按当前行为动态释放。");
             Rect toggle = new Rect(panel.x + 8f, panel.yMax - 29f, 82f, 24f);
             if (Widgets.ButtonText(toggle, VillageConstructionService.VillageOverlayVisible ? "隐藏区域" : "显示区域"))
                 VillageConstructionService.VillageOverlayVisible = !VillageConstructionService.VillageOverlayVisible;

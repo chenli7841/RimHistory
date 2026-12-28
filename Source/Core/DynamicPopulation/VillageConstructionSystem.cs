@@ -11,6 +11,53 @@ using Verse.AI;
 namespace RimHistory.Core.DynamicPopulation
 {
     public enum VillageConstructionStatus { Building, ReadyPending, ArrivalPending, Arriving, Active, ConfigurationError }
+    public enum VillageHousingSubQuestStatus { Inactive, Preparing, ReceivingVillagers, Completed, ClosedIncomplete }
+
+    public sealed class VillageHousingSubQuestRuntime : IExposable
+    {
+        public string SubQuestId;
+        public string ParentEventId;
+        public VillageHousingSubQuestStatus Status = VillageHousingSubQuestStatus.Inactive;
+        public bool Activated;
+        public bool Completed;
+        public bool CompletionNotificationSent;
+        public long ActivatedTick = -1;
+        public long CompletedTick = -1;
+        public long NextHousingScanTick;
+        public long NextArrivalTick;
+        public int LastArrivalNoticeCount;
+        public int TargetPopulation;
+        public int ValidHouseCount;
+        public int TotalValidSleepingSlots;
+        public int AvailableSleepingSlots;
+        public int ArrivedVillagerCount;
+        public int HousedVillagerCount;
+        public int PendingArrivalCount;
+        public int UnhousedVillagerCount;
+
+        public void ExposeData()
+        {
+            Scribe_Values.Look(ref SubQuestId, "subQuestId");
+            Scribe_Values.Look(ref ParentEventId, "parentEventId");
+            Scribe_Values.Look(ref Status, "status", VillageHousingSubQuestStatus.Inactive);
+            Scribe_Values.Look(ref Activated, "activated", false);
+            Scribe_Values.Look(ref Completed, "completed", false);
+            Scribe_Values.Look(ref CompletionNotificationSent, "completionNotificationSent", false);
+            Scribe_Values.Look(ref ActivatedTick, "activatedTick", -1L);
+            Scribe_Values.Look(ref CompletedTick, "completedTick", -1L);
+            Scribe_Values.Look(ref NextHousingScanTick, "nextHousingScanTick", 0L);
+            Scribe_Values.Look(ref NextArrivalTick, "nextArrivalTick", 0L);
+            Scribe_Values.Look(ref LastArrivalNoticeCount, "lastArrivalNoticeCount", 0);
+            Scribe_Values.Look(ref TargetPopulation, "targetPopulation", 0);
+            Scribe_Values.Look(ref ValidHouseCount, "validHouseCount", 0);
+            Scribe_Values.Look(ref TotalValidSleepingSlots, "totalValidSleepingSlots", 0);
+            Scribe_Values.Look(ref AvailableSleepingSlots, "availableSleepingSlots", 0);
+            Scribe_Values.Look(ref ArrivedVillagerCount, "arrivedVillagerCount", 0);
+            Scribe_Values.Look(ref HousedVillagerCount, "housedVillagerCount", 0);
+            Scribe_Values.Look(ref PendingArrivalCount, "pendingArrivalCount", 0);
+            Scribe_Values.Look(ref UnhousedVillagerCount, "unhousedVillagerCount", 0);
+        }
+    }
 
     /// <summary>Exported tile-editor geometry plus the small amount of runtime state needed to resume arrival.</summary>
     public sealed class VillageConstructionProject : IExposable
@@ -53,6 +100,7 @@ namespace RimHistory.Core.DynamicPopulation
         public bool CachedTemporaryRestAvailable;
         public int MaintenanceTargetCellIndex = -1;
         public List<int> CachedBedCellIndices = new List<int>();
+        public VillageHousingSubQuestRuntime HousingSubQuest;
         public bool CachedReachability;
         public bool CachedPublicSpaceClear;
         public bool CachedReservedSpaceClear;
@@ -128,6 +176,7 @@ namespace RimHistory.Core.DynamicPopulation
             Scribe_Values.Look(ref CachedTemporaryRestAvailable, "cachedTemporaryRestAvailable", false);
             Scribe_Values.Look(ref MaintenanceTargetCellIndex, "maintenanceTargetCellIndex", -1);
             Scribe_Collections.Look(ref CachedBedCellIndices, "cachedBedCellIndices", LookMode.Value);
+            Scribe_Deep.Look(ref HousingSubQuest, "historicalHousingSubQuest");
             Scribe_Values.Look(ref CachedReachability, "cachedReachability", false);
             Scribe_Values.Look(ref CachedPublicSpaceClear, "cachedPublicSpaceClear", false);
             Scribe_Values.Look(ref CachedReservedSpaceClear, "cachedReservedSpaceClear", false);
@@ -311,6 +360,11 @@ namespace RimHistory.Core.DynamicPopulation
         {
             VillageConstructionProject project = GetProject(map);
             if (project == null || !project.Enabled || !project.Validate()) return;
+            if (VillageHousingSubQuestService.TryGetConfiguration(project, out HistoricalVillageHousingSubQuestDef housingDef))
+            {
+                VillageHousingSubQuestService.Scan(map, project, housingDef, force);
+                return;
+            }
             int now = Find.TickManager?.TicksGame ?? 0;
             if (!force && now - project.LastCheckTick < ScanInterval) return;
             int delta = project.LastCheckTick < 0 ? 0 : Math.Min(ScanInterval * 4, now - project.LastCheckTick);
@@ -746,7 +800,8 @@ namespace RimHistory.Core.DynamicPopulation
         {
             if (__instance?.HasMap != true || !__instance.Tile.Valid) return;
             CivilianSettlementState state = Find.World?.GetComponent<WorldComponent_DynamicPopulation>()?.GetByTile((int)__instance.Tile);
-            if (state?.VillageProject?.Enabled == true) __result = false;
+            if (state?.VillageProject?.Enabled == true
+                && !VillageHousingSubQuestService.TryGetConfiguration(state.VillageProject, out _)) __result = false;
         }
     }
 

@@ -1,0 +1,591 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using RimWorld;
+using RimWorld.Planet;
+using UnityEngine;
+using Verse;
+using Verse.AI;
+
+namespace RimHistory.Core.DynamicPopulation
+{
+    /// <summary>
+    /// Capacity-driven historical village housing. It uses the existing settlement, resident,
+    /// bed-facility and map snapshot records so the subquest cannot create a parallel population.
+    /// </summary>
+    public static class VillageHousingSubQuestService
+    {
+        private sealed class SleepingSlot
+        {
+            public Building_Bed Bed;
+            public int SlotIndex;
+            public string FacilityId;
+            public int CellIndex;
+        }
+
+        public static bool TryGetConfiguration(VillageConstructionProject project,
+            out HistoricalVillageHousingSubQuestDef definition)
+        {
+            definition = null;
+            if (project == null || string.IsNullOrWhiteSpace(project.VillageId)) return false;
+            definition = DefDatabase<HistoricalVillageHousingSubQuestDef>.AllDefsListForReading
+                .FirstOrDefault(item => item != null && item.villageId == project.VillageId);
+            return definition != null;
+        }
+
+        public static VillageConstructionProject ProjectFor(HistoricalEventInstance instance)
+        {
+            if (instance == null || instance.targetTileId < 0) return null;
+            return Find.World?.GetComponent<WorldComponent_DynamicPopulation>()
+                ?.GetByTile(instance.targetTileId)?.VillageProject;
+        }
+
+        public static HistoricalVillageHousingSubQuestDef ConfigurationFor(HistoricalEventInstance instance)
+        {
+            if (instance == null) return null;
+            VillageConstructionProject project = ProjectFor(instance);
+            return DefDatabase<HistoricalVillageHousingSubQuestDef>.AllDefsListForReading
+                .FirstOrDefault(definition => definition != null && definition.parentEventId == instance.eventId
+                    && (project == null || definition.villageId == project.VillageId));
+        }
+
+        public static void Scan(Map map, VillageConstructionProject project,
+            HistoricalVillageHousingSubQuestDef definition, bool force = false)
+        {
+            if (map == null || project == null || definition == null || map.Disposed) return;
+            HistoricalEventManager manager = HistoricalEventManager.Current;
+            if (manager != null) manager.EventsForCurrentScenario.ToList();
+            HistoricalEventInstance parent = manager?.GetEvent(definition.parentEventId);
+            VillageHousingSubQuestRuntime task = project.HousingSubQuest;
+
+            // Never resurrect an optional task for a parent event that was already completed
+            // before this save first acquired the task record.
+            if (task == null)
+            {
+                if (parent == null || parent.state == HistoricalEventState.Completed) return;
+                if (parent.state != HistoricalEventState.Scheduled && parent.state != HistoricalEventState.Active) return;
+                task = new VillageHousingSubQuestRuntime
+                {
+                    SubQuestId = definition.defName,
+                    ParentEventId = definition.parentEventId,
+                    TargetPopulation = definition.targetPopulation,
+                    Status = VillageHousingSubQuestStatus.Preparing,
+                    Activated = true,
+                    ActivatedTick = Find.TickManager?.TicksGame ?? 0,
+                    NextHousingScanTick = 0,
+                    NextArrivalTick = 0
+                };
+                CivilianSettlementState knownSettlement = Find.World?.GetComponent<WorldComponent_DynamicPopulation>()
+                    ?.GetByTile((int)map.Tile);
+                task.LastArrivalNoticeCount = Math.Min(task.TargetPopulation,
+                    ResidentRecords(knownSettlement, project).Count(record => !record.Dead && !record.Departed
+                        && (record.HasEverCompletedArrival || !record.ArrivalInProgress)));
+                project.HousingSubQuest = task;
+                Log.Message("[RimHistory][VillageHousing] Activated optional subquest " + definition.defName
+                    + " for village " + project.VillageId + ".");
+            }
+            if (!task.Activated || task.Status == VillageHousingSubQuestStatus.ClosedIncomplete) return;
+            task.TargetPopulation = Math.Max(1, definition.targetPopulation);
+
+            long now = Find.TickManager?.TicksGame ?? 0;
+            bool allowAfterEvent = definition.allowCompletionAfterParentEvent;
+            if (parent != null && parent.state == HistoricalEventState.Completed && !allowAfterEvent)
+            {
+                CloseIncomplete(task, now);
+                return;
+            }
+
+            // The accession scene gets an uninterrupted interval. Residents already present
+            // continue their existing AI, while new arrivals wait until it has ended.
+            bool ceremonyRunning = parent?.state == HistoricalEventState.Active
+                && parent.accessionScene?.started == true && parent.accessionScene.resultApplied != true;
+
+            if (force || now >= task.NextHousingScanTick)
+            {
+                List<SleepingSlot> slots = FindValidHousingSlots(map, project, definition,
+                    out int validHouseCount, out IntVec3 entrance);
+                task.ValidHouseCount = validHouseCount;
+                task.TotalValidSleepingSlots = slots.Count;
+                project.CachedHomeCount = validHouseCount;
+                project.CachedBedCount = slots.Count;
+                project.CachedBedCellIndices = slots.Select(slot => slot.CellIndex).Distinct().ToList();
+                project.CachedReachability = entrance.InBounds(map);
+
+                CivilianSettlementState settlement = Find.World?.GetComponent<WorldComponent_DynamicPopulation>()
+                    ?.GetByTile((int)map.Tile);
+                if (settlement != null) RebuildBedFacilities(settlement, project, slots);
+                ReconcileResidentAssignments(settlement, project, slots);
+                RefreshCounts(task, settlement, project, slots);
+                project.ResidentsCreated = ResidentRecords(settlement, project).Count;
+                project.ResidentsArrived = task.ArrivedVillagerCount;
+                project.ArrivalTargetPopulation = task.TargetPopulation;
+                task.NextHousingScanTick = now + Math.Max(1, definition.housingScanIntervalTicks);
+            }
+
+            // A completed task remains completed forever, while the cached occupancy readout
+            // can still reflect later damage or repair to the village.
+            if (task.Completed) return;
+
+            if (task.ArrivedVillagerCount > task.LastArrivalNoticeCount)
+            {
+                int batch = task.ArrivedVillagerCount - task.LastArrivalNoticeCount;
+                task.LastArrivalNoticeCount = task.ArrivedVillagerCount;
+                Messages.Message(batch + "名村民已入住你为他们预备的住宅。当前入住进度："
+                    + task.ArrivedVillagerCount + " / " + task.TargetPopulation + "。",
+                    MessageTypeDefOf.PositiveEvent, false);
+            }
+
+            if (task.ArrivedVillagerCount >= task.TargetPopulation
+                && task.HousedVillagerCount >= task.TargetPopulation && task.PendingArrivalCount == 0)
+            {
+                Complete(task, definition, now);
+                return;
+            }
+
+            task.Status = task.PendingArrivalCount > 0
+                ? VillageHousingSubQuestStatus.ReceivingVillagers : VillageHousingSubQuestStatus.Preparing;
+            if (ceremonyRunning || now < task.NextArrivalTick) return;
+            task.NextArrivalTick = now + Math.Max(1, definition.arrivalIntervalTicks);
+
+            CivilianSettlementState state = Find.World?.GetComponent<WorldComponent_DynamicPopulation>()
+                ?.GetByTile((int)map.Tile);
+            if (state == null) return;
+            List<SleepingSlot> freeSlots = FindAvailableSlots(state, project, definition);
+            int existing = ResidentRecords(state, project).Count;
+            int capacityForNewArrivals = Math.Min(task.TargetPopulation - existing, freeSlots.Count);
+            int batchSize = Math.Min(Math.Max(0, capacityForNewArrivals), Math.Max(1, definition.maximumArrivalBatchSize));
+            if (batchSize <= 0) return;
+            IntVec3 entry = FindEntrance(map, project, freeSlots);
+            if (!entry.InBounds(map)) return;
+            int arrivedBefore = task.ArrivedVillagerCount;
+            int spawned = SpawnBatch(map, state, project, definition, freeSlots, entry, batchSize);
+            if (spawned > 0)
+            {
+                task.Status = VillageHousingSubQuestStatus.ReceivingVillagers;
+                RefreshCounts(task, state, project, freeSlots);
+                project.ResidentsCreated = ResidentRecords(state, project).Count;
+                project.ResidentsArrived = task.ArrivedVillagerCount;
+                if (task.ArrivedVillagerCount > arrivedBefore)
+                {
+                    int completedBatch = task.ArrivedVillagerCount - arrivedBefore;
+                    task.LastArrivalNoticeCount = task.ArrivedVillagerCount;
+                    Messages.Message(completedBatch + "名村民已入住你为他们预备的住宅。当前入住进度："
+                        + task.ArrivedVillagerCount + " / " + task.TargetPopulation + "。",
+                        MessageTypeDefOf.PositiveEvent, false);
+                }
+            }
+        }
+
+        public static void NotifyResidentArrived(Pawn pawn)
+        {
+            if (pawn?.Map == null || !CivilianResidentIdentity.TryGetResidentSettlementId(pawn, out string settlementId)) return;
+            CivilianSettlementState state = Find.World?.GetComponent<WorldComponent_DynamicPopulation>()
+                ?.GetBySettlementId(settlementId);
+            VillageConstructionProject project = state?.VillageProject;
+            VillageHousingSubQuestRuntime task = project?.HousingSubQuest;
+            if (task == null || task.Completed || !TryGetConfiguration(project, out _)) return;
+            RefreshCounts(task, state, project, null);
+        }
+
+        public static bool IsManagedHousingArrival(Pawn pawn, CivilianResidentRecord resident)
+        {
+            if (pawn?.Map == null || resident == null || !TryGetConfiguration(
+                VillageConstructionService.GetProject(pawn.Map), out HistoricalVillageHousingSubQuestDef definition)) return false;
+            return resident.ResidentId != null
+                && resident.ResidentId.StartsWith(definition.villageId + "_housing_", StringComparison.Ordinal);
+        }
+
+        public static bool TryGetArrivalTarget(Pawn pawn, CivilianResidentRecord resident, out IntVec3 target)
+        {
+            target = IntVec3.Invalid;
+            if (pawn?.Map == null || string.IsNullOrEmpty(resident?.BedFacilityId)) return false;
+            SettlementFacilityRecord facility = CivilianResidentGenerator.GetAssignedBed(pawn);
+            if (facility == null || facility.CellIndex < 0 || facility.CellIndex >= pawn.Map.cellIndices.NumGridCells) return false;
+            Building_Bed bed = pawn.Map.cellIndices.IndexToCell(facility.CellIndex).GetEdifice(pawn.Map) as Building_Bed;
+            if (bed == null || bed.Destroyed || !bed.Spawned) return false;
+            target = bed.InteractionCell;
+            return target.InBounds(pawn.Map) && target.Standable(pawn.Map);
+        }
+
+        public static bool IsInsideAssignedHome(Pawn pawn, CivilianResidentRecord resident)
+        {
+            if (!TryGetArrivalTarget(pawn, resident, out _)) return false;
+            SettlementFacilityRecord assignedBed = CivilianResidentGenerator.GetAssignedBed(pawn);
+            Building_Bed bed = assignedBed == null ? null
+                : pawn.Map.cellIndices.IndexToCell(assignedBed.CellIndex).GetEdifice(pawn.Map) as Building_Bed;
+            if (bed == null || !pawn.Position.InBounds(pawn.Map)) return false;
+            Room expected = RegionAndRoomQuery.RoomAt(bed.Position, pawn.Map, RegionType.Set_Passable);
+            Room actual = RegionAndRoomQuery.RoomAt(pawn.Position, pawn.Map, RegionType.Set_Passable);
+            return expected != null && actual == expected;
+        }
+
+        public static string Describe(HistoricalEventInstance instance)
+        {
+            HistoricalVillageHousingSubQuestDef definition = ConfigurationFor(instance);
+            VillageConstructionProject project = ProjectFor(instance);
+            VillageHousingSubQuestRuntime task = project?.HousingSubQuest;
+            if (definition == null || task == null || !task.Activated) return "村庄建设子任务尚未激活。";
+            string status = task.Completed ? "已完成" : task.Status == VillageHousingSubQuestStatus.ClosedIncomplete
+                ? "已结束：部分完成" : task.Status == VillageHousingSubQuestStatus.ReceivingVillagers
+                    ? "村民正在入住" : "筹备中";
+            string hint = task.ValidHouseCount <= 0 ? "请在住宅建设区内修建具有墙壁、门及屋顶的住宅。"
+                : task.TotalValidSleepingSlots <= 0 ? "请在住宅内放置可供村民使用的床铺或睡眠点。"
+                : task.UnhousedVillagerCount > 0 ? task.UnhousedVillagerCount + " 名村民目前没有有效住所。"
+                : task.HousedVillagerCount >= task.TargetPopulation ? "所有计划入住的村民均已安顿下来。"
+                : task.TotalValidSleepingSlots < task.TargetPopulation ? "还需要提供 "
+                    + Math.Max(0, task.TargetPopulation - task.TotalValidSleepingSlots) + " 个有效睡眠位置。"
+                : "住宅已经准备完毕，村民正在陆续入住。";
+            return status + "\n有效住宅：" + task.ValidHouseCount + " 间"
+                + "\n有效睡眠位置：" + Math.Min(task.TotalValidSleepingSlots, task.TargetPopulation)
+                + " / " + task.TargetPopulation
+                + "\n尚可分配位置：" + task.AvailableSleepingSlots
+                + "\n已入住村民：" + task.HousedVillagerCount + " / " + task.TargetPopulation
+                + "\n正在入住：" + task.PendingArrivalCount + " 人"
+                + (task.UnhousedVillagerCount > 0 ? "\n无有效住所：" + task.UnhousedVillagerCount + " 人" : string.Empty)
+                + "\n" + hint;
+        }
+
+        private static List<SleepingSlot> FindValidHousingSlots(Map map, VillageConstructionProject project,
+            HistoricalVillageHousingSubQuestDef definition, out int validHouseCount, out IntVec3 entrance)
+        {
+            validHouseCount = 0;
+            List<IntVec3> housingCells = project.MapCells(map, project.ConstructionCells);
+            var housing = new HashSet<IntVec3>(housingCells);
+            entrance = FindEntrance(map, project, null);
+            IntVec3 roomEntrance = entrance;
+            if (housing.Count == 0) return new List<SleepingSlot>();
+            List<Room> validRooms = new List<Room>();
+            foreach (Room room in housing.Select(cell => RegionAndRoomQuery.RoomAt(cell, map, RegionType.Set_Passable))
+                .Where(room => room != null).Distinct())
+            {
+                if (room.PsychologicallyOutdoors || room.CellCount < definition.minimumRoomArea) continue;
+                List<IntVec3> roomCells = room.Cells.ToList();
+                if (roomCells.Any(cell => !housing.Contains(cell))) continue;
+                float roofCoverage = roomCells.Count(cell => map.roofGrid.Roofed(cell)) / (float)roomCells.Count;
+                if (roofCoverage + 0.0001f < definition.requiredRoofCoverage) continue;
+                if (definition.requireArtificialFloor && roomCells.Any(cell => !map.terrainGrid.TerrainAt(cell).IsFloor)) continue;
+                if (definition.requireTemperatureComfort && roomCells.Any(cell =>
+                    map.mapTemperature.OutdoorTemp < -10f || map.mapTemperature.OutdoorTemp > 40f)) continue;
+                if (!HasDoorToOutside(room, map)) continue;
+                if (roomEntrance.InBounds(map) && !roomCells.Any(cell => map.reachability.CanReach(roomEntrance, cell,
+                    PathEndMode.OnCell, TraverseParms.For(TraverseMode.PassDoors, Danger.Deadly)))) continue;
+                validRooms.Add(room);
+            }
+            validHouseCount = validRooms.Count;
+            var slots = new List<SleepingSlot>();
+            foreach (Room room in validRooms)
+            foreach (Building_Bed bed in room.Cells.SelectMany(cell => map.thingGrid.ThingsListAtFast(cell))
+                .OfType<Building_Bed>().Distinct().OrderBy(item => map.cellIndices.CellToIndex(item.Position)))
+            {
+                if (!IsValidHumanBed(bed, definition)) continue;
+                if (entrance.InBounds(map) && !map.reachability.CanReach(entrance, bed.InteractionCell,
+                    PathEndMode.OnCell, TraverseParms.For(TraverseMode.PassDoors, Danger.Deadly))) continue;
+                int capacity = Math.Max(1, bed.SleepingSlotsCount);
+                if (!definition.allowDoubleBeds) capacity = Math.Min(1, capacity);
+                for (int slotIndex = 0; slotIndex < capacity; slotIndex++)
+                {
+                    Pawn occupant = bed.GetCurOccupant(slotIndex);
+                    if (occupant != null && (!CivilianResidentIdentity.TryGetResidentSettlementId(occupant, out string id)
+                        || id != project.VillageId)) continue;
+                    if (bed.OwnersForReading?.Any(owner => owner?.Faction?.IsPlayer == true) == true) break;
+                    int cellIndex = map.cellIndices.CellToIndex(bed.Position);
+                    slots.Add(new SleepingSlot
+                    {
+                        Bed = bed,
+                        SlotIndex = slotIndex,
+                        CellIndex = cellIndex,
+                        FacilityId = SlotId(project.VillageId, cellIndex, slotIndex)
+                    });
+                }
+            }
+            if (!entrance.InBounds(map) && slots.Count > 0) entrance = FindEntrance(map, project, slots);
+            return slots;
+        }
+
+        private static bool IsValidHumanBed(Building_Bed bed, HistoricalVillageHousingSubQuestDef definition)
+        {
+            if (bed == null || bed.Destroyed || !bed.Spawned || bed.Medical || bed.ForPrisoners
+                || bed.ForSlaves || bed.HitPoints < bed.MaxHitPoints) return false;
+            bool sleepingSpot = bed.def.defName.IndexOf("SleepingSpot", StringComparison.OrdinalIgnoreCase) >= 0;
+            if (sleepingSpot) return definition.allowSleepingSpots;
+            return bed.def?.building?.bed_humanlike == true;
+        }
+
+        private static bool HasDoorToOutside(Room room, Map map)
+        {
+            foreach (IntVec3 cell in room.Cells)
+            foreach (IntVec3 adjacent in GenAdj.CardinalDirections.Select(direction => cell + direction))
+            {
+                if (!adjacent.InBounds(map) || room.Cells.Contains(adjacent)) continue;
+                Building_Door door = adjacent.GetEdifice(map) as Building_Door;
+                if (door == null) continue;
+                if (GenAdj.CardinalDirections.Any(direction =>
+                {
+                    IntVec3 side = door.Position + direction;
+                    Room sideRoom = side.InBounds(map) ? RegionAndRoomQuery.RoomAt(side, map, RegionType.Set_Passable) : null;
+                    return sideRoom != room && side.InBounds(map) && side.Standable(map)
+                        && sideRoom?.PsychologicallyOutdoors != false;
+                })) return true;
+            }
+            return false;
+        }
+
+        private static IntVec3 FindEntrance(Map map, VillageConstructionProject project, List<SleepingSlot> slots)
+        {
+            IntVec3 configured = project.MapCell(map, project.EntranceCell);
+            if (IsSafeStandable(map, configured)) return configured;
+            IEnumerable<IntVec3> candidates = project.MapCells(map, project.ConstructionCells)
+                .Where(cell => IsSafeStandable(map, cell));
+            if (slots != null && slots.Count > 0)
+            {
+                candidates = candidates.Where(cell => slots.Any(slot => map.reachability.CanReach(cell,
+                    slot.Bed.InteractionCell, PathEndMode.OnCell,
+                    TraverseParms.For(TraverseMode.PassDoors, Danger.Deadly))));
+            }
+            return candidates.OrderBy(cell => cell.DistanceToSquared(map.Center)).FirstOrDefault();
+        }
+
+        private static bool IsSafeStandable(Map map, IntVec3 cell) => cell.InBounds(map) && cell.Standable(map)
+            && cell.GetEdifice(map) == null && !cell.GetThingList(map).Any(thing => thing.def == ThingDefOf.Fire);
+
+        private static void RebuildBedFacilities(CivilianSettlementState state, VillageConstructionProject project,
+            List<SleepingSlot> slots)
+        {
+            state.Facilities = state.Facilities ?? new List<SettlementFacilityRecord>();
+            state.Facilities.RemoveAll(item => item?.FacilityType == SettlementFacilityType.Bed
+                && item.FacilityId != null && (item.FacilityId.StartsWith(project.VillageId + "_bed_", StringComparison.Ordinal)
+                    || item.FacilityId.StartsWith(project.VillageId + "_housing_slot_", StringComparison.Ordinal)));
+            foreach (SleepingSlot slot in slots)
+                state.Facilities.Add(new SettlementFacilityRecord
+                {
+                    FacilityId = slot.FacilityId,
+                    SettlementId = state.SettlementId,
+                    FacilityType = SettlementFacilityType.Bed,
+                    CellIndex = slot.CellIndex,
+                    InteractionCellIndex = slot.CellIndex,
+                    Capacity = 1,
+                    ThingDefName = slot.Bed.def.defName
+                });
+        }
+
+        private static void ReconcileResidentAssignments(CivilianSettlementState state,
+            VillageConstructionProject project, List<SleepingSlot> slots)
+        {
+            if (state == null) return;
+            HashSet<string> validIds = new HashSet<string>(slots.Select(slot => slot.FacilityId), StringComparer.Ordinal);
+            HashSet<string> used = new HashSet<string>(StringComparer.Ordinal);
+            foreach (CivilianResidentRecord resident in ResidentRecords(state, project)
+                .Where(record => !record.Dead && !record.Departed)
+                .OrderBy(record => record.HasEverCompletedArrival ? 0 : 1).ThenBy(record => record.ResidentId, StringComparer.Ordinal))
+            {
+                if (!string.IsNullOrEmpty(resident.BedFacilityId) && validIds.Contains(resident.BedFacilityId)
+                    && used.Add(resident.BedFacilityId)) continue;
+                resident.BedFacilityId = slots.Select(slot => slot.FacilityId)
+                    .FirstOrDefault(id => !used.Contains(id));
+                if (!string.IsNullOrEmpty(resident.BedFacilityId)) used.Add(resident.BedFacilityId);
+            }
+        }
+
+        private static List<SleepingSlot> FindAvailableSlots(CivilianSettlementState state,
+            VillageConstructionProject project, HistoricalVillageHousingSubQuestDef definition)
+        {
+            var slots = (state?.Facilities ?? new List<SettlementFacilityRecord>())
+                .Where(item => item?.FacilityType == SettlementFacilityType.Bed && item.FacilityId != null
+                    && item.FacilityId.StartsWith(project.VillageId + "_housing_slot_", StringComparison.Ordinal))
+                .Select(item => new { Facility = item, Bed = FindBed(state, item) })
+                .Where(pair => pair.Bed != null && IsValidHumanBed(pair.Bed, definition))
+                .Select(pair => new SleepingSlot
+                {
+                    Bed = pair.Bed, CellIndex = pair.Facility.CellIndex,
+                    FacilityId = pair.Facility.FacilityId,
+                    SlotIndex = ParseSlotIndex(pair.Facility.FacilityId)
+                }).ToList();
+            HashSet<string> assigned = new HashSet<string>(ResidentRecords(state, project)
+                .Where(record => !record.Dead && !record.Departed)
+                .Select(record => record.BedFacilityId).Where(id => !string.IsNullOrEmpty(id)), StringComparer.Ordinal);
+            return slots.Where(slot => !assigned.Contains(slot.FacilityId)
+                && slot.Bed.GetCurOccupant(slot.SlotIndex) == null).ToList();
+        }
+
+        private static Building_Bed FindBed(CivilianSettlementState state, SettlementFacilityRecord facility)
+        {
+            Map map = Find.Maps?.FirstOrDefault(candidate => candidate != null && candidate.Tile.Valid
+                && (int)candidate.Tile == state.TileId);
+            if (map == null || facility.CellIndex < 0 || facility.CellIndex >= map.cellIndices.NumGridCells) return null;
+            return map.cellIndices.IndexToCell(facility.CellIndex).GetEdifice(map) as Building_Bed;
+        }
+
+        private static int ParseSlotIndex(string facilityId)
+        {
+            int separator = facilityId.LastIndexOf('_');
+            return separator >= 0 && int.TryParse(facilityId.Substring(separator + 1), out int index) ? index : 0;
+        }
+
+        private static void RefreshCounts(VillageHousingSubQuestRuntime task, CivilianSettlementState state,
+            VillageConstructionProject project, List<SleepingSlot> slots)
+        {
+            List<CivilianResidentRecord> residents = ResidentRecords(state, project);
+            task.ArrivedVillagerCount = Math.Min(task.TargetPopulation,
+                residents.Count(record => !record.Dead && !record.Departed
+                    && (record.HasEverCompletedArrival || !record.ArrivalInProgress)));
+            HashSet<string> validFacilityIds = new HashSet<string>((state?.Facilities ?? new List<SettlementFacilityRecord>())
+                .Where(item => item?.FacilityType == SettlementFacilityType.Bed && item.FacilityId != null
+                    && item.FacilityId.StartsWith(project.VillageId + "_housing_slot_", StringComparison.Ordinal))
+                .Select(item => item.FacilityId), StringComparer.Ordinal);
+            task.HousedVillagerCount = Math.Min(task.TargetPopulation, residents.Count(record =>
+                !record.Dead && !record.Departed && (record.HasEverCompletedArrival || !record.ArrivalInProgress)
+                && !string.IsNullOrEmpty(record.BedFacilityId) && validFacilityIds.Contains(record.BedFacilityId)));
+            task.PendingArrivalCount = residents.Count(record => !record.Dead && !record.Departed && record.ArrivalInProgress);
+            task.UnhousedVillagerCount = Math.Max(0, task.ArrivedVillagerCount - task.HousedVillagerCount);
+            int assigned = residents.Count(record => !record.Dead && !record.Departed
+                && !string.IsNullOrEmpty(record.BedFacilityId)
+                && validFacilityIds.Contains(record.BedFacilityId));
+            task.AvailableSleepingSlots = Math.Max(0, task.TotalValidSleepingSlots - assigned);
+            project.CachedResidentCount = residents.Count;
+            project.CachedAssignedResidentCount = task.HousedVillagerCount;
+            project.CachedResidentsWithoutBeds = task.UnhousedVillagerCount;
+        }
+
+        private static List<CivilianResidentRecord> ResidentRecords(CivilianSettlementState state,
+            VillageConstructionProject project) => (state?.Residents ?? new List<CivilianResidentRecord>())
+            .Where(record => record != null && record.SettlementId == project.VillageId
+                && !string.IsNullOrEmpty(record.ResidentId)).GroupBy(record => record.ResidentId, StringComparer.Ordinal)
+            .Select(group => group.First()).ToList();
+
+        private static int SpawnBatch(Map map, CivilianSettlementState state, VillageConstructionProject project,
+            HistoricalVillageHousingSubQuestDef definition, List<SleepingSlot> slots, IntVec3 entrance, int count)
+        {
+            Faction faction = CivilianFactionService.GetCivilianFaction();
+            CivilianDemographyDef demography = DefDatabase<CivilianDemographyDef>.GetNamedSilentFail("HRW_DefaultCivilianDemography");
+            if (faction == null || demography?.Usable != true) return 0;
+            List<IntVec3> edgeCells = SafeArrivalCells(map, faction, entrance);
+            if (edgeCells.Count == 0) return 0;
+            int serial = 0;
+            HashSet<string> ids = new HashSet<string>(state.Residents.Select(record => record?.ResidentId)
+                .Where(id => !string.IsNullOrEmpty(id)), StringComparer.Ordinal);
+            while (ids.Contains(project.VillageId + "_housing_" + serial)) serial++;
+            int spawned = 0;
+            foreach (SleepingSlot slot in slots.Take(count).ToList())
+            {
+                if (edgeCells.Count == 0) break;
+                string residentId = project.VillageId + "_housing_" + serial++;
+                while (ids.Contains(residentId)) residentId = project.VillageId + "_housing_" + serial++;
+                int seed = SettlementSeedUtility.CreateSeed(Find.World, state.TileId, "VHS:" + definition.defName + ":" + residentId, 1);
+                Rand.PushState(seed);
+                Pawn pawn = null;
+                try
+                {
+                    int age = Rand.RangeInclusive(18, 45);
+                    Gender gender = Rand.Bool ? Gender.Male : Gender.Female;
+                    pawn = PawnGenerator.GeneratePawn(new PawnGenerationRequest(demography.pawnKind, faction,
+                        PawnGenerationContext.NonPlayer, map.Tile, forceGenerateNewPawn: true,
+                        canGeneratePawnRelations: false, allowAddictions: false, allowPregnant: false,
+                        forceNoIdeo: true, forceNoBackstory: true, forceNoGear: true, dontGiveWeapon: true,
+                        fixedBiologicalAge: age, fixedChronologicalAge: age, fixedGender: gender));
+                    if (pawn == null) continue;
+                    string name = demography.surnames[Rand.Range(0, demography.surnames.Count)]
+                        + demography.givenNames[Rand.Range(0, demography.givenNames.Count)];
+                    pawn.Name = new NameSingle(name, false);
+                    ThingDef clothing = pawn.DevelopmentalStage == DevelopmentalStage.Child
+                        ? demography.childApparel : demography.adultApparel;
+                    if (clothing != null && pawn.apparel != null && ApparelUtility.HasPartsToWear(pawn, clothing))
+                        pawn.apparel.Wear((Apparel)ThingMaker.MakeThing(clothing,
+                            clothing.MadeFromStuff ? GenStuff.DefaultStuffFor(clothing) : null), false);
+                    string roleProfile = serial % 5 < 2 ? "Farmer" : serial % 5 == 2 ? "Craftsman" : "Civilian";
+                    string roleName = DefDatabase<CivilianResidentRoleDef>.AllDefsListForReading
+                        .FirstOrDefault(role => role.activityProfile == roleProfile)?.defName;
+                    var record = new CivilianResidentRecord
+                    {
+                        SettlementId = state.SettlementId,
+                        ResidentId = residentId,
+                        Name = name,
+                        BiologicalAge = age,
+                        AppearanceSeed = seed,
+                        Gender = gender,
+                        PawnKindDefName = demography.pawnKind.defName,
+                        RoleDefName = roleName,
+                        BedFacilityId = slot.FacilityId,
+                        SleepingSlotIndex = slot.SlotIndex,
+                        SpawnCellIndex = map.cellIndices.CellToIndex(edgeCells[0]),
+                        ArrivalInProgress = true,
+                        HasEverCompletedArrival = false
+                    };
+                    CivilianResidentIdentity.Register(pawn, record);
+                    GenSpawn.Spawn(pawn, edgeCells[0], map);
+                    if (!pawn.Spawned) continue;
+                    state.Residents.Add(record);
+                    ids.Add(residentId);
+                    Job gotoEntry = JobMaker.MakeJob(JobDefOf.Goto, entrance);
+                    pawn.jobs.StartJob(gotoEntry, JobCondition.InterruptForced, null, false, true);
+                    edgeCells.RemoveAt(0);
+                    spawned++;
+                }
+                catch (Exception exception)
+                {
+                    Log.Warning("[RimHistory][VillageHousing] Arrival paused for " + residentId + ": "
+                        + exception.GetBaseException().Message);
+                }
+                finally
+                {
+                    Rand.PopState();
+                    if (pawn != null && !pawn.Spawned && !pawn.Destroyed && Find.WorldPawns?.Contains(pawn) != true)
+                        pawn.Destroy(DestroyMode.Vanish);
+                }
+            }
+            return spawned;
+        }
+
+        private static List<IntVec3> SafeArrivalCells(Map map, Faction faction, IntVec3 entrance)
+        {
+            var perimeter = new List<IntVec3>();
+            for (int x = 0; x < map.Size.x; x++)
+            {
+                perimeter.Add(new IntVec3(x, 0, 0));
+                if (map.Size.z > 1) perimeter.Add(new IntVec3(x, 0, map.Size.z - 1));
+            }
+            for (int z = 1; z < map.Size.z - 1; z++)
+            {
+                perimeter.Add(new IntVec3(0, 0, z));
+                if (map.Size.x > 1) perimeter.Add(new IntVec3(map.Size.x - 1, 0, z));
+            }
+            List<IntVec3> fires = map.listerThings.ThingsOfDef(ThingDefOf.Fire).Select(thing => thing.Position).ToList();
+            return perimeter.Distinct().Where(cell => cell.Standable(map) && cell.GetFirstPawn(map) == null
+                    && cell.GetEdifice(map) == null && !fires.Any(fire => fire.DistanceToSquared(cell) < 100)
+                    && map.reachability.CanReach(entrance, cell, PathEndMode.OnCell,
+                        TraverseParms.For(TraverseMode.PassDoors, Danger.Deadly))
+                    && !map.mapPawns.AllPawnsSpawned.Any(pawn => pawn.Faction?.HostileTo(faction) == true
+                        && pawn.Position.DistanceToSquared(cell) < 400))
+                .OrderBy(cell => cell.DistanceToSquared(entrance)).ToList();
+        }
+
+        private static string SlotId(string villageId, int cellIndex, int slotIndex) =>
+            villageId + "_housing_slot_" + cellIndex + "_" + slotIndex;
+
+        private static void Complete(VillageHousingSubQuestRuntime task,
+            HistoricalVillageHousingSubQuestDef definition, long now)
+        {
+            if (task.Completed) return;
+            task.Completed = true;
+            task.Status = VillageHousingSubQuestStatus.Completed;
+            task.CompletedTick = now;
+            if (!task.CompletionNotificationSent)
+            {
+                task.CompletionNotificationSent = true;
+                Messages.Message("安居之所：在你的帮助下，" + task.TargetPopulation
+                    + "名村民已经入住新的住宅。他们将在这片土地上继续自己的生活。",
+                    MessageTypeDefOf.PositiveEvent, false);
+            }
+            Log.Message("[RimHistory][VillageHousing] Completed optional subquest " + definition.defName
+                + " with " + task.HousedVillagerCount + " housed residents.");
+        }
+
+        private static void CloseIncomplete(VillageHousingSubQuestRuntime task, long now)
+        {
+            task.Status = VillageHousingSubQuestStatus.ClosedIncomplete;
+            task.NextArrivalTick = long.MaxValue;
+            task.NextHousingScanTick = long.MaxValue;
+            Log.Message("[RimHistory][VillageHousing] Closed incomplete subquest " + task.SubQuestId
+                + " with " + task.HousedVillagerCount + " housed residents.");
+        }
+    }
+}

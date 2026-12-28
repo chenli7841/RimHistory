@@ -93,6 +93,41 @@ namespace RimHistory.Core.DynamicPopulation
         }
     }
 
+    /// <summary>Configuration for an optional, capacity-driven housing subquest on a village tile.</summary>
+    public sealed class HistoricalVillageHousingSubQuestDef : Def
+    {
+        public string parentEventId;
+        public string villageId;
+        public int targetPopulation = 16;
+        public int minimumRoomArea = 6;
+        public float requiredRoofCoverage = 1f;
+        public int housingScanIntervalTicks = 2500;
+        public int arrivalIntervalTicks = 600;
+        public int maximumArrivalBatchSize = 4;
+        public bool allowSleepingSpots = true;
+        public bool allowDoubleBeds = true;
+        public bool requireArtificialFloor;
+        public bool requireTemperatureComfort;
+        public bool requireRoomBeauty;
+        public bool allowCompletionAfterParentEvent = true;
+
+        public override IEnumerable<string> ConfigErrors()
+        {
+            foreach (string error in base.ConfigErrors()) yield return error;
+            if (string.IsNullOrWhiteSpace(parentEventId)) yield return "parentEventId is required.";
+            else if (DefDatabase<HistoricalEventDef>.GetNamedSilentFail(parentEventId) == null)
+                yield return "parentEventId references unknown HistoricalEventDef '" + parentEventId + "'.";
+            if (string.IsNullOrWhiteSpace(villageId)) yield return "villageId is required.";
+            if (targetPopulation < 1) yield return "targetPopulation must be positive.";
+            if (minimumRoomArea < 1) yield return "minimumRoomArea must be positive.";
+            if (float.IsNaN(requiredRoofCoverage) || float.IsInfinity(requiredRoofCoverage)
+                || requiredRoofCoverage < 0f || requiredRoofCoverage > 1f)
+                yield return "requiredRoofCoverage must be between zero and one.";
+            if (housingScanIntervalTicks < 1 || arrivalIntervalTicks < 1 || maximumArrivalBatchSize < 1)
+                yield return "scan and arrival intervals and batch size must be positive.";
+        }
+    }
+
     /// <summary>Authoritative, sparse world-level record for one tile's settlement decision.</summary>
     public sealed class CivilianSettlementState : IExposable
     {
@@ -348,6 +383,7 @@ namespace RimHistory.Core.DynamicPopulation
         public float BiologicalAge;
         public Gender Gender;
         public string BedFacilityId;
+        public int SleepingSlotIndex = -1;
         public int SpawnCellIndex = -1;
         public int DangerRecoveryUntil;
         public int NextDiseaseCheckTick;
@@ -356,6 +392,7 @@ namespace RimHistory.Core.DynamicPopulation
         public bool Dead;
         public bool Departed;
         public bool ArrivalInProgress;
+        public bool HasEverCompletedArrival;
         public int NextVillageActivityTick;
 
         public void ExposeData()
@@ -368,6 +405,7 @@ namespace RimHistory.Core.DynamicPopulation
             Scribe_Values.Look(ref AppearanceSeed, "appearanceSeed", 0);
             Scribe_Values.Look(ref Gender, "gender");
             Scribe_Values.Look(ref BedFacilityId, "bedFacilityId");
+            Scribe_Values.Look(ref SleepingSlotIndex, "sleepingSlotIndex", -1);
             Scribe_Values.Look(ref SpawnCellIndex, "spawnCellIndex", -1);
             Scribe_Values.Look(ref DangerRecoveryUntil, "dangerRecoveryUntil");
             Scribe_Values.Look(ref NextDiseaseCheckTick, "nextDiseaseCheckTick");
@@ -376,6 +414,7 @@ namespace RimHistory.Core.DynamicPopulation
             Scribe_Values.Look(ref Dead, "dead", false);
             Scribe_Values.Look(ref Departed, "departed", false);
             Scribe_Values.Look(ref ArrivalInProgress, "arrivalInProgress", false);
+            Scribe_Values.Look(ref HasEverCompletedArrival, "hasEverCompletedArrival", false);
             Scribe_Values.Look(ref NextVillageActivityTick, "nextVillageActivityTick", 0);
             Scribe_Values.Look(ref BiologicalAge, "biologicalAge", 0f);
         }

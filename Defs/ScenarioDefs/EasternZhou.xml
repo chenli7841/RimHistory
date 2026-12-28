@@ -469,6 +469,15 @@
         <worldObjectDef>HR_MapMarker_MountainPeak</worldObjectDef>
       </li>
       <li Class="RimHistory.Core.EasternZhouMapLocation">
+        <defName>HR_Landmark_Zhengyi</defName>
+        <label>郑邑（旧郑）</label>
+        <description>郑武公即位</description>
+        <longitude>109.79989</longitude>
+        <latitude>34.54508</latitude>
+        <renderAsMapOverlay>true</renderAsMapOverlay>
+        <worldObjectDef>HR_MapMarker_MountainPeak</worldObjectDef>
+      </li>
+      <li Class="RimHistory.Core.EasternZhouMapLocation">
         <defName>HR_Pass_Huangshan</defName>
         <label>黄山</label>
         <description>黄山</description>

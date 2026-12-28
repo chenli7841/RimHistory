@@ -48,11 +48,15 @@ namespace RimHistory.Core.DynamicPopulation
                 && !string.IsNullOrEmpty(record.RoleDefName)
                 ? DefDatabase<CivilianResidentRoleDef>.GetNamedSilentFail(record.RoleDefName) : null;
 
-        public static SettlementFacilityRecord GetAssignedBed(Pawn pawn) =>
-            CivilianResidentIdentity.TryGetResidentSettlement(pawn, out _)
-                && CivilianResidentIdentity.TryGetResidentRecord(pawn, out CivilianResidentRecord record)
-                && !string.IsNullOrEmpty(record.BedFacilityId)
-                ? SettlementFacilityRegistry.TryGetFacility(pawn.Map, record.BedFacilityId) : null;
+        public static SettlementFacilityRecord GetAssignedBed(Pawn pawn)
+        {
+            if (!CivilianResidentIdentity.TryGetResidentSettlement(pawn, out CivilianSettlementState settlement)
+                || !CivilianResidentIdentity.TryGetResidentRecord(pawn, out CivilianResidentRecord record)
+                || string.IsNullOrEmpty(record.BedFacilityId)) return null;
+            return settlement.Facilities?.FirstOrDefault(facility => facility?.FacilityType == SettlementFacilityType.Bed
+                && string.Equals(facility.FacilityId, record.BedFacilityId, StringComparison.Ordinal))
+                ?? SettlementFacilityRegistry.TryGetFacility(pawn.Map, record.BedFacilityId);
+        }
 
         public static void Generate(Map map)
         {

@@ -7,17 +7,18 @@ using System.Linq;
 using System.Runtime.CompilerServices;
 using UnityEngine;
 using Verse;
+using RimHistory.Core.DynamicPopulation;
 
 namespace RimHistory.Core
 {
     internal sealed class HistoricalEventsQuestTabState
     {
         public bool MainlineSelected;
-        public string Search = string.Empty;
         public string SelectedEventId;
         public bool SelectedRelief;
         public bool SelectedBurial;
         public string SelectedCeremonialTaskId;
+        public bool SelectedVillageHousing;
         public Vector2 ListScroll;
         public Vector2 DetailScroll;
         public HistoricalReliefViewSnapshot ReliefSnapshot;
@@ -40,6 +41,7 @@ namespace RimHistory.Core
         public bool Relief;
         public bool Burial;
         public HistoricalCeremonialBurialTask CeremonialBurial;
+        public bool VillageHousing;
     }
 
     /// <summary>Adds the historical mainline as a fourth native quest-window tab.</summary>
@@ -115,48 +117,45 @@ namespace RimHistory.Core
                 listRect.width - 16f, 30f);
             Rect eventList = new Rect(listRect.x, listRect.y, listRect.width,
                 Mathf.Max(0f, listRect.height - 42f));
-            DrawEventList(eventList.ContractedBy(8f), events, manager, state);
+            DrawEventList(eventList.ContractedBy(8f), events, state);
             if (Widgets.ButtonText(archiveButton, "人道主义档案"))
                 Find.WindowStack.Add(new Dialog_HumanitarianArchive());
             DrawEventDetails(detailRect.ContractedBy(10f), events, manager, state);
         }
 
         private static void DrawEventList(Rect rect, List<HistoricalEventInstance> events,
-            HistoricalEventManager manager, HistoricalEventsQuestTabState state)
+            HistoricalEventsQuestTabState state)
         {
-            Rect searchRect = new Rect(rect.x, rect.y, rect.width, 30f);
-            state.Search = Widgets.TextField(searchRect, state.Search ?? string.Empty);
-            Rect listRect = new Rect(rect.x, searchRect.yMax + 6f, rect.width,
-                Mathf.Max(0f, rect.height - 36f));
+            Rect listRect = rect;
 
             List<HistoricalQuestEntry> entries = new List<HistoricalQuestEntry>();
             foreach (HistoricalEventInstance instance in events)
             {
-                if (MatchesSearch(instance, manager, state.Search))
-                    entries.Add(new HistoricalQuestEntry { Instance = instance });
+                entries.Add(new HistoricalQuestEntry { Instance = instance });
                 if (instance?.humanitarianRelief != null
-                    && instance.humanitarianRelief.initialEligiblePatients > 0
-                    && MatchesReliefSearch(instance, state.Search))
+                    && instance.humanitarianRelief.initialEligiblePatients > 0)
                     entries.Add(new HistoricalQuestEntry { Instance = instance, Relief = true });
-                if (instance?.historicalBurial != null && MatchesReliefSearch(instance, state.Search))
+                if (instance?.historicalBurial != null)
                     entries.Add(new HistoricalQuestEntry { Instance = instance, Burial = true });
                 foreach (HistoricalCeremonialBurialTask ceremonial in HistoricalCeremonialBurialService.TasksFor(instance))
-                    if (ceremonial != null && (state.Search.NullOrEmpty()
-                        || (ceremonial.characterNameSnapshot + " " + ceremonial.historicalCharacterId + " " + ceremonial.eventLabelSnapshot)
-                            .IndexOf(state.Search, StringComparison.CurrentCultureIgnoreCase) >= 0))
+                    if (ceremonial != null)
                         entries.Add(new HistoricalQuestEntry { Instance = instance, CeremonialBurial = ceremonial });
+                if (VillageHousingSubQuestService.ConfigurationFor(instance) != null)
+                    entries.Add(new HistoricalQuestEntry { Instance = instance, VillageHousing = true });
             }
             if (entries.All(entry => entry.Instance?.eventId != state.SelectedEventId
                 || entry.Relief != state.SelectedRelief || entry.Burial != state.SelectedBurial
-                || (entry.CeremonialBurial?.taskId ?? null) != state.SelectedCeremonialTaskId))
+                || (entry.CeremonialBurial?.taskId ?? null) != state.SelectedCeremonialTaskId
+                || entry.VillageHousing != state.SelectedVillageHousing))
             {
                 state.SelectedEventId = entries.FirstOrDefault()?.Instance?.eventId;
                 state.SelectedRelief = false;
                 state.SelectedBurial = entries.FirstOrDefault()?.Burial ?? false;
                 state.SelectedCeremonialTaskId = entries.FirstOrDefault()?.CeremonialBurial?.taskId;
+                state.SelectedVillageHousing = false;
             }
 
-            float rowHeight = 58f;
+            float rowHeight = 30f;
             Rect viewRect = new Rect(0f, 0f, listRect.width - 16f, entries.Count * rowHeight);
             Widgets.BeginScrollView(listRect, ref state.ListScroll, viewRect);
             for (int i = 0; i < entries.Count; i++)
@@ -166,8 +165,11 @@ namespace RimHistory.Core
                 HistoricalEventDef def = instance.Definition;
                 if (def == null) continue;
                 Rect row = new Rect(0f, i * rowHeight, viewRect.width, rowHeight - 2f);
-                if (instance.eventId == state.SelectedEventId && entry.Relief == state.SelectedRelief && entry.Burial == state.SelectedBurial
-                    && entry.CeremonialBurial?.taskId == state.SelectedCeremonialTaskId) Widgets.DrawOptionSelected(row);
+                bool selected = instance.eventId == state.SelectedEventId && entry.Relief == state.SelectedRelief && entry.Burial == state.SelectedBurial
+                    && entry.CeremonialBurial?.taskId == state.SelectedCeremonialTaskId
+                    && entry.VillageHousing == state.SelectedVillageHousing;
+                Widgets.DrawBoxSolid(row, EntryColor(entry));
+                if (selected) Widgets.DrawBox(row, 1);
                 else Widgets.DrawHighlightIfMouseover(row);
                 if (Widgets.ButtonInvisible(row))
                 {
@@ -175,29 +177,32 @@ namespace RimHistory.Core
                     state.SelectedRelief = entry.Relief;
                     state.SelectedBurial = entry.Burial;
                     state.SelectedCeremonialTaskId = entry.CeremonialBurial?.taskId;
+                    state.SelectedVillageHousing = entry.VillageHousing;
                 }
 
                 Text.Font = GameFont.Small;
                 string title = entry.CeremonialBurial != null
                     ? DefDatabase<HistoricalCeremonialBurialDef>.GetNamedSilentFail(entry.CeremonialBurial.defName)?.taskTitle ?? entry.CeremonialBurial.characterNameSnapshot + "的礼葬"
                     : entry.Burial ? instance.Definition?.humanitarianBurialDef?.taskLabel ?? "逝者的安息"
-                    : entry.Relief ? instance.Definition?.humanitarianReliefDef?.taskLabel ?? "战火之后的仁慈" : def.label;
-                bool child = entry.Relief || entry.Burial || entry.CeremonialBurial != null;
-                Widgets.Label(new Rect(row.x + (child ? 18f : 6f), row.y + 4f,
-                    row.width - (child ? 24f : 12f), 24f), child ? "└ " + title : title);
-                Text.Font = GameFont.Tiny;
-                Widgets.Label(new Rect(row.x + 6f, row.y + 29f, row.width - 12f, 21f),
-                    entry.CeremonialBurial != null ? HistoricalCeremonialBurialService.StateLabel(entry.CeremonialBurial.state) + " · " + entry.CeremonialBurial.characterNameSnapshot
-                        : entry.Burial ? BurialEntryStatus(instance) + " · " + HistoricalCalendar.FormatDateTime(instance.scheduledTick)
-                        : entry.Relief ? ReliefEntryStatus(instance) + " · " + HistoricalCalendar.FormatDateTime(instance.scheduledTick)
-                        : def.IsNarrativePresentation ? "历史记载 · " + NarrativeStatusLabel(instance)
-                        : HistoricalCalendar.FormatDateTime(instance.scheduledTick));
+                    : entry.Relief ? instance.Definition?.humanitarianReliefDef?.taskLabel ?? "战火之后的仁慈"
+                    : entry.VillageHousing ? "安居之所" : def.label;
+                if (entry.VillageHousing)
+                {
+                    VillageHousingSubQuestRuntime housing = VillageHousingSubQuestService.ProjectFor(instance)?.HousingSubQuest;
+                    title += housing?.Completed == true ? "：已完成"
+                        : housing?.Status == VillageHousingSubQuestStatus.ClosedIncomplete ? "：已结束"
+                        : housing == null ? (instance.state == HistoricalEventState.Completed ? "：未激活" : "：可选")
+                        : "：" + housing.HousedVillagerCount + " / " + housing.TargetPopulation + "人已入住";
+                }
+                bool child = entry.Relief || entry.Burial || entry.CeremonialBurial != null || entry.VillageHousing;
+                Widgets.Label(new Rect(row.x + (child ? 18f : 6f), row.y + 2f,
+                    row.width - (child ? 24f : 12f), 24f), title);
             }
             Widgets.EndScrollView();
             if (entries.Count == 0)
             {
                 Text.Font = GameFont.Small;
-                Widgets.Label(new Rect(listRect.x, listRect.y + 42f, listRect.width, 40f),
+                Widgets.Label(new Rect(listRect.x + 8f, listRect.y + 8f, listRect.width - 16f, 40f),
                     "没有找到匹配的历史事件。");
             }
             Text.Font = GameFont.Small;
@@ -217,6 +222,11 @@ namespace RimHistory.Core
             {
                 HistoricalCeremonialBurialTask ceremonial = instance.ceremonialBurials?.FirstOrDefault(task => task?.taskId == state.SelectedCeremonialTaskId);
                 if (ceremonial != null) { DrawCeremonialBurialDetails(rect, instance, ceremonial, state); return; }
+            }
+            if (state.SelectedVillageHousing)
+            {
+                DrawVillageHousingDetails(rect, instance, state);
+                return;
             }
             if (state.SelectedBurial && instance.historicalBurial != null)
             {
@@ -509,24 +519,66 @@ namespace RimHistory.Core
                 : "当前目标地图内没有活着的殖民者；最终资格将在事件开始时判定。";
         }
 
-        private static bool MatchesSearch(HistoricalEventInstance instance, HistoricalEventManager manager,
-            string search)
+        private static Color EntryColor(HistoricalQuestEntry entry)
         {
-            if (search.NullOrEmpty()) return true;
-            HistoricalEventDef def = instance.Definition;
-            string haystack = (def?.label ?? string.Empty) + " " + instance.eventId + " "
-                + (def?.description ?? string.Empty)
-                + " " + (manager?.GetLocationLabel(instance) ?? string.Empty);
-            return haystack.IndexOf(search, StringComparison.CurrentCultureIgnoreCase) >= 0;
-        }
+            if (entry?.VillageHousing == true)
+            {
+                VillageHousingSubQuestRuntime housing = VillageHousingSubQuestService.ProjectFor(entry.Instance)?.HousingSubQuest;
+                if (housing?.Completed == true || housing?.Status == VillageHousingSubQuestStatus.Completed)
+                    return new Color(0.10f, 0.34f, 0.11f, 1f);
+                if (housing?.Status == VillageHousingSubQuestStatus.ClosedIncomplete)
+                    return new Color(0.56f, 0.40f, 0.16f, 1f);
+                if (housing == null && entry.Instance?.state == HistoricalEventState.Completed)
+                    return new Color(0.56f, 0.40f, 0.16f, 1f);
+                return new Color(0.37f, 0.17f, 0.17f, 1f);
+            }
+            if (entry?.CeremonialBurial != null)
+            {
+                switch (entry.CeremonialBurial.state)
+                {
+                    case HistoricalCeremonialBurialState.Completed:
+                        return new Color(0.10f, 0.34f, 0.11f, 1f);
+                    case HistoricalCeremonialBurialState.Closed:
+                    case HistoricalCeremonialBurialState.Unavailable:
+                        return new Color(0.56f, 0.40f, 0.16f, 1f);
+                    default:
+                        return new Color(0.37f, 0.17f, 0.17f, 1f);
+                }
+            }
+            if (entry?.Burial == true && entry.Instance?.historicalBurial != null)
+            {
+                switch (entry.Instance.historicalBurial.state)
+                {
+                    case HistoricalBurialTaskState.Completed:
+                        return new Color(0.10f, 0.34f, 0.11f, 1f);
+                    case HistoricalBurialTaskState.Closed:
+                    case HistoricalBurialTaskState.Aborted:
+                        return new Color(0.56f, 0.40f, 0.16f, 1f);
+                    default:
+                        return new Color(0.37f, 0.17f, 0.17f, 1f);
+                }
+            }
+            if (entry?.Relief == true && entry.Instance?.humanitarianRelief != null)
+            {
+                switch (entry.Instance.humanitarianRelief.state)
+                {
+                    case HistoricalReliefState.Completed:
+                        return new Color(0.10f, 0.34f, 0.11f, 1f);
+                    case HistoricalReliefState.Closed:
+                    case HistoricalReliefState.Aborted:
+                        return new Color(0.56f, 0.40f, 0.16f, 1f);
+                    default:
+                        return new Color(0.37f, 0.17f, 0.17f, 1f);
+                }
+            }
 
-        private static bool MatchesReliefSearch(HistoricalEventInstance instance, string search)
-        {
-            if (search.NullOrEmpty()) return true;
-            string label = instance?.Definition?.humanitarianReliefDef?.taskLabel ?? "战火之后的仁慈";
-            string burial = instance?.Definition?.humanitarianBurialDef?.taskLabel ?? "逝者的安息";
-            string haystack = label + " " + burial + " " + instance?.eventId + " " + instance?.Definition?.label;
-            return haystack.IndexOf(search, StringComparison.CurrentCultureIgnoreCase) >= 0;
+            HistoricalEventInstance instance = entry?.Instance;
+            if (instance?.state == HistoricalEventState.Completed)
+                return new Color(0.10f, 0.34f, 0.11f, 1f);
+            if (instance != null && instance.state == HistoricalEventState.Scheduled
+                && Find.TickManager != null && Find.TickManager.TicksGame > instance.scheduledTick)
+                return new Color(0.56f, 0.40f, 0.16f, 1f);
+            return new Color(0.37f, 0.17f, 0.17f, 1f);
         }
 
         private static string ReliefEntryStatus(HistoricalEventInstance instance)
@@ -549,6 +601,45 @@ namespace RimHistory.Core
             HistoricalBurialTaskState.Aborted => "安葬已中止",
             _ => "安葬记录"
         };
+
+        private static void DrawVillageHousingDetails(Rect rect, HistoricalEventInstance instance,
+            HistoricalEventsQuestTabState state)
+        {
+            HistoricalVillageHousingSubQuestDef definition = VillageHousingSubQuestService.ConfigurationFor(instance);
+            if (definition == null)
+            {
+                Widgets.Label(rect, "村庄建设子任务配置不可用。");
+                return;
+            }
+            float width = rect.width - 18f;
+            float y = 0f;
+            Rect view = new Rect(0f, 0f, width, Mathf.Max(rect.height, 620f));
+            Widgets.BeginScrollView(rect, ref state.DetailScroll, view);
+            Text.Font = GameFont.Medium;
+            Widgets.Label(new Rect(0f, y, width, 36f), definition.LabelCap.ToString());
+            y += 42f;
+            Text.Font = GameFont.Small;
+            string description = definition.description ?? string.Empty;
+            float descriptionHeight = Mathf.Max(28f, Text.CalcHeight(description, width));
+            Widgets.Label(new Rect(0f, y, width, descriptionHeight), description);
+            y += descriptionHeight + 10f;
+            string status = VillageHousingSubQuestService.Describe(instance);
+            float statusHeight = Mathf.Max(180f, Text.CalcHeight(status, width));
+            Widgets.Label(new Rect(0f, y, width, statusHeight), status);
+            y += statusHeight + 8f;
+            Text.Anchor = TextAnchor.UpperLeft;
+            if (Widgets.ButtonText(new Rect(0f, y, width, 32f), "定位住宅建设区"))
+            {
+                HistoricalEventManager manager = HistoricalEventManager.Current;
+                if (manager != null && manager.TryGetTargetTile(instance, out PlanetTile tile))
+                {
+                    VillageConstructionService.VillageOverlayVisible = true;
+                    CameraJumper.TryJump(tile, CameraJumper.MovementMode.Pan);
+                }
+            }
+            Text.Font = GameFont.Small;
+            Text.Anchor = TextAnchor.UpperLeft;
+        }
 
         private static void DrawBurialDetails(Rect rect, HistoricalEventInstance instance, HistoricalEventsQuestTabState state)
         {

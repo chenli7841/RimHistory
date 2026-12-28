@@ -1,0 +1,21 @@
+<Defs>
+  <RimHistory.Core.DynamicPopulation.HistoricalVillageHousingSubQuestDef>
+    <defName>ZW_Accession_VillageHousing</defName>
+    <label>安居之所</label>
+    <description>为即将入住郑邑的村民修建住宅和睡眠位置。村民将根据可用住宿容量陆续入住，建设完全自愿，不影响郑武公即位仪式。</description>
+    <parentEventId>HE_ZhengWuGongAccession</parentEventId>
+    <villageId>zhengyivillage</villageId>
+    <targetPopulation>16</targetPopulation>
+    <minimumRoomArea>6</minimumRoomArea>
+    <requiredRoofCoverage>1.0</requiredRoofCoverage>
+    <housingScanIntervalTicks>2500</housingScanIntervalTicks>
+    <arrivalIntervalTicks>600</arrivalIntervalTicks>
+    <maximumArrivalBatchSize>4</maximumArrivalBatchSize>
+    <allowSleepingSpots>true</allowSleepingSpots>
+    <allowDoubleBeds>true</allowDoubleBeds>
+    <requireArtificialFloor>false</requireArtificialFloor>
+    <requireTemperatureComfort>false</requireTemperatureComfort>
+    <requireRoomBeauty>false</requireRoomBeauty>
+    <allowCompletionAfterParentEvent>true</allowCompletionAfterParentEvent>
+  </RimHistory.Core.DynamicPopulation.HistoricalVillageHousingSubQuestDef>
+</Defs>

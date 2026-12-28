@@ -89,7 +89,7 @@
     <label>虢公拥立周携王</label>
     <description>虢公翰拥立王子余臣为周天子，是为周携王。周平王与周携王分别主张天子王位，史称二王并立。</description>
     <scenarioName>先秦</scenarioName>
-    <!-- Same date as the existing migration milestone. eventOrder makes this record apply first. -->
+    <!-- 770 BC spring, first day. -->
     <historicalYear>770</historicalYear>
     <dayOfYear>1</dayOfYear>
     <hourOfDay>14</hourOfDay>
@@ -143,8 +143,8 @@
     <description>周平王迁都洛邑，东周时期由此开始。</description>
     <scenarioName>先秦</scenarioName>
     <historicalYear>770</historicalYear>
-    <!-- Editable independent date for the Eastern Zhou migration milestone. -->
-    <dayOfYear>1</dayOfYear>
+    <!-- 770 BC summer, first day. -->
+    <dayOfYear>16</dayOfYear>
     <hourOfDay>14</hourOfDay>
     <eventOrder>100</eventOrder>
     <locationId>HR_Landmark_Luoyi</locationId>
@@ -184,11 +184,11 @@
     <label>郑武公即位</label>
     <description>《史记·郑世家》记载，郑桓公死后，郑人共立其子掘突为君。此事件的具体游戏日期、地点和现场仪式属于场景设计。</description>
     <scenarioName>先秦</scenarioName>
-    <!-- 可调整的游戏调度时间，并非史料确证的即位日。设置在郑桓公死后、周平王东迁节点之后。 -->
-    <historicalYear>770</historicalYear>
-    <dayOfYear>2</dayOfYear>
+    <!-- 771 BC autumn, first day. This is a game-calendar date, not a source-confirmed accession date. -->
+    <historicalYear>771</historicalYear>
+    <dayOfYear>31</dayOfYear>
     <hourOfDay>14</hourOfDay>
-    <locationId>HR_Landmark_ZhengOldTown</locationId>
+    <locationId>HR_Landmark_Zhengyi</locationId>
     <eventType>HistoricalMilestone</eventType>
     <milestoneSceneDefName>HR_ZhengWuGongAccessionScene</milestoneSceneDefName>
     <outcomeDescription>郑人共立掘突为君，后世称郑武公。</outcomeDescription>

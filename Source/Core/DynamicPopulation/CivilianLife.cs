@@ -264,11 +264,18 @@ namespace RimHistory.Core.DynamicPopulation
             if (!string.IsNullOrEmpty(facility.ThingDefName))
             {
                 IntVec3 origin = map.cellIndices.IndexToCell(facility.CellIndex);
-                thing = map.thingGrid.ThingsListAtFast(origin).FirstOrDefault(t => t.def.defName == facility.ThingDefName && t.Faction?.IsPlayer != true);
+                thing = map.thingGrid.ThingsListAtFast(origin).FirstOrDefault(t => t.def.defName == facility.ThingDefName
+                    && (t.Faction?.IsPlayer != true || facility.FacilityType == SettlementFacilityType.Bed
+                        && CivilianResidentIdentity.TryGetResidentRecord(pawn, out CivilianResidentRecord resident)
+                        && resident.BedFacilityId == facility.FacilityId));
                 if (thing == null) return null;
             }
             if (thing is Building_Bed bed && (activity == CivilianActivity.Sleeping || activity == CivilianActivity.SickRest))
-                cell = bed.GetSleepingSlotPos(0);
+            {
+                int slotIndex = CivilianResidentIdentity.TryGetResidentRecord(pawn, out CivilianResidentRecord resident)
+                    ? Math.Max(0, Math.Min(resident.SleepingSlotIndex, bed.SleepingSlotsCount - 1)) : 0;
+                cell = bed.GetSleepingSlotPos(slotIndex);
+            }
             if (!CivilianResidentIdentity.IsInsideOwnSettlement(pawn, cell)
                 || !SafeToUse(pawn, cell) || !pawn.CanReserve(cell)) return null;
             return Make(activity, cell, duration, thing);
@@ -376,8 +383,34 @@ namespace RimHistory.Core.DynamicPopulation
         {
             if (!CivilianResidentIdentity.TryGetResidentRecord(___pawn, out CivilianResidentRecord record)
                 || !___pawn.Spawned || ___pawn.Downed || ___pawn.Dead || ___pawn.InMentalState) return true;
-            if (record.ArrivalInProgress && SettlementRegionService.IsProtectedCell(___pawn.Map, ___pawn.Position))
+            if (record.ArrivalInProgress && VillageHousingSubQuestService.IsManagedHousingArrival(___pawn, record))
+            {
+                if (VillageHousingSubQuestService.IsInsideAssignedHome(___pawn, record))
+                {
+                    record.ArrivalInProgress = false;
+                    record.HasEverCompletedArrival = true;
+                    VillageHousingSubQuestService.NotifyResidentArrived(___pawn);
+                }
+                else if (SettlementRegionService.IsProtectedCell(___pawn.Map, ___pawn.Position)
+                    && VillageHousingSubQuestService.TryGetArrivalTarget(___pawn, record, out IntVec3 home))
+                {
+                    __0 = null;
+                    __result = new ThinkResult(JobMaker.MakeJob(JobDefOf.Goto, home), null);
+                    return false;
+                }
+                else if (SettlementRegionService.IsProtectedCell(___pawn.Map, ___pawn.Position))
+                {
+                    record.ArrivalInProgress = false;
+                    record.HasEverCompletedArrival = true;
+                    VillageHousingSubQuestService.NotifyResidentArrived(___pawn);
+                }
+            }
+            else if (record.ArrivalInProgress && SettlementRegionService.IsProtectedCell(___pawn.Map, ___pawn.Position))
+            {
                 record.ArrivalInProgress = false;
+                record.HasEverCompletedArrival = true;
+                VillageHousingSubQuestService.NotifyResidentArrived(___pawn);
+            }
             if (record.ArrivalInProgress) return true;
             __0 = null;
             __result = new ThinkResult(CivilianLife.Choose(___pawn, record), null);

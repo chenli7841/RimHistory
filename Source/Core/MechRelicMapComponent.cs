@@ -15,6 +15,14 @@ namespace RimHistory.Core
         private const int CheckIntervalTicks = 250;
         private const string PowerCellDefName = "UnstablePowerCell";
         private const string CountdownActivatorDefName = "ActivatorCountdown";
+        private static readonly HashSet<string> CapturableClusterCoreDefNames = new HashSet<string>
+        {
+            "UnstablePowerCell",
+            "BroadshieldCore",
+            "ShieldGeneratorBullets",
+            "ShieldGeneratorMortar",
+            "Gloomlight"
+        };
 
         private List<MechRelicClusterRecord> generatedClusters = new List<MechRelicClusterRecord>();
         private int nextClusterTick;
@@ -69,12 +77,24 @@ namespace RimHistory.Core
         }
 
         private int CountExistingClusters() => generatedClusters?.Count(record =>
-            record?.Things?.Any(thing => thing != null && !thing.Destroyed && thing.Spawned) == true) ?? 0;
+            HasRemainingSpawnedThings(record) && !HasCapturedCore(record)) ?? 0;
+
+        private static bool HasRemainingSpawnedThings(MechRelicClusterRecord record) =>
+            record?.Things?.Any(thing => thing != null && !thing.Destroyed && thing.Spawned) == true;
+
+        private static bool HasCapturedCore(MechRelicClusterRecord record)
+        {
+            Faction playerFaction = Faction.OfPlayer;
+            return record?.Things?.Any(thing => thing != null && !thing.Destroyed
+                && CapturableClusterCoreDefNames.Contains(thing.def?.defName)
+                && thing.Faction == playerFaction) == true;
+        }
 
         private void RemoveExpiredRecords()
         {
             generatedClusters?.RemoveAll(record => record == null
                 || record.Things == null
+                || HasCapturedCore(record)
                 || !record.Things.Any(thing => thing != null && !thing.Destroyed && thing.Spawned));
         }
 
