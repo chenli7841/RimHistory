@@ -42,6 +42,7 @@ namespace RimHistory.Core
         public HistoricalReliefInstance humanitarianRelief;
         public HistoricalBurialTask historicalBurial;
         public List<HistoricalCeremonialBurialTask> ceremonialBurials = new List<HistoricalCeremonialBurialTask>();
+        public HistoricalCeremonyPreparationRuntime preparationAchievements = new HistoricalCeremonyPreparationRuntime();
         public List<string> historicalExecutionTargetsStarted = new List<string>();
         public List<Pawn> initialNeedProtectionAppliedPawns = new List<Pawn>();
         public List<HistoricalArmyRuntime> armies = new List<HistoricalArmyRuntime>();
@@ -87,6 +88,7 @@ namespace RimHistory.Core
             Scribe_Deep.Look(ref humanitarianRelief, "humanitarianRelief");
             Scribe_Deep.Look(ref historicalBurial, "historicalBurial");
             Scribe_Collections.Look(ref ceremonialBurials, "historicalCeremonialBurials", LookMode.Deep);
+            Scribe_Deep.Look(ref preparationAchievements, "preparationAchievements");
             Scribe_Collections.Look(ref historicalExecutionTargetsStarted, "historicalExecutionTargetsStarted", LookMode.Value);
             Scribe_Collections.Look(ref initialNeedProtectionAppliedPawns, "initialNeedProtectionAppliedPawns", LookMode.Reference);
             Scribe_Collections.Look(ref armies, "historicalArmies", LookMode.Deep);
@@ -106,6 +108,7 @@ namespace RimHistory.Core
                 loggedWorldStateChangeErrorIds = loggedWorldStateChangeErrorIds ?? new List<string>();
                 historicalBattleParticipants.RemoveAll(record => record == null || record.pawn == null);
                 ceremonialBurials = ceremonialBurials ?? new List<HistoricalCeremonialBurialTask>();
+                preparationAchievements = preparationAchievements ?? new HistoricalCeremonyPreparationRuntime();
                 ceremonialBurials.RemoveAll(task => task == null || task.taskId.NullOrEmpty());
                 historicalExecutionTargetsStarted = historicalExecutionTargetsStarted ?? new List<string>();
                 initialNeedProtectionAppliedPawns = initialNeedProtectionAppliedPawns ?? new List<Pawn>();
@@ -369,6 +372,7 @@ namespace RimHistory.Core
             HistoricalPopulationController.Tick(this, now);
             HistoricalReliefUtility.Tick(this, now);
             HistoricalBurialUtility.Tick(this, now);
+            HistoricalCeremonyPreparationService.Tick(this);
             eventScratch.Clear();
             eventScratch.AddRange(instances.OrderBy(item => item.scheduledTick)
                 .ThenBy(item => item.Definition?.eventOrder ?? 0)
@@ -898,6 +902,7 @@ namespace RimHistory.Core
             }
             instance.state = HistoricalEventState.Completed;
             instance.actualEndTick = now;
+            string preparationSummary = HistoricalCeremonyPreparationService.Finalize(instance);
             if (!instance.resultNotificationSent)
             {
                 string text = def.label + "已发生。\n历史时间："
@@ -905,7 +910,8 @@ namespace RimHistory.Core
                     + "\n地点：" + GetLocationLabel(instance)
                     + "\n史书记载：《史记·郑世家》记载郑桓公死后，郑人共立其子掘突为君，后世称郑武公。"
                     + "\n场景配置的具体日期、地点和仪式动作属于游戏演绎设计。"
-                    + "\n见证状态：" + WitnessLabel(witnessStatus);
+                    + "\n见证状态：" + WitnessLabel(witnessStatus)
+                    + (preparationSummary ?? string.Empty);
                 SendLetter("历史事件结算：" + def.label, text, "NeutralEvent");
                 instance.resultNotificationSent = true;
             }

@@ -1,0 +1,25 @@
+<Defs>
+  <RimHistory.Core.HistoricalCeremonyPreparationDef>
+    <defName>ZW_Accession_CeremonyPreparation</defName>
+    <label>郑武公即位仪式筹备成就</label>
+    <description>记录仪式场地铺装、清洁与礼火照明筹备。</description>
+    <eventId>HE_ZhengWuGongAccession</eventId>
+    <evaluationAreaMarkerId>zw_accession_event_area</evaluationAreaMarkerId>
+    <evaluationIntervalTicks>600</evaluationIntervalTicks>
+    <floorBronzeThreshold>0.50</floorBronzeThreshold>
+    <floorSilverThreshold>0.80</floorSilverThreshold>
+    <floorGoldThreshold>1.00</floorGoldThreshold>
+    <cleanBronzeThreshold>0.90</cleanBronzeThreshold>
+    <cleanSilverThreshold>0.98</cleanSilverThreshold>
+    <cleanGoldThreshold>1.00</cleanGoldThreshold>
+    <requireNoCorpses>true</requireNoCorpses>
+    <goldRequiresNoFilth>true</goldRequiresNoFilth>
+    <lightsBronzeCount>4</lightsBronzeCount>
+    <lightsSilverCount>8</lightsSilverCount>
+    <lightsGoldCount>12</lightsGoldCount>
+    <allowedAncientLightingDefs>
+      <li>TorchLamp</li>
+      <li>Brazier</li>
+    </allowedAncientLightingDefs>
+  </RimHistory.Core.HistoricalCeremonyPreparationDef>
+</Defs>

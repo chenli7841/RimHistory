@@ -187,6 +187,7 @@ namespace RimHistory.Core
                 MoveToMarker(runtime.successor, map, scene.mainPositionMarkerId, scene.eventAreaMarkerId);
                 Face(runtime.host, runtime.successor);
                 foreach (Pawn pawn in runtime.officials) Face(pawn, runtime.successor);
+                HistoricalCeremonyPreparationService.CaptureSnapshot(instance, map);
                 runtime.phase = 3; runtime.phaseTicks = 0;
             }
             else if (runtime.phase == 3)
