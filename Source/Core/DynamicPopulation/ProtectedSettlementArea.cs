@@ -194,6 +194,7 @@ namespace RimHistory.Core.DynamicPopulation
             base.MapComponentOnGUI();
             VillageConstructionProject project = SettlementState?.VillageProject;
             if (project == null || !project.Enabled) return;
+            VillageFoodSupplyService.DrawOverlay(map, SettlementState.SettlementId);
             VillageHousingSubQuestRuntime housing = project.HousingSubQuest;
             Rect panel = new Rect(12f, 110f, 410f, 222f);
             Widgets.DrawMenuSection(panel);
@@ -251,6 +252,26 @@ namespace RimHistory.Core.DynamicPopulation
             {
                 IntVec3 entry = project.MapCell(map, project.EntranceCell);
                 if (entry.InBounds(map)) Find.CameraDriver.JumpToCurrentMapLoc(entry);
+            }
+
+            VillageFoodSupplyDef foodDef = VillageFoodSupplyService.ConfigurationFor(SettlementState.SettlementId);
+            if (foodDef != null)
+            {
+                Rect foodPanel = new Rect(12f, panel.yMax + 8f, 410f, 208f);
+                Widgets.DrawMenuSection(foodPanel);
+                Widgets.Label(new Rect(foodPanel.x + 8f, foodPanel.y + 6f, 394f, 24f), "村民食物供应");
+                string foodSummary = VillageFoodSupplyService.Describe(map, SettlementState.SettlementId);
+                string[] summaryLines = foodSummary.Split('\n');
+                Widgets.Label(new Rect(foodPanel.x + 8f, foodPanel.y + 30f, 394f, 142f),
+                    string.Join("\n", summaryLines.Take(6)));
+                List<IntVec3> foodCells = VillageFoodSupplyService.GetLocatedCells(map, SettlementState.SettlementId);
+                if (Widgets.ButtonText(new Rect(foodPanel.x + 8f, foodPanel.yMax - 30f, 180f, 24f), "定位村民食物供应区"))
+                {
+                    VillageConstructionService.VillageOverlayVisible = true;
+                    if (foodCells.Count > 0) Find.CameraDriver.JumpToCurrentMapLoc(foodCells[foodCells.Count / 2]);
+                }
+                Widgets.Label(new Rect(foodPanel.x + 196f, foodPanel.yMax - 29f, 206f, 24f), foodCells.Count == 0
+                    ? "未配置供应区，村民正常生活" : "供应区域已标出，食物会实际消耗");
             }
         }
 

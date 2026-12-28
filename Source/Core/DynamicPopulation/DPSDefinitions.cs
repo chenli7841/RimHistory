@@ -128,6 +128,76 @@ namespace RimHistory.Core.DynamicPopulation
         }
     }
 
+    /// <summary>Authorizes food access for one existing village and its configured tile-map marker zones.</summary>
+    public sealed class VillageFoodSupplyDef : Def
+    {
+        public string villageId;
+        public List<string> foodSupplyMarkerIds = new List<string>();
+        public List<string> allowedFoodDefs = new List<string>();
+        public List<string> allowedFoodCategories = new List<string>();
+        public List<string> disallowedFoodDefs = new List<string>();
+        public List<string> disallowedFoodCategories = new List<string>();
+        public int foodSearchThresholdPercent = 30;
+        public int failedSearchCooldownTicks = 600;
+        public int searchCooldownJitterTicks = 300;
+        public int cacheRefreshIntervalTicks = 600;
+        public bool allowRawPlantFood = true;
+        public bool allowRawMeat;
+        public bool allowCorpseFood;
+        public bool allowAnimalFeed;
+        public bool respectForbiddenFood = true;
+        public bool trackFoodConsumption = true;
+
+        public override IEnumerable<string> ConfigErrors()
+        {
+            foreach (string error in base.ConfigErrors()) yield return error;
+            if (string.IsNullOrWhiteSpace(villageId)) yield return "villageId is required.";
+            if (foodSupplyMarkerIds == null || foodSupplyMarkerIds.Count == 0
+                || foodSupplyMarkerIds.Any(string.IsNullOrWhiteSpace))
+                yield return "At least one foodSupplyMarkerId is required.";
+            if (foodSearchThresholdPercent < 0 || foodSearchThresholdPercent > 100)
+                yield return "foodSearchThresholdPercent must be between 0 and 100.";
+            if (failedSearchCooldownTicks < 1 || searchCooldownJitterTicks < 0 || cacheRefreshIntervalTicks < 60)
+                yield return "Food search cooldowns must be non-negative and cache refresh must be at least 60 ticks.";
+        }
+    }
+
+    public sealed class VillageFoodConsumedDefCount : IExposable
+    {
+        public string DefName;
+        public int Units;
+
+        public void ExposeData()
+        {
+            Scribe_Values.Look(ref DefName, "defName");
+            Scribe_Values.Look(ref Units, "units", 0);
+        }
+    }
+
+    /// <summary>Compact village-level aggregate. Per-meal detail is deliberately not kept in saves.</summary>
+    public sealed class VillageFoodConsumptionStats : IExposable
+    {
+        public long TotalFoodConsumptionEvents;
+        public float TotalNutritionConsumed;
+        public int LastFoodConsumptionTick;
+        public List<VillageFoodConsumedDefCount> ConsumedFoodUnitsByDef = new List<VillageFoodConsumedDefCount>();
+        public List<string> UniqueVillagersFed = new List<string>();
+
+        public void ExposeData()
+        {
+            Scribe_Values.Look(ref TotalFoodConsumptionEvents, "totalFoodConsumptionEvents", 0L);
+            Scribe_Values.Look(ref TotalNutritionConsumed, "totalNutritionConsumed", 0f);
+            Scribe_Values.Look(ref LastFoodConsumptionTick, "lastFoodConsumptionTick", 0);
+            Scribe_Collections.Look(ref ConsumedFoodUnitsByDef, "consumedFoodUnitsByDef", LookMode.Deep);
+            Scribe_Collections.Look(ref UniqueVillagersFed, "uniqueVillagersFed", LookMode.Value);
+            if (Scribe.mode == LoadSaveMode.PostLoadInit)
+            {
+                ConsumedFoodUnitsByDef = ConsumedFoodUnitsByDef ?? new List<VillageFoodConsumedDefCount>();
+                UniqueVillagersFed = UniqueVillagersFed ?? new List<string>();
+            }
+        }
+    }
+
     /// <summary>Authoritative, sparse world-level record for one tile's settlement decision.</summary>
     public sealed class CivilianSettlementState : IExposable
     {
@@ -169,6 +239,7 @@ namespace RimHistory.Core.DynamicPopulation
         public VillageConstructionProject VillageProject;
         public List<CivilianResidentRecord> Residents = new List<CivilianResidentRecord>();
         public List<SettlementFacilityRecord> Facilities = new List<SettlementFacilityRecord>();
+        public VillageFoodConsumptionStats FoodConsumption = new VillageFoodConsumptionStats();
         public List<SettlementBuildingRecord> OriginalBuildings = new List<SettlementBuildingRecord>();
         public List<SettlementTerrainRecord> OriginalTerrainChanges = new List<SettlementTerrainRecord>();
         public SettlementMapSnapshot LastSnapshot;
@@ -216,6 +287,7 @@ namespace RimHistory.Core.DynamicPopulation
             Scribe_Deep.Look(ref VillageProject, "villageConstructionProject");
             Scribe_Collections.Look(ref Residents, "residents", LookMode.Deep);
             Scribe_Collections.Look(ref Facilities, "facilities", LookMode.Deep);
+            Scribe_Deep.Look(ref FoodConsumption, "foodConsumption");
             Scribe_Collections.Look(ref OriginalBuildings, "originalBuildings", LookMode.Deep);
             Scribe_Collections.Look(ref OriginalTerrainChanges, "originalTerrainChanges", LookMode.Deep);
             Scribe_Deep.Look(ref LastSnapshot, "lastSnapshot");
@@ -224,6 +296,7 @@ namespace RimHistory.Core.DynamicPopulation
             {
                 Residents = Residents ?? new List<CivilianResidentRecord>();
                 Facilities = Facilities ?? new List<SettlementFacilityRecord>();
+                FoodConsumption = FoodConsumption ?? new VillageFoodConsumptionStats();
                 OriginalBuildings = OriginalBuildings ?? new List<SettlementBuildingRecord>();
                 OriginalTerrainChanges = OriginalTerrainChanges ?? new List<SettlementTerrainRecord>();
             }
@@ -384,6 +457,10 @@ namespace RimHistory.Core.DynamicPopulation
         public Gender Gender;
         public string BedFacilityId;
         public int SleepingSlotIndex = -1;
+        public int NextAllowedFoodSearchTick;
+        public int LastFoodConsumptionTick;
+        public int AuthorizedFoodThingId = -1;
+        public string AuthorizedFoodAreaId;
         public int SpawnCellIndex = -1;
         public int DangerRecoveryUntil;
         public int NextDiseaseCheckTick;
@@ -393,6 +470,7 @@ namespace RimHistory.Core.DynamicPopulation
         public bool Departed;
         public bool ArrivalInProgress;
         public bool HasEverCompletedArrival;
+        public bool StarvationProtectionInitialized;
         public int NextVillageActivityTick;
 
         public void ExposeData()
@@ -406,6 +484,10 @@ namespace RimHistory.Core.DynamicPopulation
             Scribe_Values.Look(ref Gender, "gender");
             Scribe_Values.Look(ref BedFacilityId, "bedFacilityId");
             Scribe_Values.Look(ref SleepingSlotIndex, "sleepingSlotIndex", -1);
+            Scribe_Values.Look(ref NextAllowedFoodSearchTick, "nextAllowedFoodSearchTick", 0);
+            Scribe_Values.Look(ref LastFoodConsumptionTick, "lastFoodConsumptionTick", 0);
+            Scribe_Values.Look(ref AuthorizedFoodThingId, "authorizedFoodThingId", -1);
+            Scribe_Values.Look(ref AuthorizedFoodAreaId, "authorizedFoodAreaId");
             Scribe_Values.Look(ref SpawnCellIndex, "spawnCellIndex", -1);
             Scribe_Values.Look(ref DangerRecoveryUntil, "dangerRecoveryUntil");
             Scribe_Values.Look(ref NextDiseaseCheckTick, "nextDiseaseCheckTick");
@@ -415,6 +497,7 @@ namespace RimHistory.Core.DynamicPopulation
             Scribe_Values.Look(ref Departed, "departed", false);
             Scribe_Values.Look(ref ArrivalInProgress, "arrivalInProgress", false);
             Scribe_Values.Look(ref HasEverCompletedArrival, "hasEverCompletedArrival", false);
+            Scribe_Values.Look(ref StarvationProtectionInitialized, "starvationProtectionInitialized", false);
             Scribe_Values.Look(ref NextVillageActivityTick, "nextVillageActivityTick", 0);
             Scribe_Values.Look(ref BiologicalAge, "biologicalAge", 0f);
         }

@@ -130,7 +130,7 @@ namespace RimHistory.Core.DynamicPopulation
             if (!CivilianResidentIdentity.IsCivilianResident(pawn)) return;
             var settings = RimHistoryMod.CurrentSettings;
             if (settings?.EnableCivilianNeedSafety != true || need == null) return;
-            float floor = need is Need_Food ? 0.15f : need is Need_Rest ? 0.10f : 0f;
+            float floor = need is Need_Rest ? 0.10f : 0f;
             if (floor > 0f && need.CurLevelPercentage < floor) need.CurLevelPercentage = floor;
         }
 
@@ -147,8 +147,9 @@ namespace RimHistory.Core.DynamicPopulation
 
             if (HealthAIUtility.ShouldSeekMedicalRest(pawn)) return AtBed(pawn, CivilianActivity.SickRest, 1200);
             if (resident.CivilianDiseaseDefName != null) return AtBed(pawn, CivilianActivity.SickRest, 1200);
+            Job foodJob = VillageFoodSupplyService.TryCreateIngestJob(pawn, resident);
+            if (foodJob != null) return foodJob;
             if (pawn.needs?.rest?.CurLevelPercentage < 0.18f) return AtBed(pawn, CivilianActivity.Sleeping, 1500);
-            if (pawn.needs?.food?.CurLevelPercentage < 0.42f) return Eat(pawn);
 
             if (!CivilianResidentIdentity.IsInsideOwnSettlement(pawn, pawn.Position))
                 return Near(pawn, CivilianActivity.ReturningHome, 180);
@@ -161,7 +162,7 @@ namespace RimHistory.Core.DynamicPopulation
             if (hour < schedule.wakeHour || hour >= schedule.sleepHour) return AtBed(pawn, CivilianActivity.Sleeping, 1500);
             if (hour < schedule.workHour || (hour >= schedule.lunchHour && hour < schedule.afternoonWorkHour)
                 || (hour >= schedule.dinnerHour && hour < schedule.leisureHour))
-                return pawn.needs?.food?.CurLevelPercentage < 0.85f ? Eat(pawn) : Make(CivilianActivity.Resting, pawn.Position, 360);
+                return Make(CivilianActivity.Resting, pawn.Position, 360);
             if (hour >= schedule.homeHour) return AtBed(pawn, CivilianActivity.Resting, 600);
 
             string role = CivilianResidentGenerator.GetResidentRole(pawn)?.activityProfile;
@@ -231,10 +232,6 @@ namespace RimHistory.Core.DynamicPopulation
                 + Rand.RangeInclusive(700, 2200) + (int)((uint)resident.AppearanceSeed % 700);
             return job;
         }
-
-        private static Job Eat(Pawn pawn) =>
-            AtFacility(pawn, CivilianActivity.Eating, SettlementFacilityType.DiningSpot, 320)
-            ?? Make(CivilianActivity.Eating, pawn.Position, 320);
 
         private static Job AtBed(Pawn pawn, CivilianActivity activity, int duration)
         {
@@ -368,11 +365,6 @@ namespace RimHistory.Core.DynamicPopulation
                 else if (activity == CivilianActivity.Resting) rest.CurLevel += 0.00014f;
             };
             yield return wait;
-            yield return Toils_General.Do(() =>
-            {
-                if (activity == CivilianActivity.Eating && pawn.needs?.food != null)
-                    pawn.needs.food.CurLevelPercentage += 0.65f;
-            });
         }
     }
 
@@ -383,6 +375,8 @@ namespace RimHistory.Core.DynamicPopulation
         {
             if (!CivilianResidentIdentity.TryGetResidentRecord(___pawn, out CivilianResidentRecord record)
                 || !___pawn.Spawned || ___pawn.Downed || ___pawn.Dead || ___pawn.InMentalState) return true;
+            VillageFoodSupplyService.ClearStaleClaim(___pawn, record);
+            if (HistoricalCinematicManager.IsControlled(___pawn)) return true;
             if (record.ArrivalInProgress && VillageHousingSubQuestService.IsManagedHousingArrival(___pawn, record))
             {
                 if (VillageHousingSubQuestService.IsInsideAssignedHome(___pawn, record))
@@ -391,14 +385,21 @@ namespace RimHistory.Core.DynamicPopulation
                     record.HasEverCompletedArrival = true;
                     VillageHousingSubQuestService.NotifyResidentArrived(___pawn);
                 }
-                else if (SettlementRegionService.IsProtectedCell(___pawn.Map, ___pawn.Position)
-                    && VillageHousingSubQuestService.TryGetArrivalTarget(___pawn, record, out IntVec3 home))
+                else if (VillageHousingSubQuestService.TryGetArrivalTarget(___pawn, record, out IntVec3 home))
                 {
+                    IntVec3 destination = home;
+                    if (!SettlementRegionService.IsProtectedCell(___pawn.Map, ___pawn.Position))
+                    {
+                        VillageConstructionProject project = VillageConstructionService.GetProject(___pawn.Map);
+                        IntVec3 entrance = project?.MapCell(___pawn.Map, project.EntranceCell) ?? IntVec3.Invalid;
+                        if (entrance.InBounds(___pawn.Map) && entrance.Standable(___pawn.Map)
+                            && ___pawn.CanReach(entrance, PathEndMode.OnCell, Danger.Deadly)) destination = entrance;
+                    }
                     __0 = null;
-                    __result = new ThinkResult(JobMaker.MakeJob(JobDefOf.Goto, home), null);
+                    __result = new ThinkResult(JobMaker.MakeJob(JobDefOf.Goto, destination), null);
                     return false;
                 }
-                else if (SettlementRegionService.IsProtectedCell(___pawn.Map, ___pawn.Position))
+                else
                 {
                     record.ArrivalInProgress = false;
                     record.HasEverCompletedArrival = true;
@@ -425,6 +426,14 @@ namespace RimHistory.Core.DynamicPopulation
         {
             if (!___pawn.Spawned || ___pawn.Downed || ___pawn.CurJob == null
                 || !CivilianResidentIdentity.TryGetResidentRecord(___pawn, out CivilianResidentRecord resident)) return;
+            VillageFoodSupplyService.SuspendForHistoricalControl(___pawn, resident);
+            if (___pawn.CurJob?.GetCachedDriver(___pawn) is JobDriver_CivilianActivity
+                && ___pawn.CurJob.count == (int)CivilianActivity.Eating)
+            {
+                __instance.EndCurrentJob(JobCondition.InterruptForced);
+                return;
+            }
+            VillageFoodSupplyService.ClearStaleClaim(___pawn, resident);
             if (___pawn.CurJob.GetCachedDriver(___pawn) is JobDriver_CivilianActivity
                 && ___pawn.CurJob.countQueue?.Count > 1)
             {
@@ -456,6 +465,13 @@ namespace RimHistory.Core.DynamicPopulation
         {
             if (!CivilianResidentIdentity.TryGetResidentRecord(__instance, out CivilianResidentRecord record)
                 || __instance.Dead) return;
+            if (!record.StarvationProtectionInitialized)
+            {
+                record.StarvationProtectionInitialized = true;
+                foreach (Hediff malnutrition in __instance.health.hediffSet.hediffs
+                    .Where(hediff => hediff.def == HediffDefOf.Malnutrition).ToList())
+                    __instance.health.RemoveHediff(malnutrition);
+            }
             int now = Find.TickManager.TicksGame;
             if (record.CivilianDiseaseDefName != null && now >= record.DiseaseRecoveryTick)
             {
@@ -494,6 +510,49 @@ namespace RimHistory.Core.DynamicPopulation
     {
         private static void Postfix(Need_Food __instance, Pawn ___pawn) =>
             CivilianLife.ApplyNeedSafety(___pawn, __instance);
+    }
+
+    [HarmonyPatch(typeof(Pawn_NeedsTracker), "ShouldHaveNeed")]
+    internal static class CivilianFoodNeedRestorationPatch
+    {
+        private static bool Prefix(Pawn ___pawn, NeedDef __0, ref bool __result)
+        {
+            if (__0 != NeedDefOf.Food || !CivilianResidentIdentity.IsCivilianResident(___pawn)
+                || ___pawn.RaceProps?.Humanlike != true) return true;
+            __result = true;
+            return false;
+        }
+    }
+
+    [HarmonyPatch(typeof(Pawn_HealthTracker), nameof(Pawn_HealthTracker.AddHediff),
+        new Type[] { typeof(HediffDef), typeof(BodyPartRecord), typeof(DamageInfo?), typeof(DamageWorker.DamageResult) })]
+    internal static class CivilianMalnutritionDefProtectionPatch
+    {
+        private static bool Prefix(Pawn_HealthTracker __instance, Pawn ___pawn, HediffDef def, ref Hediff __result)
+        {
+            if (def != HediffDefOf.Malnutrition || !CivilianResidentIdentity.IsCivilianResident(___pawn)) return true;
+            __result = null;
+            return false;
+        }
+    }
+
+    [HarmonyPatch(typeof(Pawn_HealthTracker), nameof(Pawn_HealthTracker.AddHediff),
+        new Type[] { typeof(Hediff), typeof(BodyPartRecord), typeof(DamageInfo?), typeof(DamageWorker.DamageResult) })]
+    internal static class CivilianMalnutritionHediffProtectionPatch
+    {
+        private static bool Prefix(Pawn_HealthTracker __instance, Pawn ___pawn, Hediff hediff) =>
+            hediff?.def != HediffDefOf.Malnutrition || !CivilianResidentIdentity.IsCivilianResident(___pawn);
+    }
+
+    [HarmonyPatch(typeof(ThoughtWorker_NeedFood), "CurrentStateInternal")]
+    internal static class CivilianHungryThoughtProtectionPatch
+    {
+        private static bool Prefix(Pawn p, ref ThoughtState __result)
+        {
+            if (!CivilianResidentIdentity.IsCivilianResident(p)) return true;
+            __result = ThoughtState.Inactive;
+            return false;
+        }
     }
 
     [HarmonyPatch(typeof(Need_Rest), "NeedInterval")]

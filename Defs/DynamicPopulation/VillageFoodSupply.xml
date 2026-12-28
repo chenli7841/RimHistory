@@ -1,0 +1,21 @@
+<Defs>
+  <RimHistory.Core.DynamicPopulation.VillageFoodSupplyDef>
+    <defName>ZW_VillageFoodSupply</defName>
+    <label>村民食物供应</label>
+    <description>村民只会领取位于指定供应区内、符合食用条件且未被禁止的食物。供应食物完全自愿。</description>
+    <villageId>zhengyivillage</villageId>
+    <foodSupplyMarkerIds>
+      <li>zw_village_food_supply_area</li>
+    </foodSupplyMarkerIds>
+    <foodSearchThresholdPercent>30</foodSearchThresholdPercent>
+    <failedSearchCooldownTicks>600</failedSearchCooldownTicks>
+    <searchCooldownJitterTicks>300</searchCooldownJitterTicks>
+    <cacheRefreshIntervalTicks>600</cacheRefreshIntervalTicks>
+    <allowRawPlantFood>true</allowRawPlantFood>
+    <allowRawMeat>false</allowRawMeat>
+    <allowCorpseFood>false</allowCorpseFood>
+    <allowAnimalFeed>false</allowAnimalFeed>
+    <respectForbiddenFood>true</respectForbiddenFood>
+    <trackFoodConsumption>true</trackFoodConsumption>
+  </RimHistory.Core.DynamicPopulation.VillageFoodSupplyDef>
+</Defs>
