@@ -351,18 +351,7 @@ namespace RimHistory.Core
                 y += noteHeight + 8f;
             }
 
-            if (HistoricalCeremonyPreparationService.ConfigurationFor(instance) != null)
-            {
-                y = DrawCeremonyPreparationDetails(width, y, instance);
-            }
-            if (HistoricalCeremonySeatingService.ConfigurationFor(instance) != null)
-            {
-                y = DrawCeremonySeatingDetails(width, y, instance);
-            }
-            if (HistoricalBanquetService.ConfigurationFor(instance) != null)
-            {
-                y = DrawBanquetDetails(width, y, instance);
-            }
+            y = HistoricalOnSitePreparationRenderer.Draw(width, y, instance);
 
             if (subQuestSummaryHeight > 0f)
             {

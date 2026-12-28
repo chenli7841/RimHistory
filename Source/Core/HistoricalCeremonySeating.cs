@@ -116,6 +116,7 @@ namespace RimHistory.Core
         public int expectedAudienceCount = -1;
         public int totalSeatBuildingCount;
         public int currentValidSeatCount;
+        public int currentActualSeatedCount = -1;
         public int formalValidSeatCount;
         public int lastReconcileTick = -1;
         public List<IntVec3> seatingAreaCells = new List<IntVec3>();
@@ -138,6 +139,7 @@ namespace RimHistory.Core
             Scribe_Values.Look(ref expectedAudienceCount, "expectedAudienceCount", -1);
             Scribe_Values.Look(ref totalSeatBuildingCount, "totalSeatBuildingCount", 0);
             Scribe_Values.Look(ref currentValidSeatCount, "currentValidSeatCount", 0);
+            Scribe_Values.Look(ref currentActualSeatedCount, "currentActualSeatedCount", -1);
             Scribe_Values.Look(ref formalValidSeatCount, "formalValidSeatCount", 0);
             Scribe_Values.Look(ref lastReconcileTick, "lastReconcileTick", -1);
             Scribe_Collections.Look(ref seatingAreaCells, "seatingAreaCells", LookMode.Value);
@@ -238,6 +240,8 @@ namespace RimHistory.Core
                 runtime.unavailableReason = null;
                 runtime.expectedAudienceCount = ExpectedAudienceCount(instance, map, definition, audienceArea);
                 UpdateSeatCounts(map, runtime, definition, audienceArea, excluded);
+                runtime.currentActualSeatedCount = runtime.audienceInitialized
+                    ? runtime.assignments.Count(item => IsActuallySeated(item, map)) : -1;
                 runtime.lastPreviewTick = now;
             }
         }

@@ -219,9 +219,14 @@ namespace RimHistory.Core
                 if (map == null) continue;
                 runtime.expectedParticipantCount = ExpectedParticipantCount(instance, def, map);
                 runtime.lastInventoryScanTick = now;
-                ReadAreas(map, instance, def, runtime, out _, out List<IntVec3> foodCells, out _);
-                if (foodCells.Count == 0) continue;
+                if (!ReadAreas(map, instance, def, runtime, out _, out List<IntVec3> foodCells, out string areaError))
+                {
+                    runtime.unavailableReason = areaError;
+                    continue;
+                }
+                runtime.unavailableReason = null;
                 runtime.foodCells = foodCells;
+                runtime.diningCells = runtime.diningCells ?? new List<IntVec3>();
                 CountMeals(map, foodCells, out runtime.preparedFineMeals, out runtime.preparedLavishMeals);
             }
         }

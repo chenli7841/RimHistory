@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+  <RimHistory.Core.HistoricalPreparationDisplayDef>
+    <defName>HED_ZhengAccessionOnSitePreparation</defName>
+    <label>郑武公即位现场筹备展示</label>
+    <eventId>HE_ZhengWuGongAccession</eventId>
+    <groups>
+      <li>
+        <id>CeremonyGround</id>
+        <title>仪式场地</title>
+        <description>读取仪式区域最近一次周期统计。评价阈值沿用现有即位仪式配置。</description>
+        <displayOrder>10</displayOrder>
+        <entries>
+          <li><id>floor_coverage</id><label>人工地板覆盖率</label><metricId>floor_coverage</metricId></li>
+          <li><id>cleanliness</id><label>场地洁净度</label><metricId>cleanliness</metricId></li>
+          <li><id>dirty_cells</id><label>场地问题统计</label><metricId>dirty_cells</metricId></li>
+          <li><id>active_lights</id><label>有效古代照明</label><metricId>active_lights</metricId></li>
+        </entries>
+      </li>
+      <li>
+        <id>CeremonySeating</id>
+        <title>观礼座位</title>
+        <description>已准备座位与宾客实际就座分开统计。座位可用性使用现有周期缓存。</description>
+        <displayOrder>20</displayOrder>
+        <entries>
+          <li><id>expected_audience</id><label>预计观礼人数</label><metricId>expected_audience</metricId></li>
+          <li><id>available_seats</id><label>当前有效座位</label><metricId>available_seats</metricId></li>
+          <li><id>actual_seated</id><label>实际就座</label><metricId>actual_seated</metricId></li>
+        </entries>
+      </li>
+      <li>
+        <id>AccessionBanquet</id>
+        <title>即位宴席</title>
+        <description>食物库存由宴席服务周期统计，实际进食只读取已记录的消费结果。</description>
+        <displayOrder>30</displayOrder>
+        <entries>
+          <li><id>fine_meals</id><label>精致食物准备量</label><metricId>fine_meals</metricId></li>
+          <li><id>lavish_meals</id><label>奢侈食物准备量</label><metricId>lavish_meals</metricId></li>
+          <li><id>meals_consumed</id><label>宾客实际进食</label><metricId>meals_consumed</metricId></li>
+          <li><id>fine_consumed</id><label>精致食物实际消耗</label><metricId>fine_consumed</metricId></li>
+          <li><id>lavish_consumed</id><label>奢侈食物实际消耗</label><metricId>lavish_consumed</metricId></li>
+        </entries>
+      </li>
+    </groups>
+  </RimHistory.Core.HistoricalPreparationDisplayDef>
+</Defs>

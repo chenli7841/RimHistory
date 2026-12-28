@@ -72,6 +72,14 @@
         <defaultExpanded>true</defaultExpanded>
       </li>
       <li>
+        <sectionId>onsite_preparation</sectionId>
+        <sectionType>OnSitePreparation</sectionType>
+        <titleKey>现场筹备与实时进度</titleKey>
+        <showHeader>true</showHeader>
+        <collapsible>true</collapsible>
+        <defaultExpanded>true</defaultExpanded>
+      </li>
+      <li>
         <sectionId>historical_source_notes</sectionId>
         <sectionType>HistoricalSourceNotes</sectionType>
         <titleKey>历史资料与演绎说明</titleKey>
