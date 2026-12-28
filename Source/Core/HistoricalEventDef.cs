@@ -4,6 +4,13 @@ using Verse;
 
 namespace RimHistory.Core
 {
+    public sealed class HistoricalSourceEntry
+    {
+        public string sourceTitle;
+        public string sourceSection;
+        public string description;
+    }
+
     public sealed class HistoricalEventDef : Def
     {
         public string scenarioName;
@@ -30,6 +37,26 @@ namespace RimHistory.Core
         public List<HistoricalWorldStateChange> worldStateChanges = new List<HistoricalWorldStateChange>();
         public string outcomeDescription;
         public string detailTemplateId;
+        public string detailBackgroundSummary;
+        public string detailBackgroundText;
+        public string detailHistoricalSignificance;
+        public List<HistoricalSourceEntry> detailHistoricalSources = new List<HistoricalSourceEntry>();
+        public string detailDramatizationNotes;
+        public string detailHistoricalDateNote;
+        public string detailHistoricalLocationNote;
+        public string detailCountdownPrefix;
+        public int detailImminentThresholdTicks = 2500;
+        public string detailEventTypeLabel;
+        public string detailParticipationHint;
+        public string detailOptionalParticipationText;
+        public string detailPhasePreparing;
+        public string detailPhaseImminent;
+        public string detailPhaseInProgress;
+        public string detailPhasePostEvent;
+        public string detailPhaseCompleted;
+        public string detailNarrativeUpcomingText;
+        public string detailNarrativeCompletedText;
+        public string detailWorldStateChangeNote;
         public List<int> reminderDays = new List<int> { 15, 5, 1 };
 
         public bool IsNarrativePresentation => presentationType == "Narrative"
@@ -44,6 +71,8 @@ namespace RimHistory.Core
                 yield return "dayOfYear must be within 1.." + HistoricalCalendar.DaysPerYear + ".";
             if (hourOfDay < 0 || hourOfDay >= HistoricalCalendar.HoursPerDay)
                 yield return "hourOfDay must be within 0..23.";
+            if (detailImminentThresholdTicks < 0)
+                yield return "detailImminentThresholdTicks cannot be negative.";
             if (skipWorldStateChangesAfterBceYear < 0)
                 yield return "skipWorldStateChangesAfterBceYear cannot be negative.";
             if (string.IsNullOrWhiteSpace(locationId) && string.IsNullOrWhiteSpace(locationLabel))

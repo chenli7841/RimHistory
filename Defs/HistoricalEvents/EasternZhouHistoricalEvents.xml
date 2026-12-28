@@ -51,6 +51,16 @@
     <locationLabel>申国</locationLabel>
     <eventType>HistoricalNarrative</eventType>
     <presentationType>Narrative</presentationType>
+    <detailBackgroundSummary>周幽王遇害后，西周王室陷入动荡，王位继承出现争议。</detailBackgroundSummary>
+    <detailBackgroundText>骊山之变后，周幽王遇害，宗周遭受重创，周王室陷入王位继承危机。
+
+曾被废黜的太子宜臼在申侯等诸侯的支持下，被拥立为周天子，是为周平王。
+
+新王的建立并未立即结束王室内部的纷争，周王室仍面临复杂的政治局势。</detailBackgroundText>
+    <detailDramatizationNotes>本事件按照游戏历史年表自动发生，具体日期和政治场景为剧情演绎。</detailDramatizationNotes>
+    <detailCountdownPrefix>距离该历史事件发生还有{0}</detailCountdownPrefix>
+    <detailNarrativeUpcomingText>此事件将随历史时间自动发生，无需派遣殖民者前往现场，也无需进行筹备。</detailNarrativeUpcomingText>
+    <detailNarrativeCompletedText>此历史事件已经发生，你可以在历史任务中回顾相关记录。</detailNarrativeCompletedText>
     <notificationText>骊山之变后，周幽王遇害，宗周遭受重创，周王室陷入王位继承危机。
 
 曾被废黜的太子宜臼在申侯等诸侯的支持下，被拥立为周天子，是为周平王。
@@ -191,6 +201,32 @@
     <locationId>HR_Landmark_Zhengyi</locationId>
     <eventType>HistoricalMilestone</eventType>
     <milestoneSceneDefName>HR_ZhengWuGongAccessionScene</milestoneSceneDefName>
+    <detailBackgroundSummary>西周覆灭之际，郑桓公遇害。郑国臣民拥立其子掘突为新君，是为郑武公。</detailBackgroundSummary>
+    <detailBackgroundText>公元前771年，西周王室遭遇大难，郑桓公亦在这场动乱中遇害。
+
+失去国君的郑国面临着动荡的局势。郑国臣民拥立郑桓公之子掘突继承君位，是为郑武公。
+
+在旧有秩序逐渐瓦解的时代，郑人迎来了新的国君，郑国也由此进入新的历史阶段。</detailBackgroundText>
+    <detailHistoricalSignificance>郑武公的继位延续了郑国的统治，也成为西周末年诸侯政治变局的一部分。</detailHistoricalSignificance>
+    <detailHistoricalSources>
+      <li>
+        <sourceTitle>《史记》</sourceTitle>
+        <sourceSection>郑世家</sourceSection>
+      </li>
+    </detailHistoricalSources>
+    <detailDramatizationNotes>郑桓公遇害及郑武公继位具有历史文献依据。本事件的具体日期、地点、仪式流程、村民安置、宾客安排、宴席及人物对白，属于依据历史背景进行的游戏情境演绎。</detailDramatizationNotes>
+    <detailHistoricalDateNote>具体游戏日期及时刻为历史剧本安排，并非史料记载的确切时间。</detailHistoricalDateNote>
+    <detailHistoricalLocationNote>郑邑旧址及仪式场地为游戏场景设定，不代表已经确定的精确考古遗址。</detailHistoricalLocationNote>
+    <detailCountdownPrefix>距离即位仪式开始还有{0}</detailCountdownPrefix>
+    <detailImminentThresholdTicks>2500</detailImminentThresholdTicks>
+    <detailEventTypeLabel>现场见证事件</detailEventTypeLabel>
+    <detailParticipationHint>你可以提前前往郑邑，帮助当地村民安居，并为即将举行的即位仪式作准备。</detailParticipationHint>
+    <detailOptionalParticipationText>所有筹备工作均为自愿内容，不影响郑武公如期即位。</detailOptionalParticipationText>
+    <detailPhasePreparing>即位仪式筹备期间</detailPhasePreparing>
+    <detailPhaseImminent>即位仪式即将开始</detailPhaseImminent>
+    <detailPhaseInProgress>即位仪式正在举行</detailPhaseInProgress>
+    <detailPhasePostEvent>即位宴席正在举行</detailPhasePostEvent>
+    <detailPhaseCompleted>即位仪式及宴席已结束</detailPhaseCompleted>
     <outcomeDescription>郑人共立掘突为君，后世称郑武公。</outcomeDescription>
     <reminderDays>
       <li>15</li>

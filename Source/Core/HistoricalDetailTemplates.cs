@@ -72,6 +72,8 @@ namespace RimHistory.Core
     {
         private readonly Dictionary<string, List<HistoricalDetailKeyValueItem>> keyValueSnapshots =
             new Dictionary<string, List<HistoricalDetailKeyValueItem>>();
+        private readonly Dictionary<string, HistoricalDetailProviderResult> dataSnapshots =
+            new Dictionary<string, HistoricalDetailProviderResult>();
         public string DetailTargetId { get; private set; }
         public HistoricalDetailTargetType DetailTargetType { get; private set; }
         public string HistoricalEventDefId { get; private set; }
@@ -90,10 +92,20 @@ namespace RimHistory.Core
             && HistoricalEventInstance.state != HistoricalEventState.Scheduled;
         public bool IsEventCompleted => HistoricalEventInstance?.state == HistoricalEventState.Completed;
         public bool HasSubQuests { get; private set; }
-        public int CurrentGameTick { get; private set; }
+        public long CurrentGameTick { get; private set; }
         public HistoricalDetailDataStatus DataStatus { get; private set; }
-        public bool TryGetData(string dataSourceKey, out HistoricalDetailDataStatus status, out object value) =>
-            HistoricalDetailDataRegistry.TryGet(dataSourceKey, this, out status, out value);
+        public bool TryGetData(string dataSourceKey, out HistoricalDetailDataStatus status, out object value)
+        {
+            if (dataSourceKey != null && dataSnapshots.TryGetValue(dataSourceKey, out HistoricalDetailProviderResult cached))
+            {
+                status = cached.Status;
+                value = cached.Value;
+                return cached.Found;
+            }
+            bool found = HistoricalDetailDataRegistry.TryGet(dataSourceKey, this, out status, out value);
+            if (dataSourceKey != null) dataSnapshots[dataSourceKey] = new HistoricalDetailProviderResult(found, status, value);
+            return found;
+        }
 
         internal IReadOnlyList<HistoricalDetailKeyValueItem> KeyValuesFor(HistoricalDetailSectionConfig config)
         {
@@ -132,7 +144,7 @@ namespace RimHistory.Core
                 HasSubQuests = instance?.humanitarianRelief != null || instance?.historicalBurial != null
                     || HistoricalCeremonialBurialService.TasksFor(instance).Any()
                     || VillageHousingSubQuestService.ConfigurationFor(instance) != null,
-                CurrentGameTick = Find.TickManager?.TicksGame ?? 0,
+                CurrentGameTick = Find.TickManager?.TicksAbs ?? 0,
                 DataStatus = instance == null || def == null ? HistoricalDetailDataStatus.Unavailable
                     : HistoricalDetailDataStatus.Available
             };
@@ -149,6 +161,49 @@ namespace RimHistory.Core
     public interface IHistoricalDetailDataProvider
     {
         bool TryGet(string dataSourceKey, HistoricalDetailContext context, out HistoricalDetailDataStatus status, out object value);
+    }
+
+    internal sealed class HistoricalDetailProviderResult
+    {
+        public bool Found;
+        public HistoricalDetailDataStatus Status;
+        public object Value;
+        public HistoricalDetailProviderResult(bool found, HistoricalDetailDataStatus status, object value)
+        { Found = found; Status = status; Value = value; }
+    }
+
+    public enum HistoricalEventDisplayPhase { Upcoming, Preparing, Imminent, InProgress, PostEventActivities, Completed, Unknown }
+
+    public sealed class HistoricalEventOverviewData
+    {
+        public string EventTitle;
+        public string HistoricalDateText;
+        public string HistoricalDateNote;
+        public string LocationText;
+        public string LocationDescription;
+        public string CountdownText;
+        public string PhaseText;
+        public string WitnessStatusText;
+        public string ParticipationTypeText;
+        public string ParticipationHintText;
+        public string OptionalParticipationText;
+        public string WorldStateChangeText;
+        public bool ShowCountdown;
+        public bool ShowLocation;
+        public bool ShowWitnessStatus;
+        public bool ShowParticipationType;
+        public bool ShowWorldMapAction;
+        public bool IsImminent;
+        public bool IsInProgress;
+        public bool IsCompleted;
+        public HistoricalEventDisplayPhase DisplayPhase;
+        public HistoricalDetailDataStatus DataAvailability;
+        public string RawEventState;
+        public string RawWitnessState;
+        public string RawExecutionMode;
+        public long ScheduledOccurrenceTick;
+        public long ActualOccurrenceTick;
+        public long CurrentGameTick;
     }
 
     public static class HistoricalDetailDataRegistry
@@ -187,21 +242,162 @@ namespace RimHistory.Core
                     status = HistoricalDetailDataStatus.Unavailable;
                     return true;
                 }
-                HistoricalEventManager manager = HistoricalEventManager.Current;
-                List<HistoricalDetailKeyValueItem> items = new List<HistoricalDetailKeyValueItem>
-                {
-                    new HistoricalDetailKeyValueItem { label = "历史日期", value = HistoricalCalendar.FormatDateTime(instance.scheduledTick) },
-                    new HistoricalDetailKeyValueItem { label = "事件地点", value = manager?.GetLocationLabel(instance) ?? context.HistoricalEventDef.locationLabel ?? context.HistoricalEventDef.locationId ?? "未知" }
-                };
-                if (instance.state == HistoricalEventState.Scheduled && manager != null)
-                {
-                    long ticks = Math.Max(0L, manager.TicksUntil(instance));
-                    items.Add(new HistoricalDetailKeyValueItem { label = "剩余时间", value = "约 " + (int)Math.Ceiling(ticks / 60000d) + " 天" });
-                }
+                value = HistoricalEventOverviewDataProvider.Build(context);
                 status = HistoricalDetailDataStatus.Available;
-                value = items;
                 return true;
             }
+        }
+    }
+
+    public static class HistoricalEventOverviewDataProvider
+    {
+        public static HistoricalEventOverviewData Build(HistoricalDetailContext context)
+        {
+            HistoricalEventInstance instance = context?.HistoricalEventInstance;
+            HistoricalEventDef def = context?.HistoricalEventDef;
+            if (instance == null || def == null) return null;
+            HistoricalEventManager manager = HistoricalEventManager.Current;
+            long now = Find.TickManager?.TicksAbs ?? context.CurrentGameTick;
+            long dateTick = instance.state != HistoricalEventState.Scheduled && instance.actualStartTick >= 0
+                ? instance.actualStartTick : instance.scheduledTick;
+            HistoricalEventDisplayPhase phase = ResolvePhase(instance, def, now);
+            bool narrative = def.IsNarrativePresentation;
+            string location = ResolveLocation(instance, def, manager);
+            bool showLocation = !location.NullOrEmpty();
+            bool isScheduled = instance.state == HistoricalEventState.Scheduled;
+            long remaining = isScheduled ? Math.Max(0L, instance.scheduledTick - now) : 0L;
+            bool imminent = isScheduled && remaining <= Math.Max(0, def.detailImminentThresholdTicks);
+            string countdown = null;
+            if (isScheduled)
+            {
+                if (imminent)
+                    countdown = !def.detailPhaseImminent.NullOrEmpty() ? def.detailPhaseImminent
+                        : narrative ? "历史事件即将发生" : "事件即将开始";
+                else
+                {
+                    string remainingText = FormatRemainingTime(remaining);
+                    string prefix = def.detailCountdownPrefix;
+                    if (!prefix.NullOrEmpty() && prefix.Contains("{0}")) countdown = string.Format(prefix, remainingText);
+                    else countdown = (prefix.NullOrEmpty()
+                        ? narrative ? "距离该历史事件发生还有{0}" : "距离事件发生还有{0}"
+                        : prefix) .Replace("{0}", remainingText);
+                }
+            }
+            string phaseText = ResolvePhaseText(phase, def, narrative, instance);
+            if (!isScheduled)
+                countdown = phaseText;
+            string witnessText = ResolveWitnessText(instance, narrative);
+            bool hasWorldChanges = def.worldStateChanges?.Any(change => change != null) == true;
+            string worldChangeText = !def.detailWorldStateChangeNote.NullOrEmpty() ? def.detailWorldStateChangeNote
+                : hasWorldChanges ? "此事件也会带来历史世界的变化。" : null;
+            string participationType = !def.detailEventTypeLabel.NullOrEmpty() ? def.detailEventTypeLabel
+                : narrative ? "历史叙事事件" : "现场见证事件";
+            string participationHint = !def.detailParticipationHint.NullOrEmpty() ? def.detailParticipationHint
+                : narrative
+                    ? instance.state == HistoricalEventState.Completed
+                        ? (def.detailNarrativeCompletedText.NullOrEmpty() ? "此历史事件已经发生，你可以在历史任务中回顾相关记录。" : def.detailNarrativeCompletedText)
+                        : (def.detailNarrativeUpcomingText.NullOrEmpty() ? "此事件将随历史时间自动发生，无需派遣殖民者前往现场，也无需进行筹备。" : def.detailNarrativeUpcomingText)
+                    : "你可以前往事件地点，亲眼见证这一历史时刻。";
+            string optionalParticipation = def.detailOptionalParticipationText;
+            return new HistoricalEventOverviewData
+            {
+                EventTitle = def.label,
+                HistoricalDateText = dateTick >= 0 ? HistoricalCalendar.FormatDateTime(dateTick) : "暂无记录",
+                HistoricalDateNote = def.detailHistoricalDateNote,
+                LocationText = location,
+                LocationDescription = def.detailHistoricalLocationNote,
+                CountdownText = countdown,
+                PhaseText = phaseText,
+                WitnessStatusText = witnessText,
+                ParticipationTypeText = participationType,
+                ParticipationHintText = participationHint,
+                OptionalParticipationText = optionalParticipation,
+                WorldStateChangeText = worldChangeText,
+                ShowCountdown = !countdown.NullOrEmpty(),
+                ShowLocation = showLocation,
+                ShowWitnessStatus = !narrative && instance.witnessStatus != HistoricalWitnessStatus.NotApplicable,
+                ShowParticipationType = !participationType.NullOrEmpty(),
+                ShowWorldMapAction = context.HistoricalTile.Valid,
+                IsImminent = imminent,
+                IsInProgress = instance.state == HistoricalEventState.Active || instance.state == HistoricalEventState.Resolving,
+                IsCompleted = instance.state == HistoricalEventState.Completed,
+                DisplayPhase = phase,
+                DataAvailability = showLocation || !def.locationId.NullOrEmpty() || !def.locationLabel.NullOrEmpty()
+                    ? HistoricalDetailDataStatus.Available : HistoricalDetailDataStatus.NotYetAvailable,
+                RawEventState = instance.state.ToString(),
+                RawWitnessState = instance.witnessStatus.ToString(),
+                RawExecutionMode = instance.executionMode.ToString(),
+                ScheduledOccurrenceTick = instance.scheduledTick,
+                ActualOccurrenceTick = instance.actualStartTick,
+                CurrentGameTick = now
+            };
+        }
+
+        private static HistoricalEventDisplayPhase ResolvePhase(HistoricalEventInstance instance,
+            HistoricalEventDef def, long now)
+        {
+            if (instance.state == HistoricalEventState.Completed) return HistoricalEventDisplayPhase.Completed;
+            if (instance.state == HistoricalEventState.Active || instance.state == HistoricalEventState.Resolving)
+            {
+                if (!def.IsNarrativePresentation && instance.accessionScene?.banquet?.active == true)
+                    return HistoricalEventDisplayPhase.PostEventActivities;
+                return HistoricalEventDisplayPhase.InProgress;
+            }
+            if (instance.state != HistoricalEventState.Scheduled) return HistoricalEventDisplayPhase.Unknown;
+            long remaining = Math.Max(0L, instance.scheduledTick - now);
+            if (remaining <= Math.Max(0, def.detailImminentThresholdTicks)) return HistoricalEventDisplayPhase.Imminent;
+            bool canPrepare = !def.IsNarrativePresentation
+                && (HistoricalCeremonyPreparationService.ConfigurationFor(instance) != null
+                    || !def.milestoneSceneDefName.NullOrEmpty());
+            if (canPrepare) return HistoricalEventDisplayPhase.Preparing;
+            return HistoricalEventDisplayPhase.Upcoming;
+        }
+
+        private static string ResolvePhaseText(HistoricalEventDisplayPhase phase, HistoricalEventDef def,
+            bool narrative, HistoricalEventInstance instance)
+        {
+            if (narrative)
+                return instance.state == HistoricalEventState.Completed ? "已发生"
+                    : instance.state == HistoricalEventState.Scheduled ? "等待发生" : "正在发生";
+            switch (phase)
+            {
+                case HistoricalEventDisplayPhase.Upcoming: return "尚未开始";
+                case HistoricalEventDisplayPhase.Preparing: return def.detailPhasePreparing.NullOrEmpty() ? "筹备期间" : def.detailPhasePreparing;
+                case HistoricalEventDisplayPhase.Imminent: return def.detailPhaseImminent.NullOrEmpty() ? "即将开始" : def.detailPhaseImminent;
+                case HistoricalEventDisplayPhase.InProgress: return def.detailPhaseInProgress.NullOrEmpty() ? "历史事件正在进行" : def.detailPhaseInProgress;
+                case HistoricalEventDisplayPhase.PostEventActivities: return def.detailPhasePostEvent.NullOrEmpty() ? "后续活动进行中" : def.detailPhasePostEvent;
+                case HistoricalEventDisplayPhase.Completed: return def.detailPhaseCompleted.NullOrEmpty() ? "历史事件已结束" : def.detailPhaseCompleted;
+                default: return "暂无状态记录";
+            }
+        }
+
+        private static string ResolveWitnessText(HistoricalEventInstance instance, bool narrative)
+        {
+            if (narrative || instance.witnessStatus == HistoricalWitnessStatus.NotApplicable) return null;
+            if (instance.witnessStatus == HistoricalWitnessStatus.Witnessed) return "已成功见证";
+            if (instance.state == HistoricalEventState.Scheduled) return "尚未见证";
+            if (instance.witnessStatus == HistoricalWitnessStatus.Missed) return "未能亲历";
+            if (instance.witnessStatus == HistoricalWitnessStatus.PartiallyWitnessed) return "未能完整见证";
+            if (instance.state == HistoricalEventState.Completed) return "暂无见证记录";
+            return "等待见证结果";
+        }
+
+        private static string ResolveLocation(HistoricalEventInstance instance, HistoricalEventDef def, HistoricalEventManager manager)
+        {
+            string location = def.locationLabel;
+            if (location.NullOrEmpty()) location = manager?.GetLocationLabel(instance);
+            if (location.NullOrEmpty() || location == def.locationId && location.StartsWith("HR_", StringComparison.Ordinal))
+                return string.Empty;
+            return location;
+        }
+
+        private static string FormatRemainingTime(long ticks)
+        {
+            if (ticks >= HistoricalCalendar.TicksPerDay)
+                return "" + (int)Math.Ceiling(ticks / (double)HistoricalCalendar.TicksPerDay) + "天";
+            if (ticks >= HistoricalCalendar.TicksPerHour)
+                return "" + (int)Math.Ceiling(ticks / (double)HistoricalCalendar.TicksPerHour) + "小时";
+            return "" + Math.Max(1, (int)Math.Ceiling(ticks / (double)(HistoricalCalendar.TicksPerHour / 60))) + "分钟";
         }
     }
 
@@ -264,6 +460,9 @@ namespace RimHistory.Core
             Register(new StaticTextRenderer());
             Register(new KeyValueRenderer());
             Register(new ActionButtonsRenderer());
+            Register(new EventOverviewRenderer());
+            Register(new HistoricalBackgroundRenderer());
+            Register(new HistoricalSourceNotesRenderer());
         }
 
         private sealed class StaticTextRenderer : IHistoricalDetailSectionRenderer
@@ -276,11 +475,158 @@ namespace RimHistory.Core
                 Widgets.Label(rect, Resolve(config.textKey));
         }
 
+        private sealed class EventOverviewRenderer : IHistoricalDetailSectionRenderer
+        {
+            public string SectionType => "EventOverview";
+            public bool CanRender(HistoricalDetailContext context, HistoricalDetailSectionConfig config) =>
+                context.TryGetData(config.dataSourceKey.NullOrEmpty() ? "event_overview" : config.dataSourceKey,
+                    out HistoricalDetailDataStatus status, out object value)
+                && status == HistoricalDetailDataStatus.Available && value is HistoricalEventOverviewData;
+
+            public float GetContentHeight(float width, HistoricalDetailContext context, HistoricalDetailSectionConfig config)
+            {
+                if (!TryGet(context, config, out HistoricalEventOverviewData data)) return 0f;
+                float height = 0f;
+                if (!data.CountdownText.NullOrEmpty()) height += Text.CalcHeight(data.CountdownText, width) + 4f;
+                height += RowHeight(width, data.HistoricalDateText);
+                if (data.ShowLocation) height += RowHeight(width, data.LocationText);
+                if (data.CountdownText.NullOrEmpty() || data.CountdownText != data.PhaseText)
+                    height += RowHeight(width, data.PhaseText);
+                if (data.ShowWitnessStatus) height += RowHeight(width, data.WitnessStatusText);
+                if (data.ShowParticipationType) height += Text.CalcHeight(data.ParticipationTypeText, width) + 2f;
+                if (!data.ParticipationHintText.NullOrEmpty()) height += Text.CalcHeight(data.ParticipationHintText, width) + 2f;
+                if (!data.OptionalParticipationText.NullOrEmpty()) height += Text.CalcHeight(data.OptionalParticipationText, width) + 2f;
+                if (!data.WorldStateChangeText.NullOrEmpty()) height += Text.CalcHeight(data.WorldStateChangeText, width) + 2f;
+                if (data.ShowWorldMapAction) height += 34f;
+                return Mathf.Max(24f, height);
+            }
+
+            public void DrawContent(Rect rect, HistoricalDetailContext context, HistoricalDetailSectionConfig config)
+            {
+                if (!TryGet(context, config, out HistoricalEventOverviewData data)) return;
+                float y = rect.y;
+                if (!data.CountdownText.NullOrEmpty())
+                {
+                    Color oldColor = GUI.color;
+                    GUI.color = data.IsCompleted ? new Color(0.72f, 0.72f, 0.72f)
+                        : data.IsImminent ? new Color(1f, 0.72f, 0.36f)
+                        : data.IsInProgress ? new Color(0.45f, 0.82f, 0.63f)
+                        : new Color(0.95f, 0.82f, 0.48f);
+                    float countdownHeight = Text.CalcHeight(data.CountdownText, rect.width);
+                    Widgets.Label(new Rect(rect.x, y, rect.width, countdownHeight), data.CountdownText);
+                    GUI.color = oldColor;
+                    y += countdownHeight + 4f;
+                }
+                DrawRow(rect, ref y, "历史日期", data.HistoricalDateText);
+                if (data.ShowLocation) DrawRow(rect, ref y, "事件地点", data.LocationText);
+                if (data.CountdownText.NullOrEmpty() || data.CountdownText != data.PhaseText)
+                    DrawRow(rect, ref y, "当前阶段", data.PhaseText);
+                if (data.ShowWitnessStatus) DrawRow(rect, ref y, "历史见证", data.WitnessStatusText);
+                if (data.ShowParticipationType) DrawParagraph(rect, ref y, data.ParticipationTypeText);
+                if (!data.ParticipationHintText.NullOrEmpty()) DrawParagraph(rect, ref y, data.ParticipationHintText);
+                if (!data.OptionalParticipationText.NullOrEmpty()) DrawParagraph(rect, ref y, data.OptionalParticipationText);
+                if (!data.WorldStateChangeText.NullOrEmpty()) DrawParagraph(rect, ref y, data.WorldStateChangeText);
+                if (data.ShowWorldMapAction && Widgets.ButtonText(new Rect(rect.x, y, rect.width, 30f), "在世界地图上查看"))
+                    CameraJumper.TryJump(context.HistoricalTile, CameraJumper.MovementMode.Pan);
+            }
+
+            private static bool TryGet(HistoricalDetailContext context, HistoricalDetailSectionConfig config,
+                out HistoricalEventOverviewData data)
+            {
+                data = null;
+                return context.TryGetData(config.dataSourceKey.NullOrEmpty() ? "event_overview" : config.dataSourceKey,
+                    out HistoricalDetailDataStatus status, out object value)
+                    && status == HistoricalDetailDataStatus.Available && (data = value as HistoricalEventOverviewData) != null;
+            }
+            private static float RowHeight(float width, string value) => Mathf.Max(24f, Text.CalcHeight(value ?? "", width)) + 1f;
+            private static void DrawRow(Rect rect, ref float y, string label, string value)
+            {
+                float labelWidth = Mathf.Clamp(rect.width * 0.31f, 72f, Mathf.Max(72f, rect.width * 0.42f));
+                float valueWidth = Mathf.Max(1f, rect.width - labelWidth - 8f);
+                float height = Mathf.Max(24f, Text.CalcHeight(label, labelWidth), Text.CalcHeight(value ?? "", valueWidth)) + 1f;
+                Widgets.Label(new Rect(rect.x, y, labelWidth, height), label);
+                Widgets.Label(new Rect(rect.x + labelWidth + 8f, y, valueWidth, height), value ?? "暂无记录");
+                y += height;
+            }
+            private static void DrawParagraph(Rect rect, ref float y, string text)
+            {
+                float height = Mathf.Max(22f, Text.CalcHeight(text, rect.width));
+                Widgets.Label(new Rect(rect.x, y, rect.width, height), text);
+                y += height + 2f;
+            }
+        }
+
+        private sealed class HistoricalBackgroundRenderer : IHistoricalDetailSectionRenderer
+        {
+            public string SectionType => "HistoricalBackground";
+            public bool CanRender(HistoricalDetailContext context, HistoricalDetailSectionConfig config) => Parts(context).Count > 0;
+            public float GetContentHeight(float width, HistoricalDetailContext context, HistoricalDetailSectionConfig config) =>
+                Parts(context).Sum(part => Mathf.Max(22f, Text.CalcHeight(part, width)) + 6f);
+            public void DrawContent(Rect rect, HistoricalDetailContext context, HistoricalDetailSectionConfig config)
+            {
+                float y = rect.y;
+                foreach (string part in Parts(context))
+                {
+                    float height = Mathf.Max(22f, Text.CalcHeight(part, rect.width));
+                    Widgets.Label(new Rect(rect.x, y, rect.width, height), part);
+                    y += height + 6f;
+                }
+            }
+            private static List<string> Parts(HistoricalDetailContext context)
+            {
+                HistoricalEventDef def = context?.HistoricalEventDef;
+                List<string> parts = new List<string>();
+                string summary = def?.detailBackgroundSummary;
+                string background = def?.detailBackgroundText;
+                if (summary.NullOrEmpty() && background.NullOrEmpty()) background = def?.description;
+                if (!summary.NullOrEmpty()) parts.Add(summary.Trim());
+                if (!background.NullOrEmpty() && background.Trim() != summary?.Trim())
+                    parts.AddRange(background.Replace("\r", string.Empty).Split(new[] { "\n\n" }, StringSplitOptions.RemoveEmptyEntries).Select(item => item.Trim()));
+                if (!string.IsNullOrWhiteSpace(def?.detailHistoricalSignificance)) parts.Add("历史意义：" + def.detailHistoricalSignificance.Trim());
+                return parts.Where(part => !part.NullOrEmpty()).ToList();
+            }
+        }
+
+        private sealed class HistoricalSourceNotesRenderer : IHistoricalDetailSectionRenderer
+        {
+            public string SectionType => "HistoricalSourceNotes";
+            public bool CanRender(HistoricalDetailContext context, HistoricalDetailSectionConfig config) => Parts(context).Count > 0;
+            public float GetContentHeight(float width, HistoricalDetailContext context, HistoricalDetailSectionConfig config) =>
+                Parts(context).Sum(part => Mathf.Max(22f, Text.CalcHeight(part, width)) + 5f);
+            public void DrawContent(Rect rect, HistoricalDetailContext context, HistoricalDetailSectionConfig config)
+            {
+                float y = rect.y;
+                foreach (string part in Parts(context))
+                {
+                    float height = Mathf.Max(22f, Text.CalcHeight(part, rect.width));
+                    Widgets.Label(new Rect(rect.x, y, rect.width, height), part);
+                    y += height + 5f;
+                }
+            }
+            private static List<string> Parts(HistoricalDetailContext context)
+            {
+                HistoricalEventDef def = context?.HistoricalEventDef;
+                List<string> parts = new List<string>();
+                foreach (HistoricalSourceEntry entry in def?.detailHistoricalSources ?? new List<HistoricalSourceEntry>())
+                {
+                    if (entry == null) continue;
+                    string source = (entry.sourceTitle ?? string.Empty).Trim();
+                    if (!entry.sourceSection.NullOrEmpty()) source += "·" + entry.sourceSection.Trim();
+                    if (!entry.description.NullOrEmpty()) source += "\n" + entry.description.Trim();
+                    if (!source.NullOrEmpty()) parts.Add(source);
+                }
+                if (!string.IsNullOrWhiteSpace(def?.detailDramatizationNotes)) parts.Add("演绎说明\n" + def.detailDramatizationNotes.Trim());
+                if (!string.IsNullOrWhiteSpace(def?.detailHistoricalDateNote)) parts.Add("日期说明\n" + def.detailHistoricalDateNote.Trim());
+                if (!string.IsNullOrWhiteSpace(def?.detailHistoricalLocationNote)) parts.Add("地点说明\n" + def.detailHistoricalLocationNote.Trim());
+                return parts;
+            }
+        }
+
         private sealed class KeyValueRenderer : IHistoricalDetailSectionRenderer
         {
             public string SectionType => "KeyValue";
             public bool CanRender(HistoricalDetailContext context, HistoricalDetailSectionConfig config) =>
-                config.keyValues?.Any(item => item != null) == true || config.dataSourceKey == "event_overview";
+                context.KeyValuesFor(config).Any(item => item != null);
             public float GetContentHeight(float width, HistoricalDetailContext context, HistoricalDetailSectionConfig config)
             {
                 float total = 0f;
@@ -688,6 +1034,38 @@ namespace RimHistory.Core
                 + ", sections=" + string.Join(" | ", template.sections.Select(section => section.sectionId + ":"
                     + section.sectionType + ", visible=" + (section.visibilityMode ?? "Always")
                     + ", defaultExpanded=" + section.defaultExpanded)));
+        }
+
+        [DebugAction("RimHistory", "Preview HED narrative event template")]
+        public static void PreviewNarrativeTemplate()
+        {
+            HistoricalEventInstance instance = HistoricalEventManager.Current?.EventsForCurrentScenario?
+                .FirstOrDefault(item => item?.eventId == "HE_ZhouPingWangProclaimed");
+            if (instance == null)
+            {
+                Log.Warning("[RimHistory] HED narrative preview needs the Zhou Ping Wang proclamation event in the current scenario.");
+                return;
+            }
+            Find.WindowStack.Add(new HistoricalDetailTemplatePreviewWindow(instance, "HED_NarrativeTestTemplate"));
+        }
+
+        [DebugAction("RimHistory", "Print historical event overview data")]
+        public static void PrintOverviewData()
+        {
+            HistoricalEventInstance instance = HistoricalEventManager.Current?.EventsForCurrentScenario?.FirstOrDefault();
+            HistoricalDetailContext context = HistoricalDetailContext.ForEvent(instance);
+            HistoricalEventOverviewData data = HistoricalEventOverviewDataProvider.Build(context);
+            if (data == null) { Log.Warning("[RimHistory] Overview data is unavailable for the sample event."); return; }
+            Log.Message("[RimHistory] HED overview def=" + context.HistoricalEventDefId
+                + ", instance=" + context.HistoricalEventInstanceId
+                + ", rawState=" + data.RawEventState + ", rawWitness=" + data.RawWitnessState
+                + ", rawExecution=" + data.RawExecutionMode + ", displayPhase=" + data.DisplayPhase
+                + ", phaseText=" + data.PhaseText + ", witnessText=" + (data.WitnessStatusText ?? "hidden")
+                + ", scheduledTick=" + data.ScheduledOccurrenceTick + ", actualStartTick=" + data.ActualOccurrenceTick
+                + ", currentTick=" + data.CurrentGameTick + ", countdown=" + (data.CountdownText ?? "hidden")
+                + ", location=" + (data.LocationText ?? "hidden") + ", participation=" + data.ParticipationTypeText
+                + ", map=" + context.HasHistoricalMap + ", worldTileValid=" + context.HistoricalTile.Valid
+                + ", worldMapAction=" + data.ShowWorldMapAction + ", availability=" + data.DataAvailability);
         }
 
         [DebugAction("RimHistory", "Preview HED test template")]
