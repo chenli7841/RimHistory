@@ -90,6 +90,15 @@ namespace RimHistory.Core
         private static void Postfix(MainTabWindow_Quests __instance, Rect rect)
         {
             HistoricalEventsQuestTabState state = HistoricalEventsQuestTabsPatch.StateFor(__instance);
+            if (HistoricalGuideNavigation.TryConsumeSubQuest(out string subQuestEventId, out string subQuestId))
+            {
+                state.MainlineSelected = true;
+                state.SelectedEventId = subQuestEventId;
+                state.SelectedRelief = false;
+                state.SelectedBurial = false;
+                state.SelectedCeremonialTaskId = null;
+                state.SelectedVillageHousing = DefDatabase<HistoricalVillageHousingSubQuestDef>.GetNamedSilentFail(subQuestId) != null;
+            }
             if (state.MainlineSelected) DrawMainline(rect, state);
         }
 

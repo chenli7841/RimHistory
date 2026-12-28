@@ -249,6 +249,7 @@
     <guardPositionsMarkerId>zw_accession_guard_positions</guardPositionsMarkerId>
     <crowdAreaMarkerId>zw_accession_crowd_area</crowdAreaMarkerId>
     <observationAreaMarkerId>zw_accession_observation_area</observationAreaMarkerId>
+    <witnessRadius>35</witnessRadius>
     <entrancePositionMarkerId>zw_accession_entrance_position</entrancePositionMarkerId>
     <exitPositionMarkerId>zw_accession_exit_position</exitPositionMarkerId>
     <assemblyPositionMarkerId>zw_accession_assembly_position</assemblyPositionMarkerId>

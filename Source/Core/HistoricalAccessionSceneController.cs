@@ -24,6 +24,7 @@ namespace RimHistory.Core
         public string entrancePositionMarkerId = "zw_accession_entrance_position";
         public string exitPositionMarkerId = "zw_accession_exit_position";
         public string assemblyPositionMarkerId = "zw_accession_assembly_position";
+        public int witnessRadius = 35;
         public int officialCount = 3;
         public int guardCount = 3;
         public int crowdCount = 5;
@@ -45,6 +46,7 @@ namespace RimHistory.Core
             if (string.IsNullOrWhiteSpace(pawnKindDefName)) yield return "pawnKindDefName is required.";
             if (string.IsNullOrWhiteSpace(guardPawnKindDefName)) yield return "guardPawnKindDefName is required.";
             if (officialCount < 0 || guardCount < 0 || crowdCount < 0) yield return "Participant counts cannot be negative.";
+            if (witnessRadius < 0) yield return "witnessRadius cannot be negative.";
             if (gatheringTicks < 0 || narrationTicks < 0 || entranceTicks < 0
                 || acclamationTicks < 0 || closingTicks < 0 || dispersalTicks < 0)
                 yield return "Scene durations cannot be negative.";
@@ -398,10 +400,11 @@ namespace RimHistory.Core
             EasternZhouLocalTerrainLayoutWorldComponent templates = Find.World?.GetComponent<EasternZhouLocalTerrainLayoutWorldComponent>();
             List<IntVec3> area = ResolveCells(templates, map, scene.observationAreaMarkerId, scene.eventAreaMarkerId);
             IntVec3 center = ResolveCell(templates, map, scene.mainPositionMarkerId, scene.eventAreaMarkerId);
+            int witnessRadiusSquared = Math.Max(0, scene.witnessRadius) * Math.Max(0, scene.witnessRadius);
             foreach (Pawn pawn in map.mapPawns.FreeColonists.Where(IsLivingPlayerColonist))
             {
                 bool inArea = area.Count > 0 && area.Contains(pawn.Position);
-                bool nearby = center.IsValid && pawn.Position.DistanceToSquared(center) <= 35 * 35;
+                bool nearby = center.IsValid && pawn.Position.DistanceToSquared(center) <= witnessRadiusSquared;
                 if (inArea || nearby) runtime.witnesses.Add(pawn);
             }
             if (runtime.witnesses.Count > 0)

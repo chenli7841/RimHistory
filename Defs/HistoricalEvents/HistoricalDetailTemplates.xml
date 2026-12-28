@@ -22,6 +22,33 @@
         <defaultExpanded>true</defaultExpanded>
       </li>
       <li>
+        <sectionId>participation_guide</sectionId>
+        <sectionType>ParticipationGuide</sectionType>
+        <titleKey>如何参与</titleKey>
+        <dataSourceKey>participation_guide</dataSourceKey>
+        <showHeader>true</showHeader>
+        <collapsible>true</collapsible>
+        <defaultExpanded>true</defaultExpanded>
+      </li>
+      <li>
+        <sectionId>travel_preparation</sectionId>
+        <sectionType>TravelPreparation</sectionType>
+        <titleKey>出发前准备</titleKey>
+        <dataSourceKey>travel_preparation</dataSourceKey>
+        <showHeader>true</showHeader>
+        <collapsible>true</collapsible>
+        <defaultExpanded>true</defaultExpanded>
+      </li>
+      <li>
+        <sectionId>onsite_activity_guide</sectionId>
+        <sectionType>OnSiteActivityGuide</sectionType>
+        <titleKey>抵达后可以做什么</titleKey>
+        <dataSourceKey>onsite_activity_guide</dataSourceKey>
+        <showHeader>true</showHeader>
+        <collapsible>true</collapsible>
+        <defaultExpanded>true</defaultExpanded>
+      </li>
+      <li>
         <sectionId>historical_source_notes</sectionId>
         <sectionType>HistoricalSourceNotes</sectionType>
         <titleKey>历史资料与演绎说明</titleKey>
@@ -29,6 +56,18 @@
         <collapsible>true</collapsible>
         <defaultExpanded>false</defaultExpanded>
       </li>
+    </sections>
+  </RimHistory.Core.HistoricalDetailTemplateDef>
+
+  <RimHistory.Core.HistoricalDetailTemplateDef>
+    <defName>HED_ZhouMigrationGuideTestTemplate</defName>
+    <templateId>HED_ZhouMigrationGuideTestTemplate</templateId>
+    <useLegacyFallback>true</useLegacyFallback>
+    <sections>
+      <li><sectionId>event_overview</sectionId><sectionType>EventOverview</sectionType><dataSourceKey>event_overview</dataSourceKey><showHeader>false</showHeader><collapsible>false</collapsible></li>
+      <li><sectionId>participation_guide</sectionId><sectionType>ParticipationGuide</sectionType><titleKey>如何参与</titleKey><dataSourceKey>participation_guide</dataSourceKey><showHeader>true</showHeader><collapsible>true</collapsible><defaultExpanded>true</defaultExpanded></li>
+      <li><sectionId>travel_preparation</sectionId><sectionType>TravelPreparation</sectionType><titleKey>出发前准备</titleKey><dataSourceKey>travel_preparation</dataSourceKey><showHeader>true</showHeader><collapsible>true</collapsible><defaultExpanded>true</defaultExpanded></li>
+      <li><sectionId>onsite_activity_guide</sectionId><sectionType>OnSiteActivityGuide</sectionType><titleKey>抵达后可以做什么</titleKey><dataSourceKey>onsite_activity_guide</dataSourceKey><showHeader>true</showHeader><collapsible>true</collapsible><defaultExpanded>true</defaultExpanded></li>
     </sections>
   </RimHistory.Core.HistoricalDetailTemplateDef>
 

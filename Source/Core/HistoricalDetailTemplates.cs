@@ -228,6 +228,7 @@ namespace RimHistory.Core
             if (initialized) return;
             initialized = true;
             Register(new EventOverviewDataProvider());
+            Register(new HistoricalGuideDataProvider());
         }
         private sealed class EventOverviewDataProvider : IHistoricalDetailDataProvider
         {
@@ -463,6 +464,9 @@ namespace RimHistory.Core
             Register(new EventOverviewRenderer());
             Register(new HistoricalBackgroundRenderer());
             Register(new HistoricalSourceNotesRenderer());
+            Register(new ParticipationGuideRenderer());
+            Register(new TravelPreparationRenderer());
+            Register(new OnSiteActivityGuideRenderer());
         }
 
         private sealed class StaticTextRenderer : IHistoricalDetailSectionRenderer

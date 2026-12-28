@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+  <!-- Display-only test guide for the existing Zheng accession systems. -->
+  <RimHistory.Core.HistoricalEventGuideDef>
+    <defName>HED_Guide_ZhengWuGongAccession</defName>
+    <eventId>HE_ZhengWuGongAccession</eventId>
+    <participationIntroduction>你可以提前前往郑邑，亲历郑武公即位，也可以自愿帮助村民并筹备仪式。历史事件仍按既定时间发生，不需要接受任务才能触发。</participationIntroduction>
+    <nonParticipationExplanation>不前往现场或不完成筹备，不会阻止郑武公即位；错过现场见证时，将无法获得本次亲历记录。</nonParticipationExplanation>
+    <witnessRequirements>
+      <li>
+        <id>zw_witness</id><category>必要条件</category><title>亲历即位仪式</title>
+        <text>{Quantity}</text><quantityProviderKey>witness.requirement</quantityProviderKey>
+        <requirementLevel>必要</requirementLevel><areaActionKey>witness_area</areaActionKey><markerActionLabel>定位玩家观礼区</markerActionLabel>
+        <deadlineText>在仪式见证判定时满足条件。</deadlineText>
+      </li>
+    </witnessRequirements>
+    <optionalActivities>
+      <li><id>zw_optional_preparation</id><category>可选筹备</category><title>住宅、仪式与宴席筹备</title>
+        <text>安置村民、铺装和清洁仪式场地、准备照明与座位、提供村民日常食物或筹备宴席，都是自愿活动，不影响即位事件本身。</text>
+        <requirementLevel>可选</requirementLevel>
+      </li>
+    </optionalActivities>
+    <travelPreparation>
+      <li><id>zw_people</id><category>建议人员</category><title>筹备人员</title>
+        <text>只为见证时，满足见证条件即可。若计划建设，可按工作量安排约2至4名殖民者，并考虑携带擅长建造的人员；烹饪和医疗技能仅在你选择相关活动时有帮助。</text><requirementLevel>建议</requirementLevel>
+      </li>
+      <li><id>zw_materials</id><category>建筑材料</category><title>住宅与场地材料</title>
+        <text>按你选择的住宅、睡眠设施、地板、照明和座位方案准备材料。材料种类与总量取决于建筑设计；现有规则没有统一的固定木材数量或房屋栋数要求。</text><requirementLevel>可选</requirementLevel>
+      </li>
+      <li><id>zw_food_medicine</id><category>生活与医疗</category><title>口粮与药品</title>
+        <text>为远行队准备自身所需的食物及必要药品。村民日常食物与宴席食物用途不同；额外供应村民食物属于自愿帮助，他们也能依靠自备干粮生活。</text><requirementLevel>建议</requirementLevel>
+      </li>
+      <li><id>zw_village_food</id><category>村民日常食物</category><title>村民食物供应</title>
+        <text>{Quantity} 可放入指定的村民食物供应区；村民会按饥饿程度取用。请勿把该区域与宴席食物供应区混用。</text><quantityProviderKey>food.allowedTypes</quantityProviderKey><requirementLevel>可选</requirementLevel>
+      </li>
+      <li><id>zw_banquet_food</id><category>宴席食物</category><title>即位宴席</title>
+        <text>如要筹备宴席，可准备精致或奢侈食物并放到宴席专用供应区。评价依据宾客实际食用，不只是库存数量；食物可能腐坏，建议临近宴席再准备或运送。</text><requirementLevel>可选</requirementLevel>
+      </li>
+      <li><id>zw_travel</id><category>交通与时间</category><title>交通安排</title>
+        <text>可使用远行队，或使用当前已启用 DLC 与模组提供的运输方式。指南不会预测旅行耗时或创建队伍；建议预留抵达、施工和补给时间。</text><requirementLevel>建议</requirementLevel>
+      </li>
+      <li><id>zw_risk</id><category>现场风险</category><title>现场风险</title>
+        <text>旅途与地图环境可能带来伤病、天气和野生动物等风险。请按当前世界与地图状况准备；指南不保证现场绝对安全，也不预告随机威胁。</text><requirementLevel>提示</requirementLevel>
+      </li>
+    </travelPreparation>
+    <onSiteActivities>
+      <li><id>zw_housing</id><category>建议活动顺序</category><title>安置村民</title>
+        <text>在住宅建设区内建造封闭、有屋顶且可进入的房间，并提供有效睡眠位置。{Quantity} 达到可用容量后，村民会分批抵达并自动入住，不需手动招募或运输。</text>
+        <quantityProviderKey>housing.minimumRoomArea</quantityProviderKey><requirementLevel>可选筹备</requirementLevel>
+        <areaActionKey>village_housing</areaActionKey><markerActionLabel>定位住宅建设区</markerActionLabel>
+        <relatedSubQuestId>ZW_Accession_VillageHousing</relatedSubQuestId><relatedSubQuestLabel>查看安居之所子任务</relatedSubQuestLabel>
+        <deadlineType>VillageHousing</deadlineType><deadlineText>安居之所允许在主事件结束后继续完成，前提是地图与子任务仍开放。</deadlineText>
+      </li>
+      <li><id>zw_village_food_site</id><category>建议活动顺序</category><title>为村民提供食物</title>
+        <text>将符合村民供应规则的食物放入日常供应区。村民会按饥饿程度实际取食；没有额外供应也不会阻止入住。</text>
+        <quantityProviderKey>food.allowedTypes</quantityProviderKey><requirementLevel>可选</requirementLevel><markerId>zw_village_food_supply_area</markerId><markerActionLabel>定位村民食物供应区</markerActionLabel>
+      </li>
+      <li><id>zw_ceremony_site</id><category>建议活动顺序</category><title>布置即位仪式场地</title>
+        <text>可在评价区域铺设人工地板、清理污物并建造符合规则的古代照明。当前成就门槛为：{Quantity}。评价在正式仪式开始时锁定；之后施工不会改变已锁定结果。</text>
+        <quantityProviderKey>ceremony.floor</quantityProviderKey><requirementLevel>可选</requirementLevel><markerId>zw_accession_event_area</markerId><markerActionLabel>定位仪式场地</markerActionLabel>
+        <deadlineType>BeforeFormalEvent</deadlineType><deadlineText>正式即位仪式开始前。</deadlineText>
+      </li>
+      <li><id>zw_clean</id><category>建议活动顺序</category><title>清洁仪式场地</title>
+        <text>场地清洁度评价规则为：{Quantity}。</text><quantityProviderKey>ceremony.cleanliness</quantityProviderKey>
+        <requirementLevel>可选</requirementLevel><markerId>zw_accession_event_area</markerId><markerActionLabel>定位仪式场地</markerActionLabel><deadlineType>BeforeFormalEvent</deadlineType><deadlineText>正式即位仪式开始前。</deadlineText>
+      </li>
+      <li><id>zw_lighting</id><category>建议活动顺序</category><title>准备古代照明</title>
+        <text>只统计评价规则认可且正常燃烧的照明设施。门槛为：{Quantity}。</text><quantityProviderKey>ceremony.lighting</quantityProviderKey>
+        <requirementLevel>可选</requirementLevel><markerId>zw_accession_event_area</markerId><markerActionLabel>定位仪式场地</markerActionLabel><deadlineType>BeforeFormalEvent</deadlineType><deadlineText>正式即位仪式开始前。</deadlineText>
+      </li>
+      <li><id>zw_seating</id><category>建议活动顺序</category><title>准备观礼座位</title>
+        <text>在指定区域建造符合规则的椅子、凳子或其他座位。宾客会自动安排就座；没有座位时仍可站立观礼，评价看实际就座人数而非建造数量。{Quantity}</text>
+        <quantityProviderKey>seating.expectedGuests</quantityProviderKey><requirementLevel>可选</requirementLevel><markerId>zw_accession_seating_area</markerId><markerActionLabel>定位观礼座位区域</markerActionLabel>
+        <deadlineType>SeatingEvaluation</deadlineType><deadlineText>评价在正式仪式开始后的座位安排宽限期结束时锁定。</deadlineText>
+      </li>
+      <li><id>zw_banquet</id><category>建议活动顺序</category><title>筹备即位宴席</title>
+        <text>仪式后宴席会使用精致或奢侈食物，并从宴席专用供应区取食。食物按实际消耗评价；供应区和村民日常食物区不同。{Quantity}</text>
+        <quantityProviderKey>banquet.expectedGuests</quantityProviderKey><requirementLevel>可选</requirementLevel>
+        <markerId>zw_accession_feast_food_area</markerId><markerActionLabel>定位宴席食物供应区</markerActionLabel>
+        <secondaryMarkerId>zw_accession_feast_area</secondaryMarkerId><secondaryMarkerActionLabel>定位宴席区域</secondaryMarkerActionLabel>
+        <deadlineType>Banquet</deadlineType><deadlineText>宴席进行期间系统会按规则搜索食物，不要求在仪式开始前一次备齐。</deadlineText>
+      </li>
+      <li><id>zw_witness_site</id><category>建议活动顺序</category><title>亲历即位仪式</title>
+        <text>{Quantity} 玩家观礼区与历史宾客座位区是不同区域。</text><quantityProviderKey>witness.requirement</quantityProviderKey>
+        <requirementLevel>必要条件（仅限亲历记录）</requirementLevel><areaActionKey>witness_area</areaActionKey><markerActionLabel>定位玩家观礼区</markerActionLabel>
+        <deadlineType>BeforeWitnessEvaluation</deadlineType><deadlineText>在正式见证判定时满足位置与存活条件。</deadlineText>
+      </li>
+    </onSiteActivities>
+  </RimHistory.Core.HistoricalEventGuideDef>
+
+  <!-- The current eastern-migration event has no implemented road/bridge construction scene. -->
+  <RimHistory.Core.HistoricalEventGuideDef>
+    <defName>HED_Guide_ZhouPingWangMovesEast</defName>
+    <eventId>HE_ZhouPingWangMovesEast</eventId>
+    <participationIntroduction>周平王东迁按历史时间触发。当前该事件通过历史世界状态记录呈现，没有已实现的现场路线施工或桥梁建设任务。</participationIntroduction>
+    <nonParticipationExplanation>无需接受任务或前往地图，未参与不会阻止东迁历史结果发生。</nonParticipationExplanation>
+  </RimHistory.Core.HistoricalEventGuideDef>
+</Defs>
