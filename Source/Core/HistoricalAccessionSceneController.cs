@@ -127,6 +127,7 @@ namespace RimHistory.Core
             {
                 SpawnParticipants(manager, instance, scene, map, runtime);
                 runtime.phase = 0;
+                HistoricalAccessionDialogueService.OnScenePhaseEntered(instance, runtime.phase);
                 SendNotice("郑国旧邑人群渐渐聚集，臣属与护卫各自就位。");
                 Log.Message("[RimHistory] Began the Zheng accession scene on Tile " + instance.targetTileId
                     + "; temporary crowd=" + runtime.temporaryActors.Count + ".");
@@ -175,6 +176,7 @@ namespace RimHistory.Core
             int delta = runtime.lastTick < 0 ? 1 : Math.Max(0, currentTick - runtime.lastTick);
             runtime.lastTick = currentTick;
             runtime.phaseTicks += delta;
+            HistoricalAccessionDialogueService.Tick(instance, scene, runtime, map);
 
             if (runtime.phase == 2 && runtime.seating != null && !runtime.seating.audienceInitialized
                 && !runtime.seating.snapshotCaptured)
@@ -186,12 +188,14 @@ namespace RimHistory.Core
             {
                 SendNotice("桓公死于王室之难，郑人聚于旧邑，商议承继之事。此为场景叙述，并非史书原文。");
                 runtime.phase = 1; runtime.phaseTicks = 0;
+                HistoricalAccessionDialogueService.OnScenePhaseEntered(instance, runtime.phase);
             }
             else if (runtime.phase == 1 && runtime.phaseTicks >= scene.narrationTicks)
             {
                 MoveToMarker(runtime.successor, map, scene.entrancePositionMarkerId, scene.eventAreaMarkerId);
                 HistoricalCeremonySeatingService.InitializeAudienceAndAssign(instance, map, scene, runtime);
                 runtime.phase = 2; runtime.phaseTicks = 0;
+                HistoricalAccessionDialogueService.OnScenePhaseEntered(instance, runtime.phase);
             }
             else if (runtime.phase == 2 && runtime.phaseTicks >= scene.entranceTicks)
             {
@@ -200,6 +204,7 @@ namespace RimHistory.Core
                 foreach (Pawn pawn in runtime.officials) Face(pawn, runtime.successor);
                 HistoricalCeremonyPreparationService.CaptureSnapshot(instance, map);
                 runtime.phase = 3; runtime.phaseTicks = 0;
+                HistoricalAccessionDialogueService.OnScenePhaseEntered(instance, runtime.phase);
             }
             else if (runtime.phase == 3)
             {
@@ -217,7 +222,7 @@ namespace RimHistory.Core
                     EasternZhouHistoricalRulerPatch.RefreshCurrentHistoricalRulers();
                 }
                 if (runtime.phaseTicks >= scene.acclamationTicks)
-                { runtime.phase = 4; runtime.phaseTicks = 0; }
+                { runtime.phase = 4; runtime.phaseTicks = 0; HistoricalAccessionDialogueService.OnScenePhaseEntered(instance, runtime.phase); }
             }
             else if (runtime.phase == 4 && runtime.phaseTicks >= scene.closingTicks)
             {
@@ -226,13 +231,16 @@ namespace RimHistory.Core
                 bool banquetStarted = HistoricalBanquetService.TryStart(instance, scene, runtime, map);
                 if (banquetStarted)
                 {
+                    HistoricalAccessionDialogueService.OnBanquetStarted(instance);
                     runtime.phase = 6;
                     runtime.phaseTicks = 0;
+                    HistoricalAccessionDialogueService.OnScenePhaseEntered(instance, runtime.phase);
                 }
                 else BeginDispersal(instance, scene, runtime, map);
             }
             else if (runtime.phase == 6 && HistoricalBanquetService.Tick(instance, scene, runtime, map))
             {
+                HistoricalAccessionDialogueService.OnBanquetCompleted(instance);
                 SendNotice("即位宴席结束，臣属、护卫与来观郑人陆续散去。");
                 BeginDispersal(instance, scene, runtime, map);
             }
@@ -258,6 +266,7 @@ namespace RimHistory.Core
             MoveToMarker(runtime.successor, map, scene.exitPositionMarkerId, scene.eventAreaMarkerId);
             runtime.phase = 5;
             runtime.phaseTicks = 0;
+            HistoricalAccessionDialogueService.OnScenePhaseEntered(instance, runtime.phase);
         }
 
         private static void SpawnParticipants(HistoricalEventManager manager, HistoricalEventInstance instance,

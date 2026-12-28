@@ -395,6 +395,7 @@ namespace RimHistory.Core
             });
             state.participant.state = HistoricalBanquetParticipantState.Served;
             state.participant.assignedFood = null;
+            HistoricalAccessionDialogueService.OnBanquetMealConsumed(state.instance, state.participant.pawn, state.tier);
         }
 
         public static HistoricalBanquetSnapshot SnapshotFor(HistoricalEventInstance instance) => instance?.accessionScene?.banquet?.snapshot;

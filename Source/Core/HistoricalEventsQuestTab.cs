@@ -19,6 +19,7 @@ namespace RimHistory.Core
         public bool SelectedBurial;
         public string SelectedCeremonialTaskId;
         public bool SelectedVillageHousing;
+        public bool AccessionDialogueRecordsExpanded;
         public Vector2 ListScroll;
         public Vector2 DetailScroll;
         public HistoricalReliefViewSnapshot ReliefSnapshot;
@@ -241,7 +242,10 @@ namespace RimHistory.Core
 
             float width = rect.width - 18f;
             float y = 0f;
-            Rect viewRect = new Rect(0f, 0f, width, Mathf.Max(rect.height, 1400f));
+            int dialogueCount = instance.eventId == HistoricalAccessionDialogueService.EventId
+                ? instance.dialogueState?.records?.Count ?? 0 : 0;
+            float contentHeight = 1400f + (state.AccessionDialogueRecordsExpanded ? dialogueCount * 58f : 0f);
+            Rect viewRect = new Rect(0f, 0f, width, Mathf.Max(rect.height, contentHeight));
             Widgets.BeginScrollView(rect, ref state.DetailScroll, viewRect);
             Text.Font = GameFont.Medium;
             Widgets.Label(new Rect(0f, y, width, 34f), def.label);
@@ -385,6 +389,40 @@ namespace RimHistory.Core
                             : string.Empty;
                     if (!string.IsNullOrWhiteSpace(witnesses))
                         Widgets.Label(new Rect(0f, y, width, 48f), "亲历者：" + witnesses);
+                }
+            }
+
+            if (instance.eventId == HistoricalAccessionDialogueService.EventId)
+            {
+                Widgets.DrawBox(new Rect(0f, y, width, 2f)); y += 8f;
+                int count = instance.dialogueState?.records?.Count ?? 0;
+                string label = (state.AccessionDialogueRecordsExpanded ? "收起" : "展开")
+                    + "历史剧情记录（" + count + "）";
+                if (Widgets.ButtonText(new Rect(0f, y, width, 30f), label))
+                    state.AccessionDialogueRecordsExpanded = !state.AccessionDialogueRecordsExpanded;
+                y += 34f;
+                if (state.AccessionDialogueRecordsExpanded)
+                {
+                    Widgets.Label(new Rect(0f, y, width, 44f), count == 0
+                        ? instance.state == HistoricalEventState.Completed
+                            ? "此事件完成于现场对白记录功能加入之前，原始现场对白未保存；或本次现场未生成。"
+                            : "尚无已记录的现场对白。未来对白不会提前显示。"
+                        : "以下对白为依据历史背景创作的情境演绎，并非史书记载原文。已触发但关闭显示的对白会标记为未显示。");
+                    y += 48f;
+                    foreach (HistoricalDialogueRecord record in (instance.dialogueState?.records ?? new List<HistoricalDialogueRecord>())
+                        .OrderBy(item => item.sequence))
+                    {
+                        string speaker = record.speakerDisplayName.NullOrEmpty() ? "未能确定发言者" : record.speakerDisplayName;
+                        string phaseLabel = record.scenePhase < 0 ? "现场反馈" : record.scenePhase == 0 ? "臣属集结"
+                            : record.scenePhase == 1 ? "王室之难后的郑国" : record.scenePhase == 2 ? "公子入场"
+                            : record.scenePhase == 3 ? "正式即位" : record.scenePhase == 4 ? "郑国的将来"
+                            : record.scenePhase == 5 ? "庆典结束" : record.scenePhase == 6 ? "即位宴席" : "现场记录";
+                        string body = "【" + phaseLabel + "】 " + speaker + "：" + record.text
+                            + (record.wasDisplayedOnMap ? string.Empty : "（已记录，未显示气泡：" + (record.notDisplayedReason ?? "未知") + "）");
+                        float bodyHeight = Mathf.Max(28f, Text.CalcHeight(body, width - 8f));
+                        Widgets.Label(new Rect(8f, y, width - 8f, bodyHeight), body);
+                        y += bodyHeight + 4f;
+                    }
                 }
             }
 

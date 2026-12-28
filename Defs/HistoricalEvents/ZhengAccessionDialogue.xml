@@ -1,0 +1,119 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+  <!-- 固定剧情对白按即位场景阶段触发，短间隔由运行时队列平滑处理。 -->
+  <RimHistory.Core.HistoricalDialogueCueDef>
+    <defName>HR_ZW_DLG_001</defName><eventId>HE_ZhengWuGongAccession</eventId><category>Scripted</category><triggerType>ScriptedPhase</triggerType><scenePhase>0</scenePhase><triggerTick>0</triggerTick><speakerRole>Elder</speakerRole><priority>100</priority><texts><li>先君殉于王事，郑人至今未能忘其恩德。</li></texts>
+  </RimHistory.Core.HistoricalDialogueCueDef>
+  <RimHistory.Core.HistoricalDialogueCueDef>
+    <defName>HR_ZW_DLG_002</defName><eventId>HE_ZhengWuGongAccession</eventId><category>Scripted</category><triggerType>ScriptedPhase</triggerType><scenePhase>0</scenePhase><triggerTick>450</triggerTick><speakerRole>Official</speakerRole><priority>100</priority><texts><li>王室遭难，关中不宁，我郑国今后又当往何处去？</li></texts>
+  </RimHistory.Core.HistoricalDialogueCueDef>
+  <RimHistory.Core.HistoricalDialogueCueDef>
+    <defName>HR_ZW_DLG_003</defName><eventId>HE_ZhengWuGongAccession</eventId><category>Scripted</category><triggerType>ScriptedPhase</triggerType><scenePhase>0</scenePhase><triggerTick>900</triggerTick><speakerRole>Official</speakerRole><priority>100</priority><texts><li>公子掘突尚在，郑国宗祀不可断绝。</li></texts>
+  </RimHistory.Core.HistoricalDialogueCueDef>
+  <RimHistory.Core.HistoricalDialogueCueDef>
+    <defName>HR_ZW_DLG_004</defName><eventId>HE_ZhengWuGongAccession</eventId><category>Scripted</category><triggerType>ScriptedPhase</triggerType><scenePhase>0</scenePhase><triggerTick>1350</triggerTick><speakerRole>Elder</speakerRole><priority>100</priority><texts><li>国不可一日无君。今日之事，关乎郑人的将来。</li></texts>
+  </RimHistory.Core.HistoricalDialogueCueDef>
+  <RimHistory.Core.HistoricalDialogueCueDef>
+    <defName>HR_ZW_DLG_005</defName><eventId>HE_ZhengWuGongAccession</eventId><category>Scripted</category><triggerType>ScriptedPhase</triggerType><scenePhase>0</scenePhase><triggerTick>1800</triggerTick><speakerRole>Host</speakerRole><priority>100</priority><allowSpeakerFallback>false</allowSpeakerFallback><texts><li>诸位且稍候，公子即将至此。</li></texts>
+  </RimHistory.Core.HistoricalDialogueCueDef>
+
+  <RimHistory.Core.HistoricalDialogueCueDef>
+    <defName>HR_ZW_DLG_006</defName><eventId>HE_ZhengWuGongAccession</eventId><category>Scripted</category><triggerType>ScriptedPhase</triggerType><scenePhase>2</scenePhase><triggerTick>0</triggerTick><speakerRole>Host</speakerRole><priority>100</priority><texts><li>请诸位各就其位，今日当共迎新君。</li></texts>
+  </RimHistory.Core.HistoricalDialogueCueDef>
+  <RimHistory.Core.HistoricalDialogueCueDef>
+    <defName>HR_ZW_DLG_007</defName><eventId>HE_ZhengWuGongAccession</eventId><category>Scripted</category><triggerType>ScriptedPhase</triggerType><scenePhase>2</scenePhase><triggerTick>700</triggerTick><speakerRole>Guard</speakerRole><priority>100</priority><texts><li>公子已至。</li></texts>
+  </RimHistory.Core.HistoricalDialogueCueDef>
+  <RimHistory.Core.HistoricalDialogueCueDef>
+    <defName>HR_ZW_DLG_008</defName><eventId>HE_ZhengWuGongAccession</eventId><category>Scripted</category><triggerType>ScriptedPhase</triggerType><scenePhase>2</scenePhase><triggerTick>1400</triggerTick><speakerRole>Elder</speakerRole><priority>100</priority><texts><li>愿先君在天之灵，护佑郑人。</li></texts>
+  </RimHistory.Core.HistoricalDialogueCueDef>
+
+  <RimHistory.Core.HistoricalDialogueCueDef>
+    <defName>HR_ZW_DLG_009</defName><eventId>HE_ZhengWuGongAccession</eventId><category>Scripted</category><triggerType>ScriptedPhase</triggerType><scenePhase>3</scenePhase><triggerTick>0</triggerTick><speakerRole>Host</speakerRole><priority>100</priority><texts><li>先君不幸殉于王事，今郑国不可无主。请公子承继君位，以安郑人。</li></texts>
+  </RimHistory.Core.HistoricalDialogueCueDef>
+  <RimHistory.Core.HistoricalDialogueCueDef>
+    <defName>HR_ZW_DLG_010</defName><eventId>HE_ZhengWuGongAccession</eventId><category>Scripted</category><triggerType>ScriptedPhase</triggerType><scenePhase>3</scenePhase><triggerTick>350</triggerTick><speakerRole>Successor</speakerRole><priority>100</priority><allowSpeakerFallback>false</allowSpeakerFallback><texts><li>先君之志，掘突不敢忘。</li></texts>
+  </RimHistory.Core.HistoricalDialogueCueDef>
+  <RimHistory.Core.HistoricalDialogueCueDef>
+    <defName>HR_ZW_DLG_011</defName><eventId>HE_ZhengWuGongAccession</eventId><category>Scripted</category><triggerType>ScriptedPhase</triggerType><scenePhase>3</scenePhase><triggerTick>700</triggerTick><speakerRole>Elder</speakerRole><priority>100</priority><texts><li>愿君保我宗庙社稷，使郑人有所依归。</li></texts>
+  </RimHistory.Core.HistoricalDialogueCueDef>
+  <RimHistory.Core.HistoricalDialogueCueDef>
+    <defName>HR_ZW_DLG_012</defName><eventId>HE_ZhengWuGongAccession</eventId><category>Scripted</category><triggerType>ScriptedPhase</triggerType><scenePhase>3</scenePhase><triggerTick>1050</triggerTick><speakerRole>Successor</speakerRole><priority>100</priority><allowSpeakerFallback>false</allowSpeakerFallback><texts><li>当与诸位同心，共度今日之难。</li></texts>
+  </RimHistory.Core.HistoricalDialogueCueDef>
+  <RimHistory.Core.HistoricalDialogueCueDef>
+    <defName>HR_ZW_DLG_013</defName><eventId>HE_ZhengWuGongAccession</eventId><category>Scripted</category><triggerType>ScriptedPhase</triggerType><scenePhase>3</scenePhase><triggerTick>1250</triggerTick><speakerRole>Host</speakerRole><priority>100</priority><texts><li>自今日起，郑国已有新君。</li></texts>
+  </RimHistory.Core.HistoricalDialogueCueDef>
+  <RimHistory.Core.HistoricalDialogueCueDef>
+    <defName>HR_ZW_DLG_014</defName><eventId>HE_ZhengWuGongAccession</eventId><category>Scripted</category><triggerType>ScriptedPhase</triggerType><scenePhase>3</scenePhase><triggerTick>1500</triggerTick><speakerRole>Official</speakerRole><priority>100</priority><texts><li>愿从君命！</li></texts>
+  </RimHistory.Core.HistoricalDialogueCueDef>
+  <RimHistory.Core.HistoricalDialogueCueDef>
+    <defName>HR_ZW_DLG_015</defName><eventId>HE_ZhengWuGongAccession</eventId><category>Scripted</category><triggerType>ScriptedPhase</triggerType><scenePhase>3</scenePhase><triggerTick>1650</triggerTick><speakerRole>Successor</speakerRole><priority>100</priority><allowSpeakerFallback>false</allowSpeakerFallback><texts><li>愿郑人各安其生，国中不复有今日之患。</li></texts>
+  </RimHistory.Core.HistoricalDialogueCueDef>
+
+  <RimHistory.Core.HistoricalDialogueCueDef>
+    <defName>HR_ZW_DLG_016</defName><eventId>HE_ZhengWuGongAccession</eventId><category>Scripted</category><triggerType>ScriptedPhase</triggerType><scenePhase>4</scenePhase><triggerTick>0</triggerTick><speakerRole>Official</speakerRole><priority>100</priority><texts><li>先君生前已有经营东方之意。今关中多难，此事当早作筹谋。</li></texts>
+  </RimHistory.Core.HistoricalDialogueCueDef>
+  <RimHistory.Core.HistoricalDialogueCueDef>
+    <defName>HR_ZW_DLG_017</defName><eventId>HE_ZhengWuGongAccession</eventId><category>Scripted</category><triggerType>ScriptedPhase</triggerType><scenePhase>4</scenePhase><triggerTick>500</triggerTick><speakerRole>Successor</speakerRole><priority>100</priority><allowSpeakerFallback>false</allowSpeakerFallback><texts><li>先君所谋，当继续行之。</li></texts>
+  </RimHistory.Core.HistoricalDialogueCueDef>
+  <RimHistory.Core.HistoricalDialogueCueDef>
+    <defName>HR_ZW_DLG_018</defName><eventId>HE_ZhengWuGongAccession</eventId><category>Scripted</category><triggerType>ScriptedPhase</triggerType><scenePhase>4</scenePhase><triggerTick>1000</triggerTick><speakerRole>Elder</speakerRole><priority>100</priority><texts><li>王室虽遭大难，郑国仍当奉周。</li></texts>
+  </RimHistory.Core.HistoricalDialogueCueDef>
+  <RimHistory.Core.HistoricalDialogueCueDef>
+    <defName>HR_ZW_DLG_019</defName><eventId>HE_ZhengWuGongAccession</eventId><category>Scripted</category><triggerType>ScriptedPhase</triggerType><scenePhase>4</scenePhase><triggerTick>1500</triggerTick><speakerRole>Successor</speakerRole><priority>100</priority><allowSpeakerFallback>false</allowSpeakerFallback><texts><li>先安郑人，再谋国事。</li></texts>
+  </RimHistory.Core.HistoricalDialogueCueDef>
+
+  <RimHistory.Core.HistoricalDialogueCueDef>
+    <defName>HR_ZW_DLG_020</defName><eventId>HE_ZhengWuGongAccession</eventId><category>Scripted</category><triggerType>ScriptedPhase</triggerType><scenePhase>5</scenePhase><triggerTick>0</triggerTick><speakerRole>Elder</speakerRole><priority>100</priority><texts><li>自先君遇难以来，今日郑人终于又能聚于一处。</li></texts>
+  </RimHistory.Core.HistoricalDialogueCueDef>
+  <RimHistory.Core.HistoricalDialogueCueDef>
+    <defName>HR_ZW_DLG_021</defName><eventId>HE_ZhengWuGongAccession</eventId><category>Scripted</category><triggerType>ScriptedPhase</triggerType><scenePhase>5</scenePhase><triggerTick>700</triggerTick><speakerRole>Official</speakerRole><priority>100</priority><texts><li>前路虽未可知，郑国终究还有希望。</li></texts>
+  </RimHistory.Core.HistoricalDialogueCueDef>
+  <RimHistory.Core.HistoricalDialogueCueDef>
+    <defName>HR_ZW_DLG_022</defName><eventId>HE_ZhengWuGongAccession</eventId><category>Scripted</category><triggerType>ScriptedPhase</triggerType><scenePhase>5</scenePhase><triggerTick>1400</triggerTick><speakerRole>Successor</speakerRole><priority>100</priority><allowSpeakerFallback>false</allowSpeakerFallback><texts><li>诸位且各归其所，往后的事，还需同心而为。</li></texts>
+  </RimHistory.Core.HistoricalDialogueCueDef>
+
+  <RimHistory.Core.HistoricalDialogueCueDef><defName>HR_ZW_END_NARRATION</defName><eventId>HE_ZhengWuGongAccession</eventId><category>Scripted</category><triggerType>ScriptedPhase</triggerType><scenePhase>5</scenePhase><triggerTick>2100</triggerTick><speakerRole>Narrator</speakerRole><priority>80</priority><texts><li>郑桓公死于西周覆灭之际。公子掘突继承君位，是为郑武公。在王室动荡之中，郑国迎来了新的国君，也将踏上新的道路。</li></texts></RimHistory.Core.HistoricalDialogueCueDef>
+  <!-- 低优先级环境对白，每条配置最多出现一次且不写入最终报告。 -->
+  <RimHistory.Core.HistoricalDialogueCueDef><defName>HR_ZW_AMB_001</defName><eventId>HE_ZhengWuGongAccession</eventId><category>Ambient</category><triggerType>AmbientPhase</triggerType><scenePhase>0</scenePhase><speakerRole>Official</speakerRole><priority>20</priority><recordInFinalReport>false</recordInFinalReport><recordInHistoricalLog>false</recordInHistoricalLog><texts><li>自王室遭难以来，已有许久不曾见到诸位。</li><li>不知东方如今是何情形。</li><li>先君在时，郑人尚有依靠。</li><li>今日迎立新君，但愿国中早日安定。</li><li>往后的路，恐怕还很长。</li></texts></RimHistory.Core.HistoricalDialogueCueDef>
+  <RimHistory.Core.HistoricalDialogueCueDef><defName>HR_ZW_AMB_002</defName><eventId>HE_ZhengWuGongAccession</eventId><category>Ambient</category><triggerType>AmbientPhase</triggerType><scenePhase>1</scenePhase><speakerRole>Villager</speakerRole><priority>20</priority><recordInFinalReport>false</recordInFinalReport><recordInHistoricalLog>false</recordInHistoricalLog><texts><li>听说公子今日便要继承君位。</li><li>但愿往后能有些太平日子。</li><li>只盼家中老小都能平安。</li><li>今日来了许多平日难得一见的人。</li><li>听闻新君将承先君之志。</li></texts></RimHistory.Core.HistoricalDialogueCueDef>
+  <RimHistory.Core.HistoricalDialogueCueDef><defName>HR_ZW_AMB_003</defName><eventId>HE_ZhengWuGongAccession</eventId><category>Ambient</category><triggerType>AmbientPhase</triggerType><scenePhase>2</scenePhase><speakerRole>Guard</speakerRole><priority>20</priority><recordInFinalReport>false</recordInFinalReport><recordInHistoricalLog>false</recordInHistoricalLog><texts><li>今日人多，且留意四周。</li><li>诸位请勿拥挤。</li><li>请留出道路，公子即将入场。</li><li>待仪式结束，便可各归其所。</li></texts></RimHistory.Core.HistoricalDialogueCueDef>
+  <RimHistory.Core.HistoricalDialogueCueDef><defName>HR_ZW_AMB_004</defName><eventId>HE_ZhengWuGongAccession</eventId><category>Ambient</category><triggerType>AmbientPhase</triggerType><scenePhase>5</scenePhase><speakerRole>Villager</speakerRole><priority>20</priority><recordInFinalReport>false</recordInFinalReport><recordInHistoricalLog>false</recordInHistoricalLog><texts><li>今日总算顺利过去了。</li><li>往后还要继续过日子。</li><li>新君已立，但愿郑人早日安定。</li></texts></RimHistory.Core.HistoricalDialogueCueDef>
+  <RimHistory.Core.HistoricalDialogueCueDef><defName>HR_ZW_AMB_005</defName><eventId>HE_ZhengWuGongAccession</eventId><category>Ambient</category><triggerType>AmbientPhase</triggerType><scenePhase>5</scenePhase><speakerRole>Villager</speakerRole><priority>20</priority><timeOfDay>Night</timeOfDay><recordInFinalReport>false</recordInFinalReport><recordInHistoricalLog>false</recordInHistoricalLog><texts><li>天色不早，也该回去了。</li></texts></RimHistory.Core.HistoricalDialogueCueDef>
+
+  <!-- 动态反馈只由住宅、真实进食、正式评价快照及实际就座/服务结果触发。 -->
+  <RimHistory.Core.HistoricalDialogueCueDef><defName>HR_ZW_HOUSING_ARRIVAL</defName><eventId>HE_ZhengWuGongAccession</eventId><category>Dynamic</category><triggerType>HousingArrival</triggerType><speakerRole>Villager</speakerRole><priority>60</priority><cooldownTicks>300</cooldownTicks><maxPerEvent>16</maxPerEvent><texts><li>今夜终于有个可以安睡的地方了。</li><li>辗转多日，总算有了安身之处。</li><li>有了这间屋子，往后便不必露宿了。</li><li>多谢为我们预备住所的人。</li><li>如今总算可以安心歇息了。</li></texts></RimHistory.Core.HistoricalDialogueCueDef>
+  <RimHistory.Core.HistoricalDialogueCueDef><defName>HR_ZW_HOUSING_FIRST</defName><eventId>HE_ZhengWuGongAccession</eventId><category>Dynamic</category><triggerType>HousingMilestone</triggerType><thresholdPercent>1</thresholdPercent><speakerRole>Villager</speakerRole><priority>60</priority><texts><li>这村中终于又有人烟了。</li></texts></RimHistory.Core.HistoricalDialogueCueDef>
+  <RimHistory.Core.HistoricalDialogueCueDef><defName>HR_ZW_HOUSING_HALF</defName><eventId>HE_ZhengWuGongAccession</eventId><category>Dynamic</category><triggerType>HousingMilestone</triggerType><thresholdPercent>50</thresholdPercent><speakerRole>Villager</speakerRole><priority>60</priority><texts><li>这些日子，村里渐渐热闹起来了。</li></texts></RimHistory.Core.HistoricalDialogueCueDef>
+  <RimHistory.Core.HistoricalDialogueCueDef><defName>HR_ZW_HOUSING_ALL</defName><eventId>HE_ZhengWuGongAccession</eventId><category>Dynamic</category><triggerType>HousingMilestone</triggerType><thresholdPercent>100</thresholdPercent><speakerRole>Villager</speakerRole><priority>60</priority><texts><li>如今大家都有了安身之处，总算可以在这里安心生活了。</li></texts></RimHistory.Core.HistoricalDialogueCueDef>
+
+  <RimHistory.Core.HistoricalDialogueCueDef><defName>HR_ZW_FOOD_ORDINARY</defName><eventId>HE_ZhengWuGongAccession</eventId><category>Dynamic</category><triggerType>VillageDailyFood</triggerType><mealTier>Ordinary</mealTier><speakerRole>BehaviorActor</speakerRole><priority>40</priority><cooldownTicks>15000</cooldownTicks><maxPerEvent>64</maxPerEvent><recordInFinalReport>false</recordInFinalReport><recordInHistoricalLog>true</recordInHistoricalLog><texts><li>今日有饭可吃，甚好。</li><li>这顿饭吃得踏实。</li><li>有了这些粮食，日子便好过一些。</li><li>多谢为我们送来饭食的人。</li></texts></RimHistory.Core.HistoricalDialogueCueDef>
+  <RimHistory.Core.HistoricalDialogueCueDef><defName>HR_ZW_FOOD_FINE</defName><eventId>HE_ZhengWuGongAccession</eventId><category>Dynamic</category><triggerType>VillageDailyFood</triggerType><mealTier>Fine</mealTier><speakerRole>BehaviorActor</speakerRole><priority>40</priority><cooldownTicks>15000</cooldownTicks><maxPerEvent>64</maxPerEvent><recordInFinalReport>false</recordInFinalReport><recordInHistoricalLog>true</recordInHistoricalLog><texts><li>今日的饭食，倒是比平日丰盛许多。</li><li>许久不曾吃到这样的饭食了。</li><li>这饭食做得甚好。</li></texts></RimHistory.Core.HistoricalDialogueCueDef>
+  <RimHistory.Core.HistoricalDialogueCueDef><defName>HR_ZW_FOOD_LAVISH</defName><eventId>HE_ZhengWuGongAccession</eventId><category>Dynamic</category><triggerType>VillageDailyFood</triggerType><mealTier>Lavish</mealTier><speakerRole>BehaviorActor</speakerRole><priority>40</priority><cooldownTicks>15000</cooldownTicks><maxPerEvent>64</maxPerEvent><recordInFinalReport>false</recordInFinalReport><recordInHistoricalLog>true</recordInHistoricalLog><texts><li>想不到今日竟有如此丰盛的饭食。</li><li>这样的饭食，平日可是难得一见。</li><li>今日真是难得的好日子。</li></texts></RimHistory.Core.HistoricalDialogueCueDef>
+
+  <RimHistory.Core.HistoricalDialogueCueDef><defName>HR_ZW_FLOOR_BRONZE</defName><eventId>HE_ZhengWuGongAccession</eventId><category>Dynamic</category><triggerType>CeremonyFeedback</triggerType><achievementKind>Floor</achievementKind><requiredTier>Bronze</requiredTier><speakerRole>Official</speakerRole><priority>60</priority><scenePhase>4</scenePhase><texts><li>此处已经修整过了，行走倒是方便。</li></texts></RimHistory.Core.HistoricalDialogueCueDef>
+  <RimHistory.Core.HistoricalDialogueCueDef><defName>HR_ZW_FLOOR_SILVER</defName><eventId>HE_ZhengWuGongAccession</eventId><category>Dynamic</category><triggerType>CeremonyFeedback</triggerType><achievementKind>Floor</achievementKind><requiredTier>Silver</requiredTier><speakerRole>Official</speakerRole><priority>60</priority><scenePhase>4</scenePhase><texts><li>庭中铺设得甚好，今日行礼也方便许多。</li></texts></RimHistory.Core.HistoricalDialogueCueDef>
+  <RimHistory.Core.HistoricalDialogueCueDef><defName>HR_ZW_FLOOR_GOLD</defName><eventId>HE_ZhengWuGongAccession</eventId><category>Dynamic</category><triggerType>CeremonyFeedback</triggerType><achievementKind>Floor</achievementKind><requiredTier>Gold</requiredTier><speakerRole>Official</speakerRole><priority>60</priority><scenePhase>4</scenePhase><texts><li>此地修整得如此齐备，今日行礼，颇为庄重。</li></texts></RimHistory.Core.HistoricalDialogueCueDef>
+  <RimHistory.Core.HistoricalDialogueCueDef><defName>HR_ZW_CLEAN_BRONZE</defName><eventId>HE_ZhengWuGongAccession</eventId><category>Dynamic</category><triggerType>CeremonyFeedback</triggerType><achievementKind>Cleanliness</achievementKind><requiredTier>Bronze</requiredTier><speakerRole>Official</speakerRole><priority>60</priority><scenePhase>4</scenePhase><texts><li>此处倒是收拾过了。</li></texts></RimHistory.Core.HistoricalDialogueCueDef>
+  <RimHistory.Core.HistoricalDialogueCueDef><defName>HR_ZW_CLEAN_SILVER</defName><eventId>HE_ZhengWuGongAccession</eventId><category>Dynamic</category><triggerType>CeremonyFeedback</triggerType><achievementKind>Cleanliness</achievementKind><requiredTier>Silver</requiredTier><speakerRole>Official</speakerRole><priority>60</priority><scenePhase>4</scenePhase><texts><li>庭中整洁，足见筹备之人的用心。</li></texts></RimHistory.Core.HistoricalDialogueCueDef>
+  <RimHistory.Core.HistoricalDialogueCueDef><defName>HR_ZW_CLEAN_GOLD</defName><eventId>HE_ZhengWuGongAccession</eventId><category>Dynamic</category><triggerType>CeremonyFeedback</triggerType><achievementKind>Cleanliness</achievementKind><requiredTier>Gold</requiredTier><speakerRole>Official</speakerRole><priority>60</priority><scenePhase>4</scenePhase><texts><li>今日庭中洁净有序，正宜迎立新君。</li></texts>
+  </RimHistory.Core.HistoricalDialogueCueDef>
+  <RimHistory.Core.HistoricalDialogueCueDef><defName>HR_ZW_LIGHTING_DAY</defName><eventId>HE_ZhengWuGongAccession</eventId><category>Dynamic</category><triggerType>CeremonyFeedback</triggerType><achievementKind>Lighting</achievementKind><requiredTier>Any</requiredTier><speakerRole>Official</speakerRole><priority>60</priority><scenePhase>4</scenePhase><timeOfDay>Day</timeOfDay><texts><li>连火把也已经备下了，筹备得甚是周全。</li><li>若仪式延至夜间，想来也不必担心照明。</li></texts></RimHistory.Core.HistoricalDialogueCueDef>
+  <RimHistory.Core.HistoricalDialogueCueDef><defName>HR_ZW_LIGHTING_NIGHT</defName><eventId>HE_ZhengWuGongAccession</eventId><category>Dynamic</category><triggerType>CeremonyFeedback</triggerType><achievementKind>Lighting</achievementKind><requiredTier>Any</requiredTier><speakerRole>Official</speakerRole><priority>60</priority><scenePhase>4</scenePhase><timeOfDay>Night</timeOfDay><texts><li>火光通明，夜间行走也方便了许多。</li><li>有了这些火光，众人便不必摸黑行走。</li><li>今夜庭中灯火明亮，倒也令人安心。</li></texts></RimHistory.Core.HistoricalDialogueCueDef>
+
+  <RimHistory.Core.HistoricalDialogueCueDef><defName>HR_ZW_SEATED</defName><eventId>HE_ZhengWuGongAccession</eventId><category>Dynamic</category><triggerType>ParticipantSeated</triggerType><speakerRole>BehaviorActor</speakerRole><priority>40</priority><maxPerEvent>3</maxPerEvent><texts><li>总算可以坐下歇息了。</li><li>能安坐观礼，心中也踏实些。</li></texts></RimHistory.Core.HistoricalDialogueCueDef>
+  <RimHistory.Core.HistoricalDialogueCueDef><defName>HR_ZW_SEATING_ALL</defName><eventId>HE_ZhengWuGongAccession</eventId><category>Dynamic</category><triggerType>SeatingAllSeated</triggerType><speakerRole>Official</speakerRole><priority>60</priority><texts><li>观礼之人皆已安坐，仪式可以开始了。</li></texts></RimHistory.Core.HistoricalDialogueCueDef>
+
+  <RimHistory.Core.HistoricalDialogueCueDef><defName>HR_ZW_BANQUET_STARTED</defName><eventId>HE_ZhengWuGongAccession</eventId><category>Dynamic</category><triggerType>BanquetStarted</triggerType><speakerRole>Host</speakerRole><priority>80</priority><texts><li>即位礼成，请诸位入席，共享今日之食。</li></texts></RimHistory.Core.HistoricalDialogueCueDef>
+  <RimHistory.Core.HistoricalDialogueCueDef><defName>HR_ZW_BANQUET_FINE</defName><eventId>HE_ZhengWuGongAccession</eventId><category>Dynamic</category><triggerType>BanquetMeal</triggerType><mealTier>Fine</mealTier><speakerRole>BehaviorActor</speakerRole><priority>40</priority><maxPerEvent>6</maxPerEvent><texts><li>今日的席面甚好，多谢款待。</li></texts></RimHistory.Core.HistoricalDialogueCueDef>
+  <RimHistory.Core.HistoricalDialogueCueDef><defName>HR_ZW_BANQUET_LAVISH</defName><eventId>HE_ZhengWuGongAccession</eventId><category>Dynamic</category><triggerType>BanquetMeal</triggerType><mealTier>Lavish</mealTier><speakerRole>BehaviorActor</speakerRole><priority>40</priority><maxPerEvent>6</maxPerEvent><texts><li>今日竟有如此丰盛的饭食，实在难得。</li></texts>
+  </RimHistory.Core.HistoricalDialogueCueDef>
+  <RimHistory.Core.HistoricalDialogueCueDef><defName>HR_ZW_BANQUET_RESIDENT</defName><eventId>HE_ZhengWuGongAccession</eventId><category>Dynamic</category><triggerType>ResidentBanquetMeal</triggerType><mealTier>Any</mealTier><speakerRole>BehaviorActor</speakerRole><priority>60</priority><maxPerEvent>6</maxPerEvent><texts><li>能与众人同席，今日真是个好日子。</li><li>这顿饭吃得暖心，多谢诸位。</li></texts></RimHistory.Core.HistoricalDialogueCueDef>
+  <RimHistory.Core.HistoricalDialogueCueDef><defName>HR_ZW_BANQUET_SUCCESSOR</defName><eventId>HE_ZhengWuGongAccession</eventId><category>Dynamic</category><triggerType>SuccessorBanquetMeal</triggerType><speakerRole>Successor</speakerRole><priority>60</priority><allowSpeakerFallback>false</allowSpeakerFallback><texts><li>今日与诸位同席，掘突心中甚慰。</li></texts></RimHistory.Core.HistoricalDialogueCueDef>
+  <RimHistory.Core.HistoricalDialogueCueDef><defName>HR_ZW_BANQUET_PARTIAL</defName><eventId>HE_ZhengWuGongAccession</eventId><category>Dynamic</category><triggerType>BanquetPartial</triggerType><speakerRole>Host</speakerRole><priority>80</priority><texts><li>今日席间虽有未能尽兴之处，仍谢诸位共聚于此。</li></texts></RimHistory.Core.HistoricalDialogueCueDef>
+  <RimHistory.Core.HistoricalDialogueCueDef><defName>HR_ZW_BANQUET_SERVED</defName><eventId>HE_ZhengWuGongAccession</eventId><category>Dynamic</category><triggerType>BanquetAllServed</triggerType><speakerRole>Host</speakerRole><priority>80</priority><texts><li>今日众宾皆得饱食，多谢筹备饭食之人的心意。</li></texts></RimHistory.Core.HistoricalDialogueCueDef>
+  <RimHistory.Core.HistoricalDialogueCueDef><defName>HR_ZW_BANQUET_LAVISH_ALL</defName><eventId>HE_ZhengWuGongAccession</eventId><category>Dynamic</category><triggerType>BanquetAllLavish</triggerType><speakerRole>Host</speakerRole><priority>80</priority><texts><li>今日席面丰盛，众宾皆尽欢。多谢诸位用心筹备。</li></texts></RimHistory.Core.HistoricalDialogueCueDef>
+</Defs>
+
+
+
+

@@ -73,6 +73,7 @@ namespace RimHistory.Core
         public List<string> witnessNames = new List<string>();
         public List<HistoricalReportMetric> villageMetrics = new List<HistoricalReportMetric>();
         public List<HistoricalAchievementReportResult> achievements = new List<HistoricalAchievementReportResult>();
+        public List<HistoricalDialogueRecord> dialogueRecords = new List<HistoricalDialogueRecord>();
 
         public int GoldCount => achievements?.Count(item => item?.state == HistoricalReportEvaluationState.Gold) ?? 0;
         public int SilverCount => achievements?.Count(item => item?.state == HistoricalReportEvaluationState.Silver) ?? 0;
@@ -106,11 +107,14 @@ namespace RimHistory.Core
             Scribe_Collections.Look(ref witnessNames, "witnessNames", LookMode.Value);
             Scribe_Collections.Look(ref villageMetrics, "villageMetrics", LookMode.Deep);
             Scribe_Collections.Look(ref achievements, "achievements", LookMode.Deep);
+            Scribe_Collections.Look(ref dialogueRecords, "dialogueRecords", LookMode.Deep);
             if (Scribe.mode == LoadSaveMode.PostLoadInit)
             {
                 witnessNames = witnessNames ?? new List<string>();
                 villageMetrics = (villageMetrics ?? new List<HistoricalReportMetric>()).Where(item => item != null).ToList();
                 achievements = (achievements ?? new List<HistoricalAchievementReportResult>()).Where(item => item != null).ToList();
+                dialogueRecords = (dialogueRecords ?? new List<HistoricalDialogueRecord>()).Where(item => item != null)
+                    .OrderBy(item => item.sequence).ToList();
             }
         }
     }
@@ -160,6 +164,7 @@ namespace RimHistory.Core
                 CaptureAccessionAchievements(report, instance);
             }
             instance.finalReport = report;
+            HistoricalAccessionDialogueService.CaptureFinalReportRecords(instance, report);
             return report;
         }
 
@@ -373,6 +378,32 @@ namespace RimHistory.Core
                 if (!string.IsNullOrWhiteSpace(achievement.unavailableReason))
                 { Widgets.Label(new Rect(8f, y, width - 8f, 42f), "无法评价：" + achievement.unavailableReason); y += 44f; }
             }
+            if (report.dialogueRecords.Count > 0)
+            {
+                Widgets.DrawBox(new Rect(0f, y, width, 2f)); y += 8f;
+                Widgets.Label(new Rect(0f, y, width, 30f), "历史现场对白回顾"); y += 32f;
+                foreach (HistoricalDialogueRecord dialogue in report.dialogueRecords.OrderBy(item => item.sequence))
+                {
+                    string speaker = dialogue.speakerDisplayName.NullOrEmpty() ? "旁白" : dialogue.speakerDisplayName;
+                    string text = "【" + (dialogue.scenePhase < 0 ? "现场反馈" : ScenePhaseLabel(dialogue.scenePhase)) + "】\n"
+                        + speaker + "：" + dialogue.text
+                        + (dialogue.wasDisplayedOnMap ? string.Empty : "（触发但未显示气泡）");
+                    float lineHeight = Mathf.Max(42f, Text.CalcHeight(text, width - 8f));
+                    Widgets.Label(new Rect(8f, y, width - 8f, lineHeight), text);
+                    y += lineHeight + 5f;
+                }
+                Widgets.Label(new Rect(0f, y, width, 48f), "以上对白为依据历史背景创作的情境演绎，并非史书记载的原文。"); y += 50f;
+            }
+            else if (report.eventDefName == HistoricalAccessionDialogueService.EventId)
+            {
+                Widgets.DrawBox(new Rect(0f, y, width, 2f)); y += 8f;
+                Widgets.Label(new Rect(0f, y, width, 30f), "历史现场对白回顾"); y += 32f;
+                string dialogueNote = report.sceneResult == "现场剧情未生成"
+                    ? "本次历史现场未生成，没有现场对白记录。"
+                    : "此事件完成于对白记录功能加入之前，原始现场对白未保存。";
+                float noteHeight = Mathf.Max(30f, Text.CalcHeight(dialogueNote, width));
+                Widgets.Label(new Rect(0f, y, width, noteHeight), dialogueNote); y += noteHeight + 6f;
+            }
             string ending = report.villageSnapshotAvailable && report.actualResidents > 0
                 ? report.actualResidents >= report.plannedResidents && report.plannedResidents > 0
                     ? "历史依照它原有的轨迹向前推进。在这段动荡的岁月中，一些普通百姓因为你的到来，拥有了更加安稳的生活。"
@@ -396,5 +427,10 @@ namespace RimHistory.Core
         private static string WitnessLabel(HistoricalWitnessStatus status) => status == HistoricalWitnessStatus.Witnessed ? "已见证"
             : status == HistoricalWitnessStatus.PartiallyWitnessed ? "部分见证"
             : status == HistoricalWitnessStatus.Missed ? "未现场见证" : status.ToString();
+
+        private static string ScenePhaseLabel(int phase) => phase == 0 ? "臣属集结"
+            : phase == 1 ? "王室之难后的郑国" : phase == 2 ? "公子入场"
+            : phase == 3 ? "正式即位" : phase == 4 ? "郑国的将来"
+            : phase == 5 ? "庆典结束" : phase == 6 ? "即位宴席" : "历史现场";
     }
 }

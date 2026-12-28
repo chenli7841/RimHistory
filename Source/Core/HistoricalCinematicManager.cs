@@ -125,6 +125,24 @@ namespace RimHistory.Core
             && instance.map == map && instance.state == HistoricalCinematicState.Running
             && !instance.isDialoguePreview && !instance.isPresentationPreview) == true;
 
+        /// <summary>Uses the existing historical speech-bubble presentation without starting a blocking dialogue window.</summary>
+        public static bool ShowNonBlockingSpeechBubble(Pawn speaker, string text)
+        {
+            if (speaker == null || speaker.Destroyed || speaker.Dead || speaker.Downed || !speaker.Spawned
+                || speaker.Map == null || string.IsNullOrWhiteSpace(text)) return false;
+            try
+            {
+                MoteMaker.ThrowText(speaker.DrawPos, speaker.Map, text, 1f);
+                return true;
+            }
+            catch (Exception exception)
+            {
+                Log.Warning("[RimHistory][Dialogue] Could not show a non-blocking speech bubble: "
+                    + exception.GetBaseException().Message);
+                return false;
+            }
+        }
+
         public HistoricalCinematicManager(Game game) { }
 
         public override void ExposeData()

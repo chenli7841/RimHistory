@@ -54,6 +54,9 @@ namespace RimHistory
         public bool EnableCinematicLetterbox = false;
         public bool EnableCinematicSoundEffects = true;
         public bool EnableCinematicMusic = true;
+        public bool ShowFixedHistoricalDialogue = true;
+        public bool ShowHistoricalAmbientDialogue = true;
+        public bool ShowHistoricalDynamicDialogue = true;
         public float CinematicSoundVolume = 1f;
         public float CinematicMusicVolume = 0.7f;
         public string DefaultDialoguePlaybackMode = "ManualReading";
@@ -138,6 +141,9 @@ namespace RimHistory
             Scribe_Values.Look(ref EnableCinematicLetterbox, "EnableCinematicLetterbox", false);
             Scribe_Values.Look(ref EnableCinematicSoundEffects, "EnableCinematicSoundEffects", true);
             Scribe_Values.Look(ref EnableCinematicMusic, "EnableCinematicMusic", true);
+            Scribe_Values.Look(ref ShowFixedHistoricalDialogue, "ShowFixedHistoricalDialogue", true);
+            Scribe_Values.Look(ref ShowHistoricalAmbientDialogue, "ShowHistoricalAmbientDialogue", true);
+            Scribe_Values.Look(ref ShowHistoricalDynamicDialogue, "ShowHistoricalDynamicDialogue", true);
             Scribe_Values.Look(ref CinematicSoundVolume, "CinematicSoundVolume", 1f);
             Scribe_Values.Look(ref CinematicMusicVolume, "CinematicMusicVolume", 0.7f);
             Scribe_Values.Look(ref DefaultDialoguePlaybackMode, "DefaultDialoguePlaybackMode", "ManualReading");
@@ -280,6 +286,11 @@ namespace RimHistory
             listing.CheckboxLabeled("启用电影式黑边", ref EnableCinematicLetterbox);
             listing.CheckboxLabeled("启用历史演出音效", ref EnableCinematicSoundEffects);
             listing.CheckboxLabeled("启用历史演出音乐", ref EnableCinematicMusic);
+            listing.GapLine();
+            listing.Label("郑武公即位现场气泡");
+            listing.CheckboxLabeled("显示固定历史剧情对白", ref ShowFixedHistoricalDialogue);
+            listing.CheckboxLabeled("显示历史人物环境对白", ref ShowHistoricalAmbientDialogue);
+            listing.CheckboxLabeled("显示动态人物反馈对白", ref ShowHistoricalDynamicDialogue);
             listing.Label("历史演出音效音量：" + CinematicSoundVolume.ToString("P0"));
             CinematicSoundVolume = listing.Slider(CinematicSoundVolume, 0f, 1f);
             listing.Label("历史演出音乐音量：" + CinematicMusicVolume.ToString("P0"));

@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using System.Linq;
 using LudeonTK;
 using Verse;
 
@@ -47,6 +49,46 @@ namespace RimHistory.Core
                 Log.Message("[RimHistory][FinalReport] " + achievement.achievementId + " " + achievement.state
                     + " version=" + achievement.evaluationVersion + " evaluatedTick=" + achievement.evaluatedTick
                     + (achievement.unavailableReason.NullOrEmpty() ? string.Empty : " reason=" + achievement.unavailableReason));
+        }
+
+        [DebugAction("RimHistory", "Inspect Zheng accession dialogue state")]
+        public static void InspectDialogueState()
+        {
+            HistoricalEventInstance instance = HistoricalEventManager.Current?.GetEvent(HistoricalAccessionDialogueService.EventId);
+            HistoricalAccessionDialogueState state = instance?.dialogueState;
+            if (state == null)
+            {
+                Log.Warning("[RimHistory][Dialogue] Zheng accession event or dialogue state is unavailable.");
+                return;
+            }
+            Log.Message("[RimHistory][Dialogue] phase=" + (instance.accessionScene?.phase ?? -1)
+                + " phaseTicks=" + (instance.accessionScene?.phaseTicks ?? 0)
+                + " queued=" + state.pending.Count + " playedIds=" + state.playedCueIds.Count
+                + " records=" + state.records.Count + " housing=" + state.housingFeedbackPawnIds.Count
+                + " housingMilestones=" + state.housingMilestoneMask
+                + " foodFeedback=" + state.dailyFoodFeedbackKeys.Count
+                + " seating=" + state.seatedIndividualFeedbackCount
+                + " banquet=" + state.banquetIndividualFeedbackCount
+                + " lastSpeechTick=" + state.lastSpeechTick + " nextAmbientTick=" + state.nextAmbientTick);
+            foreach (HistoricalPendingDialogueCue pending in state.pending)
+                Log.Message("[RimHistory][Dialogue][Queued] cue=" + pending.cueDefName + " unique=" + pending.uniqueCueId
+                    + " expires=" + pending.expiresTick + " context=" + pending.context);
+            foreach (HistoricalDialogueRecord record in state.records.OrderBy(item => item.sequence))
+                Log.Message("[RimHistory][Dialogue][Record] #" + record.sequence + " " + record.dialogueDefName
+                    + " speaker=" + (record.speakerDisplayName ?? "unknown") + " shown=" + record.wasDisplayedOnMap
+                    + " reason=" + (record.notDisplayedReason ?? "-") + " text=" + record.text);
+        }
+
+        [DebugAction("RimHistory", "Validate Zheng accession dialogue definitions")]
+        public static void ValidateDialogueDefinitions()
+        {
+            List<string> errors = DefDatabase<HistoricalDialogueCueDef>.AllDefsListForReading
+                .Where(item => item != null && item.eventId == HistoricalAccessionDialogueService.EventId)
+                .SelectMany(item => item.ConfigErrors().Select(error => item.defName + ": " + error)).ToList();
+            if (errors.Count == 0)
+                Log.Message("[RimHistory][Dialogue] Validated " + DefDatabase<HistoricalDialogueCueDef>.AllDefsListForReading
+                    .Count(item => item?.eventId == HistoricalAccessionDialogueService.EventId) + " Zheng accession dialogue cues. No errors.");
+            else foreach (string error in errors) Log.Error("[RimHistory][Dialogue] " + error);
         }
     }
 }

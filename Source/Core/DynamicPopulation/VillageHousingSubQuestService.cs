@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using RimWorld;
 using RimWorld.Planet;
+using RimHistory.Core;
 using UnityEngine;
 using Verse;
 using Verse.AI;
@@ -185,6 +186,7 @@ namespace RimHistory.Core.DynamicPopulation
             VillageHousingSubQuestRuntime task = project?.HousingSubQuest;
             if (task == null || task.Completed || !TryGetConfiguration(project, out _)) return;
             RefreshCounts(task, state, project, null);
+            HistoricalAccessionDialogueService.OnHousingArrival(pawn, task);
         }
 
         public static bool IsManagedHousingArrival(Pawn pawn, CivilianResidentRecord resident)

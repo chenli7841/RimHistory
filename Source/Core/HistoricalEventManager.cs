@@ -24,6 +24,7 @@ namespace RimHistory.Core
         public bool resultNotificationSent;
         public bool firstHandRecordUnlocked;
         public HistoricalEventFinalReport finalReport;
+        public HistoricalAccessionDialogueState dialogueState = new HistoricalAccessionDialogueState();
         public List<Pawn> historicalWitnesses = new List<Pawn>();
         public HistoricalAccessionSceneRuntime accessionScene = new HistoricalAccessionSceneRuntime();
         public List<string> appliedWorldStateChangeIds = new List<string>();
@@ -71,6 +72,7 @@ namespace RimHistory.Core
             Scribe_Values.Look(ref resultNotificationSent, "resultNotificationSent", false);
             Scribe_Values.Look(ref firstHandRecordUnlocked, "firstHandRecordUnlocked", false);
             Scribe_Deep.Look(ref finalReport, "finalReport");
+            Scribe_Deep.Look(ref dialogueState, "historicalDialogueState");
             Scribe_Collections.Look(ref historicalWitnesses, "historicalWitnesses", LookMode.Reference);
             Scribe_Deep.Look(ref accessionScene, "accessionScene");
             Scribe_Collections.Look(ref appliedWorldStateChangeIds, "appliedWorldStateChangeIds", LookMode.Value);
@@ -106,6 +108,7 @@ namespace RimHistory.Core
                 historicalWitnesses = historicalWitnesses ?? new List<Pawn>();
                 historicalWitnesses.RemoveAll(pawn => pawn == null);
                 accessionScene = accessionScene ?? new HistoricalAccessionSceneRuntime();
+                dialogueState = dialogueState ?? new HistoricalAccessionDialogueState();
                 appliedWorldStateChangeIds = appliedWorldStateChangeIds ?? new List<string>();
                 loggedWorldStateChangeErrorIds = loggedWorldStateChangeErrorIds ?? new List<string>();
                 historicalBattleParticipants.RemoveAll(record => record == null || record.pawn == null);
@@ -406,10 +409,18 @@ namespace RimHistory.Core
             HistoricalCeremonyPreparationService.Tick(this);
             HistoricalCeremonySeatingService.TickPreview(this);
             HistoricalBanquetService.TickPreview(this);
+            HistoricalAccessionDialogueService.EnsureFoodListener();
             eventScratch.Clear();
             eventScratch.AddRange(instances.OrderBy(item => item.scheduledTick)
                 .ThenBy(item => item.Definition?.eventOrder ?? 0)
                 .ThenBy(item => item.eventId, StringComparer.Ordinal));
+            foreach (HistoricalEventInstance completedAccession in eventScratch.Where(item => item != null && item.eventId == HistoricalAccessionDialogueService.EventId
+                && item.state == HistoricalEventState.Completed && item.dialogueState?.pending?.Count > 0))
+            {
+                Map settlementMap = Find.Maps?.FirstOrDefault(candidate => candidate != null && !candidate.Disposed
+                    && candidate.Tile.Valid && (int)candidate.Tile == completedAccession.targetTileId);
+                if (settlementMap != null) HistoricalAccessionDialogueService.TickCompletedFeedback(completedAccession, settlementMap);
+            }
             foreach (HistoricalEventInstance instance in eventScratch)
             {
                 HistoricalEventDef def = instance.Definition;
