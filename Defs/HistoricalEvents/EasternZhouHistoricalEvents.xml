@@ -10,6 +10,7 @@
     <dayOfYear>1</dayOfYear>
     <hourOfDay>14</hourOfDay>
     <environmentalProtectionDef>HistoricalEnvironmentalProtection_Default</environmentalProtectionDef>
+    <detailTemplateId>HED_TestTemplate</detailTemplateId>
     <humanitarianReliefDef>HistoricalRelief_Default</humanitarianReliefDef>
     <humanitarianBurialDef>HistoricalBurial_Default</humanitarianBurialDef>
     <locationId>HR_Landmark_Lishan</locationId>
@@ -51,6 +52,7 @@
     <locationLabel>申国</locationLabel>
     <eventType>HistoricalNarrative</eventType>
     <presentationType>Narrative</presentationType>
+    <detailTemplateId>HED_NarrativeTestTemplate</detailTemplateId>
     <detailBackgroundSummary>周幽王遇害后，西周王室陷入动荡，王位继承出现争议。</detailBackgroundSummary>
     <detailBackgroundText>骊山之变后，周幽王遇害，宗周遭受重创，周王室陷入王位继承危机。
 
@@ -108,6 +110,7 @@
     <locationLabel>携（具体位置有争议）</locationLabel>
     <eventType>HistoricalNarrative</eventType>
     <presentationType>Narrative</presentationType>
+    <detailTemplateId>HED_NarrativeTestTemplate</detailTemplateId>
     <notificationText>周平王虽然已经获得申侯等诸侯的支持，但周王室内部的王位争议并未结束。
 
 虢公翰拥立王子余臣为周天子，是为周携王。
@@ -159,6 +162,7 @@
     <eventOrder>100</eventOrder>
     <locationId>HR_Landmark_Luoyi</locationId>
     <eventType>HistoricalMilestone</eventType>
+    <detailTemplateId>HED_TestTemplate</detailTemplateId>
     <outcomeDescription>周平王东迁洛邑，东周开始。</outcomeDescription>
     <reminderDays>
       <li>15</li>
@@ -218,7 +222,7 @@
     <detailHistoricalDateNote>具体游戏日期及时刻为历史剧本安排，并非史料记载的确切时间。</detailHistoricalDateNote>
     <detailHistoricalLocationNote>郑邑旧址及仪式场地为游戏场景设定，不代表已经确定的精确考古遗址。</detailHistoricalLocationNote>
     <detailCountdownPrefix>距离即位仪式开始还有{0}</detailCountdownPrefix>
-    <detailImminentThresholdTicks>2500</detailImminentThresholdTicks>
+    <detailImminentThresholdTicks>7500</detailImminentThresholdTicks>
     <detailEventTypeLabel>现场见证事件</detailEventTypeLabel>
     <detailParticipationHint>你可以提前前往郑邑，帮助当地村民安居，并为即将举行的即位仪式作准备。</detailParticipationHint>
     <detailOptionalParticipationText>所有筹备工作均为自愿内容，不影响郑武公如期即位。</detailOptionalParticipationText>

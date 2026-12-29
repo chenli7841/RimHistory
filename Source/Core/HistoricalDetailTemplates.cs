@@ -36,6 +36,9 @@ namespace RimHistory.Core
         public bool collapsible;
         public bool defaultExpanded = true;
         public string visibilityMode = "Always";
+        public string layoutRole;
+        public bool expandWhenFollowUpAvailable;
+        public string navigationSectionId;
         public string textKey;
         public string dataSourceKey;
         public string actionKey;
@@ -70,6 +73,7 @@ namespace RimHistory.Core
     /// <summary>Read-only snapshot used by all renderers during one UI layout pass.</summary>
     public sealed class HistoricalDetailContext
     {
+        private static readonly Dictionary<int, HistoricalDetailMapCacheEntry> MapLookupCache = new Dictionary<int, HistoricalDetailMapCacheEntry>();
         private readonly Dictionary<string, List<HistoricalDetailKeyValueItem>> keyValueSnapshots =
             new Dictionary<string, List<HistoricalDetailKeyValueItem>>();
         private readonly Dictionary<string, HistoricalDetailProviderResult> dataSnapshots =
@@ -93,6 +97,10 @@ namespace RimHistory.Core
         public bool IsEventCompleted => HistoricalEventInstance?.state == HistoricalEventState.Completed;
         public bool HasSubQuests { get; private set; }
         public long CurrentGameTick { get; private set; }
+        public HistoricalDetailLifecycleSnapshot Lifecycle { get; internal set; }
+        public bool UseLifecyclePreviewOverride { get; internal set; }
+        public Action<string> NavigateToSection { get; internal set; }
+        public Func<string, bool> CanNavigateToSection { get; internal set; }
         public HistoricalDetailDataStatus DataStatus { get; private set; }
         public Action<string> OpenSubQuestAction { get; private set; }
         public Action ReturnToParentAction { get; private set; }
@@ -145,8 +153,7 @@ namespace RimHistory.Core
                 ParentHistoricalEvent = isSubQuest ? instance : null,
                 SelectedSubQuest = selectedSubQuest,
                 CurrentMap = Find.CurrentMap,
-                HistoricalMap = Find.Maps?.FirstOrDefault(map => map != null && !map.Disposed && !map.IsPocketMap
-                    && map.Tile.Valid && (int)map.Tile == instance?.targetTileId),
+                HistoricalMap = ResolveHistoricalMap(instance),
                 HistoricalTile = ResolveTile(instance),
                 IsNarrativeOnly = def?.IsNarrativePresentation == true,
                 HasSubQuests = instance?.humanitarianRelief != null || instance?.historicalBurial != null
@@ -164,6 +171,32 @@ namespace RimHistory.Core
             return instance.targetTileId >= 0 && instance.targetTileId < Find.World.grid.TilesCount
                 ? new PlanetTile(instance.targetTileId) : PlanetTile.Invalid;
         }
+
+        private static Map ResolveHistoricalMap(HistoricalEventInstance instance)
+        {
+            int tileId = instance?.targetTileId ?? -1;
+            if (tileId < 0) return null;
+            Map current = Find.CurrentMap;
+            if (current != null && !current.Disposed && !current.IsPocketMap && current.Tile.Valid && (int)current.Tile == tileId)
+                return current;
+            long now = Find.TickManager?.TicksGame ?? 0;
+            if (MapLookupCache.TryGetValue(tileId, out HistoricalDetailMapCacheEntry cached)
+                && ReferenceEquals(cached.World, Find.World) && now >= cached.RefreshedTick && now - cached.RefreshedTick < 60
+                && (cached.Map == null || !cached.Map.Disposed)) return cached.Map;
+            Map found = Find.Maps?.FirstOrDefault(map => map != null && !map.Disposed && !map.IsPocketMap
+                && map.Tile.Valid && (int)map.Tile == tileId);
+            MapLookupCache[tileId] = new HistoricalDetailMapCacheEntry(found, now, Find.World);
+            return found;
+        }
+
+        private sealed class HistoricalDetailMapCacheEntry
+        {
+            public readonly Map Map;
+            public readonly long RefreshedTick;
+            public readonly World World;
+            public HistoricalDetailMapCacheEntry(Map map, long refreshedTick, World world)
+            { Map = map; RefreshedTick = refreshedTick; World = world; }
+        }
     }
 
     public interface IHistoricalDetailDataProvider
@@ -180,7 +213,7 @@ namespace RimHistory.Core
         { Found = found; Status = status; Value = value; }
     }
 
-    public enum HistoricalEventDisplayPhase { Upcoming, Preparing, Imminent, InProgress, PostEventActivities, Completed, Unknown }
+    public enum HistoricalEventDisplayPhase { Upcoming, Preparing, Imminent, InProgress, PostEventActivities, AwaitingReport, Completed, Unknown }
 
     public sealed class HistoricalEventOverviewData
     {
@@ -269,7 +302,8 @@ namespace RimHistory.Core
             long now = Find.TickManager?.TicksAbs ?? context.CurrentGameTick;
             long dateTick = instance.state != HistoricalEventState.Scheduled && instance.actualStartTick >= 0
                 ? instance.actualStartTick : instance.scheduledTick;
-            HistoricalEventDisplayPhase phase = ResolvePhase(instance, def, now);
+            HistoricalDetailLifecycleSnapshot lifecycle = context.Lifecycle ?? HistoricalDetailLifecycleResolver.Resolve(context);
+            HistoricalEventDisplayPhase phase = MapPhase(lifecycle.Phase);
             bool narrative = def.IsNarrativePresentation;
             string location = ResolveLocation(instance, def, manager);
             bool showLocation = !location.NullOrEmpty();
@@ -342,24 +376,19 @@ namespace RimHistory.Core
             };
         }
 
-        private static HistoricalEventDisplayPhase ResolvePhase(HistoricalEventInstance instance,
-            HistoricalEventDef def, long now)
+        private static HistoricalEventDisplayPhase MapPhase(HistoricalDetailLifecyclePhase phase)
         {
-            if (instance.state == HistoricalEventState.Completed) return HistoricalEventDisplayPhase.Completed;
-            if (instance.state == HistoricalEventState.Active || instance.state == HistoricalEventState.Resolving)
+            switch (phase)
             {
-                if (!def.IsNarrativePresentation && instance.accessionScene?.banquet?.active == true)
-                    return HistoricalEventDisplayPhase.PostEventActivities;
-                return HistoricalEventDisplayPhase.InProgress;
+                case HistoricalDetailLifecyclePhase.Upcoming: return HistoricalEventDisplayPhase.Upcoming;
+                case HistoricalDetailLifecyclePhase.Preparation: return HistoricalEventDisplayPhase.Preparing;
+                case HistoricalDetailLifecyclePhase.Imminent: return HistoricalEventDisplayPhase.Imminent;
+                case HistoricalDetailLifecyclePhase.InProgress: return HistoricalEventDisplayPhase.InProgress;
+                case HistoricalDetailLifecyclePhase.PostEventActivities: return HistoricalEventDisplayPhase.PostEventActivities;
+                case HistoricalDetailLifecyclePhase.AwaitingReport: return HistoricalEventDisplayPhase.AwaitingReport;
+                case HistoricalDetailLifecyclePhase.Completed: return HistoricalEventDisplayPhase.Completed;
+                default: return HistoricalEventDisplayPhase.Unknown;
             }
-            if (instance.state != HistoricalEventState.Scheduled) return HistoricalEventDisplayPhase.Unknown;
-            long remaining = Math.Max(0L, instance.scheduledTick - now);
-            if (remaining <= Math.Max(0, def.detailImminentThresholdTicks)) return HistoricalEventDisplayPhase.Imminent;
-            bool canPrepare = !def.IsNarrativePresentation
-                && (HistoricalCeremonyPreparationService.ConfigurationFor(instance) != null
-                    || !def.milestoneSceneDefName.NullOrEmpty());
-            if (canPrepare) return HistoricalEventDisplayPhase.Preparing;
-            return HistoricalEventDisplayPhase.Upcoming;
         }
 
         private static string ResolvePhaseText(HistoricalEventDisplayPhase phase, HistoricalEventDef def,
@@ -375,6 +404,7 @@ namespace RimHistory.Core
                 case HistoricalEventDisplayPhase.Imminent: return def.detailPhaseImminent.NullOrEmpty() ? "即将开始" : def.detailPhaseImminent;
                 case HistoricalEventDisplayPhase.InProgress: return def.detailPhaseInProgress.NullOrEmpty() ? "历史事件正在进行" : def.detailPhaseInProgress;
                 case HistoricalEventDisplayPhase.PostEventActivities: return def.detailPhasePostEvent.NullOrEmpty() ? "后续活动进行中" : def.detailPhasePostEvent;
+                case HistoricalEventDisplayPhase.AwaitingReport: return "等待历史报告结算";
                 case HistoricalEventDisplayPhase.Completed: return def.detailPhaseCompleted.NullOrEmpty() ? "历史事件已结束" : def.detailPhaseCompleted;
                 default: return "暂无状态记录";
             }
@@ -487,6 +517,7 @@ namespace RimHistory.Core
             Register(new AchievementSummarySectionRenderer());
             Register(new HistoricalReportSectionRenderer());
             Register(new HistoricalDialogueLogSectionRenderer());
+            Register(new HistoricalDetailLifecycleSummaryRenderer());
         }
 
         private sealed class StaticTextRenderer : IHistoricalDetailSectionRenderer
@@ -772,9 +803,16 @@ namespace RimHistory.Core
     public sealed class HistoricalDetailUIState
     {
         public readonly Dictionary<string, bool> Expanded = new Dictionary<string, bool>();
+        public readonly HashSet<string> ManualOverrides = new HashSet<string>();
+        public readonly Dictionary<string, string> AppliedLayoutSignatures = new Dictionary<string, string>();
         public Vector2 Scroll;
         public string CurrentTargetId;
         public string CurrentTemplateId;
+        internal string PendingNavigationSectionId;
+        internal HistoricalDetailLifecycleSnapshot CachedLifecycle;
+        internal string CachedLifecycleTargetId;
+        internal long LastLifecycleRefreshTick = long.MinValue;
+        internal int LastLifecycleMapId = int.MinValue;
     }
 
     public static class HistoricalDetailTemplateRenderer
@@ -801,6 +839,37 @@ namespace RimHistory.Core
                 state.Scroll = Vector2.zero;
             }
 
+            long lifecycleTick = Find.TickManager?.TicksGame ?? context.CurrentGameTick;
+            int currentMapId = context.CurrentMap?.uniqueID ?? -1;
+            if (!context.UseLifecyclePreviewOverride && (state.CachedLifecycle == null || state.CachedLifecycleTargetId != context.DetailTargetId
+                || lifecycleTick - state.LastLifecycleRefreshTick >= 60L || state.LastLifecycleMapId != currentMapId))
+            {
+                state.CachedLifecycle = HistoricalDetailLifecycleResolver.Resolve(context);
+                state.CachedLifecycleTargetId = context.DetailTargetId;
+                state.LastLifecycleRefreshTick = lifecycleTick;
+                state.LastLifecycleMapId = currentMapId;
+            }
+            if (!context.UseLifecyclePreviewOverride) context.Lifecycle = state.CachedLifecycle;
+            context.NavigateToSection = sectionId => RequestSectionNavigation(state, sectionId);
+            ApplyRecommendedLayout(context, template, state);
+            context.CanNavigateToSection = sectionId =>
+            {
+                HistoricalDetailSectionConfig candidate = template.sections?.FirstOrDefault(section => section?.sectionId == sectionId);
+                IHistoricalDetailSectionRenderer candidateRenderer = candidate == null ? null : HistoricalDetailSectionRegistry.Get(candidate.sectionType);
+                return candidate != null && Visible(candidate.visibilityMode, context)
+                    && HistoricalDetailLayoutPolicy.IsVisible(candidate, context)
+                    && candidateRenderer != null && candidateRenderer.CanRender(context, candidate);
+            };
+            if (!state.PendingNavigationSectionId.NullOrEmpty())
+            {
+                HistoricalDetailSectionConfig targetConfig = template.sections?.FirstOrDefault(section => section?.sectionId == state.PendingNavigationSectionId);
+                if (targetConfig != null)
+                {
+                    string targetKey = StateKey(context, template, targetConfig);
+                    if (!state.ManualOverrides.Contains(targetKey)) state.Expanded[targetKey] = true;
+                }
+            }
+
             List<SectionLayout> layouts;
             try { layouts = BuildLayouts(rect.width - 18f, context, template, state); }
             catch (Exception exception)
@@ -810,6 +879,22 @@ namespace RimHistory.Core
                 return false;
             }
             if (layouts.Count == 0) return false;
+            if (!state.PendingNavigationSectionId.NullOrEmpty())
+            {
+                SectionLayout target = layouts.FirstOrDefault(layout => layout.Config.sectionId == state.PendingNavigationSectionId);
+                if (target != null)
+                {
+                    float yBeforeTarget = 42f;
+                    foreach (SectionLayout layout in layouts)
+                    {
+                        if (layout == target) break;
+                        yBeforeTarget += layout.Height + SectionSpacing;
+                    }
+                    state.Scroll.y = Mathf.Clamp(yBeforeTarget, 0f, Mathf.Max(0f, layouts.Sum(layout => layout.Height)
+                        + Mathf.Max(0, layouts.Count - 1) * SectionSpacing - rect.height));
+                }
+                state.PendingNavigationSectionId = null;
+            }
             float totalHeight = 42f + layouts.Sum(layout => layout.Height) + Mathf.Max(0, layouts.Count - 1) * SectionSpacing;
             float contentWidth = Mathf.Max(1f, rect.width - 18f);
             Rect view = new Rect(0f, 0f, contentWidth, Mathf.Max(rect.height, totalHeight));
@@ -822,7 +907,9 @@ namespace RimHistory.Core
             try
             {
                 Text.Font = GameFont.Medium;
-                Widgets.Label(new Rect(0f, y, contentWidth, 36f), context.HistoricalEventDef?.label ?? context.DetailTargetId);
+                Widgets.Label(new Rect(0f, y, Mathf.Max(1f, contentWidth - 148f), 36f), context.HistoricalEventDef?.label ?? context.DetailTargetId);
+                if (Widgets.ButtonText(new Rect(Mathf.Max(0f, contentWidth - 142f), y + 2f, 140f, 28f), "恢复推荐布局"))
+                    RestoreRecommendedLayout(context, template, state);
                 Text.Font = GameFont.Small;
                 y += 42f;
                 for (int sectionIndex = 0; sectionIndex < layouts.Count; sectionIndex++)
@@ -841,6 +928,7 @@ namespace RimHistory.Core
                                 if (Widgets.ButtonText(header, arrow + HistoricalDetailSectionRegistry.Resolve(config.titleKey)))
                                 {
                                     state.Expanded[StateKey(context, template, config)] = !expanded;
+                                    state.ManualOverrides.Add(StateKey(context, template, config));
                                     expanded = !expanded;
                                 }
                             }
@@ -932,7 +1020,7 @@ namespace RimHistory.Core
             List<SectionLayout> result = new List<SectionLayout>();
             foreach (HistoricalDetailSectionConfig config in template.sections)
             {
-                if (!Visible(config.visibilityMode, context)) continue;
+                if (!Visible(config.visibilityMode, context) || !HistoricalDetailLayoutPolicy.IsVisible(config, context)) continue;
                 IHistoricalDetailSectionRenderer renderer = HistoricalDetailSectionRegistry.Get(config.sectionType);
                 if (renderer == null)
                 {
@@ -987,6 +1075,40 @@ namespace RimHistory.Core
             return expanded;
         }
 
+        public static void RestoreRecommendedLayout(HistoricalDetailContext context, HistoricalDetailTemplateDef template,
+            HistoricalDetailUIState state)
+        {
+            if (context == null || template == null || state == null) return;
+            foreach (HistoricalDetailSectionConfig config in template.sections ?? new List<HistoricalDetailSectionConfig>())
+            {
+                string key = StateKey(context, template, config);
+                state.ManualOverrides.Remove(key);
+                state.Expanded[key] = HistoricalDetailLayoutPolicy.RecommendedExpanded(config, context);
+            }
+            state.AppliedLayoutSignatures[context.DetailTargetId + "|" + template.templateId] =
+                HistoricalDetailLayoutPolicy.Signature(context);
+        }
+
+        private static void ApplyRecommendedLayout(HistoricalDetailContext context, HistoricalDetailTemplateDef template,
+            HistoricalDetailUIState state)
+        {
+            string targetKey = context.DetailTargetId + "|" + template.templateId;
+            string signature = HistoricalDetailLayoutPolicy.Signature(context);
+            if (state.AppliedLayoutSignatures.TryGetValue(targetKey, out string previous) && previous == signature) return;
+            foreach (HistoricalDetailSectionConfig config in template.sections ?? new List<HistoricalDetailSectionConfig>())
+            {
+                string key = StateKey(context, template, config);
+                if (state.ManualOverrides.Contains(key)) continue;
+                state.Expanded[key] = HistoricalDetailLayoutPolicy.RecommendedExpanded(config, context);
+            }
+            state.AppliedLayoutSignatures[targetKey] = signature;
+        }
+
+        private static void RequestSectionNavigation(HistoricalDetailUIState state, string sectionId)
+        {
+            if (state != null && !sectionId.NullOrEmpty()) state.PendingNavigationSectionId = sectionId;
+        }
+
         private static string StateKey(HistoricalDetailContext context, HistoricalDetailTemplateDef template,
             HistoricalDetailSectionConfig config) => context.DetailTargetId + "|" + template.templateId + "|" + config.sectionId;
 
@@ -1013,11 +1135,14 @@ namespace RimHistory.Core
         private readonly HistoricalEventInstance instance;
         private readonly string templateId;
         private readonly HistoricalDetailUIState state = new HistoricalDetailUIState();
+        private readonly HistoricalDetailLifecycleSnapshot lifecycleOverride;
 
-        public HistoricalDetailTemplatePreviewWindow(HistoricalEventInstance instance, string templateId)
+        public HistoricalDetailTemplatePreviewWindow(HistoricalEventInstance instance, string templateId,
+            HistoricalDetailLifecycleSnapshot lifecycleOverride = null)
         {
             this.instance = instance;
             this.templateId = templateId;
+            this.lifecycleOverride = lifecycleOverride;
             draggable = true;
             resizeable = true;
             closeOnClickedOutside = false;
@@ -1032,7 +1157,13 @@ namespace RimHistory.Core
         {
             Widgets.Label(new Rect(0f, 0f, inRect.width, 26f), "HED Debug 预览 · " + (instance?.Definition?.label ?? "无事件"));
             Rect detail = new Rect(0f, 30f, inRect.width, Mathf.Max(100f, inRect.height - 32f));
-            HistoricalDetailTemplateRenderer.TryDraw(detail, HistoricalDetailContext.ForEvent(instance), templateId, state);
+            HistoricalDetailContext context = HistoricalDetailContext.ForEvent(instance);
+            if (lifecycleOverride != null)
+            {
+                context.Lifecycle = lifecycleOverride;
+                context.UseLifecyclePreviewOverride = true;
+            }
+            HistoricalDetailTemplateRenderer.TryDraw(detail, context, templateId, state);
         }
     }
 
@@ -1121,6 +1252,42 @@ namespace RimHistory.Core
                 + ", worldMapAction=" + data.ShowWorldMapAction + ", availability=" + data.DataAvailability);
         }
 
+        [DebugAction("RimHistory", "Print historical detail lifecycle and participation")]
+        public static void PrintLifecycle()
+        {
+            HistoricalEventInstance instance = HistoricalEventManager.Current?.EventsForCurrentScenario?.FirstOrDefault();
+            HistoricalDetailContext context = HistoricalDetailContext.ForEvent(instance);
+            HistoricalDetailLifecycleSnapshot data = HistoricalDetailLifecycleResolver.Resolve(context);
+            Log.Message("[RimHistory] HED lifecycle target=" + context.DetailTargetId + ", phase=" + data.Phase
+                + ", participation=" + data.Participation + ", followUp=" + data.FollowUp
+                + ", remainingTicks=" + data.RemainingGameTicks + ", scenePhase=" + data.ScenePhase
+                + ", readinessAvailable=" + data.ReadinessAvailable + ", readiness='" + data.Readiness
+                + "', historicalMapAvailable=" + context.HasHistoricalMap + ", playerOnMap="
+                + (data.Participation == HistoricalDetailParticipationState.OnSite));
+        }
+
+        [DebugAction("RimHistory", "Print historical detail layout recommendations")]
+        public static void PrintLayoutRecommendations()
+        {
+            HistoricalEventInstance instance = HistoricalEventManager.Current?.EventsForCurrentScenario?.FirstOrDefault();
+            HistoricalDetailContext context = HistoricalDetailContext.ForEvent(instance);
+            context.Lifecycle = HistoricalDetailLifecycleResolver.Resolve(context);
+            HistoricalDetailTemplateDef template = DefDatabase<HistoricalDetailTemplateDef>.GetNamedSilentFail(TestTemplateId);
+            if (template == null) { Log.Warning("[RimHistory] HED test template is unavailable."); return; }
+            List<string> visible = new List<string>();
+            List<string> expanded = new List<string>();
+            foreach (HistoricalDetailSectionConfig section in template.sections ?? new List<HistoricalDetailSectionConfig>())
+            {
+                if (!HistoricalDetailLayoutPolicy.IsVisible(section, context)) continue;
+                IHistoricalDetailSectionRenderer renderer = HistoricalDetailSectionRegistry.Get(section.sectionType);
+                if (renderer == null || !renderer.CanRender(context, section)) continue;
+                visible.Add(section.sectionId);
+                if (HistoricalDetailLayoutPolicy.RecommendedExpanded(section, context)) expanded.Add(section.sectionId);
+            }
+            Log.Message("[RimHistory] HED layout target=" + context.DetailTargetId + ", phase=" + context.Lifecycle.Phase
+                + ", visible=" + string.Join(",", visible) + ", recommendedExpanded=" + string.Join(",", expanded));
+        }
+
         [DebugAction("RimHistory", "Preview HED test template")]
         public static void PreviewTestTemplate()
         {
@@ -1132,6 +1299,44 @@ namespace RimHistory.Core
                 return;
             }
             Find.WindowStack.Add(new HistoricalDetailTemplatePreviewWindow(instance, TestTemplateId));
+        }
+
+        [DebugAction("RimHistory", "Preview HED imminent layout")]
+        public static void PreviewImminentLayout()
+        {
+            PreviewLifecycle(new HistoricalDetailLifecycleSnapshot
+            {
+                Phase = HistoricalDetailLifecyclePhase.Imminent,
+                Participation = HistoricalDetailParticipationState.OnSite,
+                FollowUp = HistoricalDetailFollowUpState.Available,
+                RemainingGameTicks = 3L * HistoricalCalendar.TicksPerHour,
+                Summary = "历史事件即将开始。请确认见证条件和最后的现场准备。",
+                Readiness = "Debug 预览数据：目标地图上已有符合事件规则的玩家殖民者。"
+            });
+        }
+
+        [DebugAction("RimHistory", "Preview HED completed layout")]
+        public static void PreviewCompletedLayout()
+        {
+            PreviewLifecycle(new HistoricalDetailLifecycleSnapshot
+            {
+                Phase = HistoricalDetailLifecyclePhase.Completed,
+                Participation = HistoricalDetailParticipationState.PreviouslyVisited,
+                FollowUp = HistoricalDetailFollowUpState.Available,
+                Summary = "历史事件已经结束，仍有可继续完成的后续事项。",
+                Readiness = "Debug 预览数据：玩家已离开历史现场。"
+            });
+        }
+
+        private static void PreviewLifecycle(HistoricalDetailLifecycleSnapshot snapshot)
+        {
+            HistoricalEventInstance instance = HistoricalEventManager.Current?.EventsForCurrentScenario?.FirstOrDefault();
+            if (instance == null)
+            {
+                Log.Warning("[RimHistory] HED phase preview needs a historical event in the current scenario.");
+                return;
+            }
+            Find.WindowStack.Add(new HistoricalDetailTemplatePreviewWindow(instance, TestTemplateId, snapshot));
         }
     }
 }

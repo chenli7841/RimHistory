@@ -426,6 +426,26 @@ namespace RimHistory.Core
             else instance.witnessStatus = HistoricalWitnessStatus.PartiallyWitnessed;
         }
 
+        public static void GetWitnessReadiness(Map map, HistoricalAccessionSceneDef scene,
+            out int eligibleCount, out bool locationDataAvailable)
+        {
+            eligibleCount = 0;
+            locationDataAvailable = false;
+            if (map == null || map.Disposed || scene == null) return;
+            EasternZhouLocalTerrainLayoutWorldComponent templates = Find.World?.GetComponent<EasternZhouLocalTerrainLayoutWorldComponent>();
+            List<IntVec3> area = ResolveCells(templates, map, scene.observationAreaMarkerId, scene.eventAreaMarkerId);
+            IntVec3 center = ResolveCell(templates, map, scene.mainPositionMarkerId, scene.eventAreaMarkerId);
+            locationDataAvailable = area.Count > 0 || center.IsValid;
+            if (!locationDataAvailable) return;
+            int radiusSquared = Math.Max(0, scene.witnessRadius) * Math.Max(0, scene.witnessRadius);
+            foreach (Pawn pawn in map.mapPawns.FreeColonists.Where(IsLivingPlayerColonist))
+            {
+                bool inArea = area.Count > 0 && area.Contains(pawn.Position);
+                bool nearby = center.IsValid && pawn.Position.DistanceToSquared(center) <= radiusSquared;
+                if (inArea || nearby) eligibleCount++;
+            }
+        }
+
         private static IntVec3 ResolveCell(EasternZhouLocalTerrainLayoutWorldComponent templates,
             Map map, string markerId, string fallbackMarkerId)
         {

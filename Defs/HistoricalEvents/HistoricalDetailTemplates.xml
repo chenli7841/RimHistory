@@ -37,8 +37,17 @@
         <collapsible>false</collapsible>
       </li>
       <li>
+        <sectionId>lifecycle_summary</sectionId>
+        <sectionType>HistoricalDetailLifecycleSummary</sectionType>
+        <layoutRole>CurrentPhase</layoutRole>
+        <navigationSectionId>onsite_preparation</navigationSectionId>
+        <showHeader>false</showHeader>
+        <collapsible>false</collapsible>
+      </li>
+      <li>
         <sectionId>historical_background</sectionId>
         <sectionType>HistoricalBackground</sectionType>
+        <layoutRole>Background</layoutRole>
         <titleKey>历史背景</titleKey>
         <showHeader>true</showHeader>
         <collapsible>true</collapsible>
@@ -47,6 +56,7 @@
       <li>
         <sectionId>participation_guide</sectionId>
         <sectionType>ParticipationGuide</sectionType>
+        <layoutRole>ParticipationGuide</layoutRole>
         <titleKey>如何参与</titleKey>
         <dataSourceKey>participation_guide</dataSourceKey>
         <showHeader>true</showHeader>
@@ -56,6 +66,7 @@
       <li>
         <sectionId>travel_preparation</sectionId>
         <sectionType>TravelPreparation</sectionType>
+        <layoutRole>TravelPreparation</layoutRole>
         <titleKey>出发前准备</titleKey>
         <dataSourceKey>travel_preparation</dataSourceKey>
         <showHeader>true</showHeader>
@@ -65,6 +76,7 @@
       <li>
         <sectionId>onsite_activity_guide</sectionId>
         <sectionType>OnSiteActivityGuide</sectionType>
+        <layoutRole>LiveProgress</layoutRole>
         <titleKey>抵达后可以做什么</titleKey>
         <dataSourceKey>onsite_activity_guide</dataSourceKey>
         <showHeader>true</showHeader>
@@ -74,6 +86,7 @@
       <li>
         <sectionId>onsite_preparation</sectionId>
         <sectionType>OnSitePreparation</sectionType>
+        <layoutRole>SitePreparation</layoutRole>
         <titleKey>现场筹备与实时进度</titleKey>
         <showHeader>true</showHeader>
         <collapsible>true</collapsible>
@@ -82,6 +95,7 @@
       <li>
         <sectionId>achievement_summary</sectionId>
         <sectionType>AchievementSummary</sectionType>
+        <layoutRole>AchievementSummary</layoutRole>
         <titleKey>历史成就</titleKey>
         <showHeader>true</showHeader>
         <collapsible>true</collapsible>
@@ -90,6 +104,7 @@
       <li>
         <sectionId>historical_report</sectionId>
         <sectionType>HistoricalReport</sectionType>
+        <layoutRole>HistoricalReport</layoutRole>
         <titleKey>历史事件报告</titleKey>
         <showHeader>true</showHeader>
         <collapsible>true</collapsible>
@@ -98,6 +113,7 @@
       <li>
         <sectionId>dialogue_log</sectionId>
         <sectionType>DialogueLog</sectionType>
+        <layoutRole>DialogueLog</layoutRole>
         <titleKey>历史剧情记录</titleKey>
         <showHeader>true</showHeader>
         <collapsible>true</collapsible>
@@ -106,6 +122,7 @@
       <li>
         <sectionId>historical_source_notes</sectionId>
         <sectionType>HistoricalSourceNotes</sectionType>
+        <layoutRole>HistoricalNotes</layoutRole>
         <titleKey>历史资料与演绎说明</titleKey>
         <showHeader>true</showHeader>
         <collapsible>true</collapsible>
@@ -114,6 +131,8 @@
       <li>
         <sectionId>related_subquests</sectionId>
         <sectionType>SubQuestSummary</sectionType>
+        <layoutRole>SubQuestSummary</layoutRole>
+        <expandWhenFollowUpAvailable>true</expandWhenFollowUpAvailable>
         <titleKey>相关子任务</titleKey>
         <showHeader>true</showHeader>
         <collapsible>true</collapsible>
@@ -128,6 +147,7 @@
     <useLegacyFallback>true</useLegacyFallback>
     <sections>
       <li><sectionId>event_overview</sectionId><sectionType>EventOverview</sectionType><dataSourceKey>event_overview</dataSourceKey><showHeader>false</showHeader><collapsible>false</collapsible></li>
+      <li><sectionId>lifecycle_summary</sectionId><sectionType>HistoricalDetailLifecycleSummary</sectionType><layoutRole>CurrentPhase</layoutRole><showHeader>false</showHeader><collapsible>false</collapsible></li>
       <li><sectionId>participation_guide</sectionId><sectionType>ParticipationGuide</sectionType><titleKey>如何参与</titleKey><dataSourceKey>participation_guide</dataSourceKey><showHeader>true</showHeader><collapsible>true</collapsible><defaultExpanded>true</defaultExpanded></li>
       <li><sectionId>travel_preparation</sectionId><sectionType>TravelPreparation</sectionType><titleKey>出发前准备</titleKey><dataSourceKey>travel_preparation</dataSourceKey><showHeader>true</showHeader><collapsible>true</collapsible><defaultExpanded>true</defaultExpanded></li>
       <li><sectionId>onsite_activity_guide</sectionId><sectionType>OnSiteActivityGuide</sectionType><titleKey>抵达后可以做什么</titleKey><dataSourceKey>onsite_activity_guide</dataSourceKey><showHeader>true</showHeader><collapsible>true</collapsible><defaultExpanded>true</defaultExpanded></li>
@@ -146,6 +166,7 @@
         <showHeader>false</showHeader>
         <collapsible>false</collapsible>
       </li>
+      <li><sectionId>lifecycle_summary</sectionId><sectionType>HistoricalDetailLifecycleSummary</sectionType><layoutRole>CurrentPhase</layoutRole><showHeader>false</showHeader><collapsible>false</collapsible></li>
       <li>
         <sectionId>historical_background</sectionId>
         <sectionType>HistoricalBackground</sectionType>

@@ -45,7 +45,7 @@ namespace RimHistory.Core
         public string detailHistoricalDateNote;
         public string detailHistoricalLocationNote;
         public string detailCountdownPrefix;
-        public int detailImminentThresholdTicks = 2500;
+        public int detailImminentThresholdTicks = 7500;
         public string detailEventTypeLabel;
         public string detailParticipationHint;
         public string detailOptionalParticipationText;
