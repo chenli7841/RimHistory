@@ -502,6 +502,9 @@ namespace RimHistory.Core
             Register(new ActionButtonsRenderer());
             Register(new EventOverviewRenderer());
             Register(new HistoricalBackgroundRenderer());
+            Register(new HistoricalOutcomeRenderer());
+            Register(new HistoricalWorldStateChangesRenderer());
+            Register(new HistoricalChapterProgressRenderer());
             Register(new HistoricalSourceNotesRenderer());
             Register(new ParticipationGuideRenderer());
             Register(new TravelPreparationRenderer());
@@ -610,6 +613,98 @@ namespace RimHistory.Core
                 float height = Mathf.Max(22f, Text.CalcHeight(text, rect.width));
                 Widgets.Label(new Rect(rect.x, y, rect.width, height), text);
                 y += height + 2f;
+            }
+        }
+
+        private sealed class HistoricalOutcomeRenderer : IHistoricalDetailSectionRenderer
+        {
+            public string SectionType => "HistoricalOutcome";
+            public bool CanRender(HistoricalDetailContext context, HistoricalDetailSectionConfig config) =>
+                context?.IsEventCompleted == true && !context.HistoricalEventDef?.outcomeDescription.NullOrEmpty() == true;
+            public float GetContentHeight(float width, HistoricalDetailContext context, HistoricalDetailSectionConfig config) =>
+                Mathf.Max(22f, Text.CalcHeight(context.HistoricalEventDef.outcomeDescription, width));
+            public void DrawContent(Rect rect, HistoricalDetailContext context, HistoricalDetailSectionConfig config) =>
+                Widgets.Label(rect, context.HistoricalEventDef.outcomeDescription);
+        }
+
+        private sealed class HistoricalWorldStateChangesRenderer : IHistoricalDetailSectionRenderer
+        {
+            public string SectionType => "HistoricalWorldStateChanges";
+            private static List<string> Changes(HistoricalDetailContext context) =>
+                Find.World?.GetComponent<HistoricalPoliticalStateWorldComponent>()?.DescribeChangesForEvent(
+                    context?.HistoricalEventInstance?.eventId) ?? new List<string>();
+            public bool CanRender(HistoricalDetailContext context, HistoricalDetailSectionConfig config) =>
+                context?.IsEventCompleted == true && Changes(context).Count > 0;
+            public float GetContentHeight(float width, HistoricalDetailContext context, HistoricalDetailSectionConfig config) =>
+                25f + Changes(context).Sum(item => Mathf.Max(22f, Text.CalcHeight(item, width)) + 3f);
+            public void DrawContent(Rect rect, HistoricalDetailContext context, HistoricalDetailSectionConfig config)
+            {
+                List<string> changes = Changes(context);
+                if (changes.Count == 0) return;
+                float y = rect.y;
+                Widgets.Label(new Rect(rect.x, y, rect.width, 24f), "本事件记录的世界变化");
+                y += 25f;
+                foreach (string change in changes)
+                {
+                    float height = Mathf.Max(22f, Text.CalcHeight(change, rect.width));
+                    Widgets.Label(new Rect(rect.x, y, rect.width, height), change);
+                    y += height + 3f;
+                }
+            }
+        }
+
+        private sealed class HistoricalChapterProgressRenderer : IHistoricalDetailSectionRenderer
+        {
+            public string SectionType => "HistoricalChapterProgress";
+            private static List<HistoricalCinematicInstance> Cinematics(HistoricalDetailContext context) =>
+                HistoricalCinematicManager.Current?.InstancesForEvent(context?.HistoricalEventInstance?.eventId)
+                    .OrderBy(item => item.eventId.EndsWith(":epilogue", StringComparison.Ordinal) ? 1 : 0).ToList()
+                    ?? new List<HistoricalCinematicInstance>();
+            public bool CanRender(HistoricalDetailContext context, HistoricalDetailSectionConfig config) =>
+                context?.HistoricalEventDef?.defName == "HE_LishanBattle";
+            public float GetContentHeight(float width, HistoricalDetailContext context, HistoricalDetailSectionConfig config) =>
+                Mathf.Max(48f, 31f + 2 * 46f);
+            public void DrawContent(Rect rect, HistoricalDetailContext context, HistoricalDetailSectionConfig config)
+            {
+                List<HistoricalCinematicInstance> instances = Cinematics(context);
+                HistoricalEventInstance historicalEvent = context.HistoricalEventInstance;
+                float y = rect.y;
+                string[] ids = { historicalEvent.eventId, historicalEvent.eventId + ":epilogue" };
+                string[] labels = { "战前交涉演出", "历史落幕演出" };
+                for (int i = 0; i < ids.Length; i++)
+                {
+                    HistoricalCinematicInstance cinematic = instances.FirstOrDefault(item => item.eventId == ids[i]);
+                    HistoricalCinematicDef definition = cinematic == null ? DefDatabase<HistoricalCinematicDef>.AllDefsListForReading
+                        .FirstOrDefault(item => item.eventId == historicalEvent.eventId && item.phase == (i == 0 ? "PreBattle" : "Epilogue"))
+                        : DefDatabase<HistoricalCinematicDef>.GetNamedSilentFail(cinematic.cinematicDefName);
+                    string status;
+                    if (cinematic == null)
+                        status = historicalEvent.state == HistoricalEventState.Scheduled ? "尚未开始"
+                            : historicalEvent.state == HistoricalEventState.Completed ? "暂无保存的演出记录" : "尚无演出记录";
+                    else if (cinematic.state == HistoricalCinematicState.Completed) status = "已结束";
+                    else if (cinematic.state == HistoricalCinematicState.Aborted || cinematic.state == HistoricalCinematicState.Failed) status = "演出未完成";
+                    else
+                    {
+                        int total = definition?.stages?.Count ?? 0;
+                        status = total > 0 ? "进行中（第 " + Math.Min(total, Math.Max(1, cinematic.currentStageIndex + 1) ) + " / " + total + " 段）" : "进行中";
+                    }
+                    Widgets.Label(new Rect(rect.x, y, rect.width, 24f), labels[i] + "：" + status);
+                    y += 25f;
+                }
+                HistoricalBattlePhase? phase = historicalEvent.battlePhase?.phase;
+                string battleStatus = phase.HasValue ? phase.Value switch
+                {
+                    HistoricalBattlePhase.NotStarted => historicalEvent.state == HistoricalEventState.Scheduled ? "尚未开始" : "等待战斗阶段",
+                    HistoricalBattlePhase.MainBattle => "交战中",
+                    HistoricalBattlePhase.RoyalArmyWeakening => "王室军队受挫",
+                    HistoricalBattlePhase.BodyguardsEngaged => "护卫投入战斗",
+                    HistoricalBattlePhase.CommanderExposed => "关键人物暴露",
+                    HistoricalBattlePhase.BattleFinished => "战斗已结束",
+                    HistoricalBattlePhase.Aborted => "战斗中止",
+                    _ => "暂无阶段记录"
+                } : historicalEvent.state == HistoricalEventState.Completed ? "已结束"
+                    : historicalEvent.state == HistoricalEventState.Scheduled ? "尚未开始" : "暂无阶段记录";
+                Widgets.Label(new Rect(rect.x, y, rect.width, 24f), "战斗阶段：" + battleStatus);
             }
         }
 
@@ -1213,6 +1308,35 @@ namespace RimHistory.Core
                 else { invalid++; Log.Warning("[RimHistory] Invalid HED template '" + template.defName + "': " + reason); }
             }
             Log.Message("[RimHistory] HED templates validated. valid=" + valid + ", invalid=" + invalid);
+        }
+
+        [DebugAction("RimHistory", "Validate all historical detail bindings")]
+        public static void ValidateAllHistoricalDetailBindings()
+        {
+            int checkedBindings = 0;
+            int invalid = 0;
+            Action<string, string> validate = (owner, templateId) =>
+            {
+                if (templateId.NullOrEmpty()) return;
+                checkedBindings++;
+                HistoricalDetailTemplateDef template = DefDatabase<HistoricalDetailTemplateDef>.GetNamedSilentFail(templateId);
+                if (!HistoricalDetailTemplateRenderer.ValidateTemplate(template, out string reason))
+                {
+                    invalid++;
+                    Log.Warning("[RimHistory][HED] Invalid detail binding " + owner + " -> " + templateId + ": " + reason);
+                }
+            };
+            foreach (HistoricalEventDef def in DefDatabase<HistoricalEventDef>.AllDefsListForReading)
+            {
+                validate("event " + def.defName, def.detailTemplateId);
+                validate("relief " + def.defName, def.humanitarianReliefDef?.detailTemplateId);
+                validate("burial " + def.defName, def.humanitarianBurialDef?.detailTemplateId);
+            }
+            foreach (HistoricalCeremonialBurialDef def in DefDatabase<HistoricalCeremonialBurialDef>.AllDefsListForReading)
+                validate("person task " + def.defName, def.detailTemplateId);
+            foreach (HistoricalVillageHousingSubQuestDef def in DefDatabase<HistoricalVillageHousingSubQuestDef>.AllDefsListForReading)
+                validate("village task " + def.defName, def.detailTemplateId);
+            Log.Message("[RimHistory][HED] Detail bindings validated. checked=" + checkedBindings + ", invalid=" + invalid);
         }
 
         [DebugAction("RimHistory", "Validate Zheng accession HED bindings")]

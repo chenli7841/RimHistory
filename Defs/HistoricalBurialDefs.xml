@@ -19,5 +19,6 @@
     <showStartLetter>true</showStartLetter>
     <showCompletionLetter>true</showCompletionLetter>
     <taskLabel>逝者的安息</taskLabel>
+    <detailTemplateId>HED_HistoricalBurialSubQuest</detailTemplateId>
   </RimHistory.Core.HistoricalBurialDef>
 </Defs>

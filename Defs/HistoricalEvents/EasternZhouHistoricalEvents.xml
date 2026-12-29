@@ -3,14 +3,26 @@
   <RimHistory.Core.HistoricalEventDef>
     <defName>HE_LishanBattle</defName>
     <label>骊山之变</label>
-    <description>周幽王在犬戎攻入镐京后身死，西周王朝由此终结。</description>
+    <description>西周末年，周王室与诸侯之间的政治冲突不断加深。</description>
     <scenarioName>先秦</scenarioName>
     <historicalYear>771</historicalYear>
     <!-- Editable date: 1..60 in this scenario's historical year; hourOfDay is 0..23. -->
     <dayOfYear>1</dayOfYear>
     <hourOfDay>14</hourOfDay>
     <environmentalProtectionDef>HistoricalEnvironmentalProtection_Default</environmentalProtectionDef>
-    <detailTemplateId>HED_TestTemplate</detailTemplateId>
+    <detailTemplateId>HED_LishanBattle</detailTemplateId>
+    <detailBackgroundSummary>西周末年的王室危机使周室与诸侯、姻亲之间的矛盾走向兵戎相见。</detailBackgroundSummary>
+    <detailBackgroundText>西周末年，王室继承与诸侯关系日趋紧张。申侯等势力与周王室的冲突，最终将局势推向骊山一带。
+
+你可以在事件开始前前往骊山地图。事件发生时，见证资格按历史事件系统的实际在场规则判定。战后开放的救援与安葬任务属于玩家可选择的参与内容。</detailBackgroundText>
+    <detailBackgroundCompletedText>周幽王废后、废太子及另立继承人的举动，引发王室内部与诸侯之间的严重冲突。申侯联合诸侯及戎人势力攻入王畿，周幽王最终遇害，西周由此终结。
+
+战场布局、交战过程及玩家参与的救援与安葬活动，属于游戏演绎。</detailBackgroundCompletedText>
+    <detailHistoricalSources><li><sourceTitle>《史记》</sourceTitle><sourceSection>周本纪</sourceSection></li><li><sourceTitle>清华简《系年》</sourceTitle><sourceSection>第二章</sourceSection><description>有关西申及王室冲突的叙事参考。</description></li></detailHistoricalSources>
+    <detailDramatizationNotes>本事件的历史结果按既定历史进程记录。具体战场布局、军队规模、玩家救援与安葬过程及人物对白属于游戏演绎。</detailDramatizationNotes>
+    <detailHistoricalDateNote>具体游戏日期及时刻由剧本配置指定，并非史料记载的精确战斗时刻。</detailHistoricalDateNote>
+    <detailParticipationHint>你可以提前进入骊山地图准备。事件开始时，至少一名活着的玩家殖民者须已进入目标 Tile 的局部地图，才具备现场见证资格；商队只抵达 Tile 而未进入地图不算在场。战后救援及安葬是独立可选任务。</detailParticipationHint>
+    <detailOptionalParticipationText>救援与安葬不会改变骊山之变已经确定的历史结果。</detailOptionalParticipationText>
     <humanitarianReliefDef>HistoricalRelief_Default</humanitarianReliefDef>
     <humanitarianBurialDef>HistoricalBurial_Default</humanitarianBurialDef>
     <locationId>HR_Landmark_Lishan</locationId>
@@ -42,7 +54,7 @@
   <RimHistory.Core.HistoricalEventDef>
     <defName>HE_ZhouPingWangProclaimed</defName>
     <label>诸侯拥立周平王</label>
-    <description>骊山之变后，周幽王遇害，曾被废黜的太子宜臼在申侯等诸侯支持下被拥立为周天子，是为周平王。王位继承争议仍未结束。</description>
+    <description>骊山之变后，周王室陷入动荡，王位继承问题亟待解决。</description>
     <scenarioName>先秦</scenarioName>
     <!-- 771 BC winter. This is a game-calendar date, not a source-confirmed day. -->
     <historicalYear>771</historicalYear>
@@ -52,13 +64,20 @@
     <locationLabel>申国</locationLabel>
     <eventType>HistoricalNarrative</eventType>
     <presentationType>Narrative</presentationType>
-    <detailTemplateId>HED_NarrativeTestTemplate</detailTemplateId>
+    <detailTemplateId>HED_NarrativeHistoricalEvent</detailTemplateId>
+    <detailNarrativeUpcomingText>事件将在指定历史时间自动发生，无需派遣殖民者前往现场。</detailNarrativeUpcomingText>
+    <detailNarrativeCompletedText>事件已经发生。你可以回顾历史结果及已保存的世界变化记录。</detailNarrativeCompletedText>
     <detailBackgroundSummary>周幽王遇害后，西周王室陷入动荡，王位继承出现争议。</detailBackgroundSummary>
     <detailBackgroundText>骊山之变后，周幽王遇害，宗周遭受重创，周王室陷入王位继承危机。
 
 曾被废黜的太子宜臼在申侯等诸侯的支持下，被拥立为周天子，是为周平王。
 
 新王的建立并未立即结束王室内部的纷争，周王室仍面临复杂的政治局势。</detailBackgroundText>
+    <detailBackgroundCompletedText>骊山之变后，周幽王遇害，宗周遭受重创，周王室陷入王位继承危机。
+
+曾被废黜的太子宜臼在申侯等诸侯的支持下，被拥立为周天子，是为周平王。新王的建立并未立即结束王室内部的纷争，周王室仍面临复杂的政治局势。</detailBackgroundCompletedText>
+    <detailHistoricalSources><li><sourceTitle>《史记》</sourceTitle><sourceSection>周本纪</sourceSection></li></detailHistoricalSources>
+    <detailDramatizationNotes>游戏中的具体日期及政治场景属于历史叙事安排；事件按既定时间自动记录，不要求玩家到场。</detailDramatizationNotes>
     <detailDramatizationNotes>本事件按照游戏历史年表自动发生，具体日期和政治场景为剧情演绎。</detailDramatizationNotes>
     <detailCountdownPrefix>距离该历史事件发生还有{0}</detailCountdownPrefix>
     <detailNarrativeUpcomingText>此事件将随历史时间自动发生，无需派遣殖民者前往现场，也无需进行筹备。</detailNarrativeUpcomingText>
@@ -99,7 +118,7 @@
   <RimHistory.Core.HistoricalEventDef>
     <defName>HE_ZhouXieWangProclaimed</defName>
     <label>虢公拥立周携王</label>
-    <description>虢公翰拥立王子余臣为周天子，是为周携王。周平王与周携王分别主张天子王位，史称二王并立。</description>
+    <description>周王室的继承争议并未随着周平王获得支持而结束。</description>
     <scenarioName>先秦</scenarioName>
     <!-- 770 BC spring, first day. -->
     <historicalYear>770</historicalYear>
@@ -110,7 +129,15 @@
     <locationLabel>携（具体位置有争议）</locationLabel>
     <eventType>HistoricalNarrative</eventType>
     <presentationType>Narrative</presentationType>
-    <detailTemplateId>HED_NarrativeTestTemplate</detailTemplateId>
+    <detailTemplateId>HED_NarrativeWorldChangeEvent</detailTemplateId>
+    <detailNarrativeUpcomingText>事件将在指定历史时间自动发生，无需派遣殖民者前往现场。</detailNarrativeUpcomingText>
+    <detailNarrativeCompletedText>事件已经发生。以下世界变化只显示历史状态系统中实际保存的记录。</detailNarrativeCompletedText>
+    <detailBackgroundSummary>周平王获得支持后，周王室的继承争议仍然延续。</detailBackgroundSummary>
+
+    <detailBackgroundText>周平王获得部分诸侯支持后，周王室的继承争议仍在延续。</detailBackgroundText>
+    <detailBackgroundCompletedText>西周覆灭后，周王室的继承问题并未随周平王获得支持而解决。虢公翰拥立王子余臣为周携王，周平王与周携王分别主张天子之位，形成二王并立的政治局面。</detailBackgroundCompletedText>
+    <detailHistoricalSources><li><sourceTitle>《史记》</sourceTitle><sourceSection>周本纪</sourceSection><description>相关记载涉及携王的拥立及其与周平王并立的局面。</description></li></detailHistoricalSources>
+    <detailDramatizationNotes>周携王身份、拥立地点及年代存在史料差异。本事件采用 RimHistory 的既定叙事口径，具体游戏日期为年表安排。</detailDramatizationNotes>
     <notificationText>周平王虽然已经获得申侯等诸侯的支持，但周王室内部的王位争议并未结束。
 
 虢公翰拥立王子余臣为周天子，是为周携王。
@@ -153,7 +180,7 @@
   <RimHistory.Core.HistoricalEventDef>
     <defName>HE_ZhouPingWangMovesEast</defName>
     <label>周平王东迁</label>
-    <description>周平王迁都洛邑，东周时期由此开始。</description>
+    <description>周王室将迎来影响此后历史进程的重要迁徙纪事。</description>
     <scenarioName>先秦</scenarioName>
     <historicalYear>770</historicalYear>
     <!-- 770 BC summer, first day. -->
@@ -162,7 +189,17 @@
     <eventOrder>100</eventOrder>
     <locationId>HR_Landmark_Luoyi</locationId>
     <eventType>HistoricalMilestone</eventType>
-    <detailTemplateId>HED_TestTemplate</detailTemplateId>
+    <detailTemplateId>HED_HistoricalMilestone</detailTemplateId>
+    <detailEventTypeLabel>历史纪事</detailEventTypeLabel>
+    <detailParticipationHint>本事件按既定历史时间推进；当前没有现场演出、见证判定或路线筹备任务。</detailParticipationHint>
+    <detailNarrativeUpcomingText>该历史纪事按年表自动发生；当前没有需要玩家到场的演出或现场筹备任务。</detailNarrativeUpcomingText>
+    <detailNarrativeCompletedText>历史纪事已发生。你可以回顾事件结果及实际保存的世界变化记录。</detailNarrativeCompletedText>
+    <detailBackgroundSummary>周平王东迁是西周覆灭后周王室重建政治中心的重要历史节点。</detailBackgroundSummary>
+
+    <detailBackgroundText>西周覆灭后，周王室所在地区难以维持此前的政治秩序。当前游戏将东迁作为历史年表中的纪事，并没有实现东迁队伍现场、道路筹备或桥梁建设任务。</detailBackgroundText>
+    <detailBackgroundCompletedText>西周覆灭后，周平王迁往洛邑，东周时期由此开始。当前游戏将此事件作为历史年表中的纪事，并没有实现东迁队伍现场、道路筹备或桥梁建设任务。</detailBackgroundCompletedText>
+    <detailHistoricalSources><li><sourceTitle>《史记》</sourceTitle><sourceSection>周本纪</sourceSection><description>记载周平王东迁洛邑及东周开始。</description></li></detailHistoricalSources>
+    <detailDramatizationNotes>游戏中的具体日期及历史地点标记用于年表呈现；当前没有可参与的现场迁徙演出或路线筹备机制。</detailDramatizationNotes>
     <outcomeDescription>周平王东迁洛邑，东周开始。</outcomeDescription>
     <reminderDays>
       <li>15</li>

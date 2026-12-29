@@ -561,6 +561,16 @@ namespace RimHistory.Core
         public bool IsRunning(string eventId) => instances?.Any(instance => instance.eventId == eventId
             && instance.state == HistoricalCinematicState.Running) == true;
 
+        /// <summary>Read-only view used by historical event details to summarize saved cinematic progress.</summary>
+        public IEnumerable<HistoricalCinematicInstance> InstancesForEvent(string eventId)
+        {
+            if (eventId.NullOrEmpty()) return Enumerable.Empty<HistoricalCinematicInstance>();
+            return (instances ?? new List<HistoricalCinematicInstance>())
+                .Where(item => item != null && !item.isPreview && !item.isDialoguePreview && !item.isPresentationPreview
+                    && (item.eventId == eventId || item.eventId == eventId + ":epilogue"))
+                .ToList();
+        }
+
         internal IEnumerable<HistoricalCinematicInstance> ActiveInstances =>
             (instances ?? new List<HistoricalCinematicInstance>())
                 .Where(instance => instance.state == HistoricalCinematicState.Running);

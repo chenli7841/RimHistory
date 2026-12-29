@@ -100,4 +100,18 @@
     <participationIntroduction>周平王东迁按历史时间触发。当前该事件通过历史世界状态记录呈现，没有已实现的现场路线施工或桥梁建设任务。</participationIntroduction>
     <nonParticipationExplanation>无需接受任务或前往地图，未参与不会阻止东迁历史结果发生。</nonParticipationExplanation>
   </RimHistory.Core.HistoricalEventGuideDef>
+
+  <RimHistory.Core.HistoricalEventGuideDef>
+    <defName>HED_Guide_LishanBattle</defName>
+    <eventId>HE_LishanBattle</eventId>
+    <participationIntroduction>你可以在骊山之变开始前进入目标 Tile 的局部地图，提前安排人员与物资。事件开始时，至少一名活着的玩家殖民者已进入该局部地图，才具备见证资格。</participationIntroduction>
+    <nonParticipationExplanation>商队抵达 Tile 但尚未进入局部地图、飞行中的运输工具及仅有玩家建筑或动物，都不满足事件开始时的见证条件。玩家可以提前离开；一旦全员撤离，现场演绎将结束并转入历史结算。</nonParticipationExplanation>
+    <witnessRequirements>
+      <li><id>lishan_local_map_presence</id><category>见证资格</category><title>事件开始时在场</title><text>至少一名活着的玩家殖民者必须已经进入骊山 Tile 的局部地图。殖民者不要求预先位于观察区，随后会按事件规则转移到观察区。</text><requirementLevel>必要条件</requirementLevel><deadlineText>在历史事件开始时判定一次。</deadlineText></li>
+    </witnessRequirements>
+    <travelPreparation>
+      <li><id>lishan_people</id><category>人员</category><title>准备进入历史现场</title><text>至少安排一名活着的玩家殖民者在事件开始前进入骊山局部地图。若计划战后救援或安葬，可额外安排医疗、搬运及建造人员。</text><requirementLevel>建议</requirementLevel></li>
+      <li><id>lishan_supplies</id><category>物资</category><title>按后续计划准备补给</title><text>食物、药品、运输能力及安葬材料只在你选择相应后续活动时有帮助，不是历史事件触发条件。</text><requirementLevel>可选</requirementLevel></li>
+    </travelPreparation>
+  </RimHistory.Core.HistoricalEventGuideDef>
 </Defs>

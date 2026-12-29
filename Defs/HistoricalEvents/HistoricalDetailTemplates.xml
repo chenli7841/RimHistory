@@ -230,4 +230,96 @@
       </li>
     </sections>
   </RimHistory.Core.HistoricalDetailTemplateDef>
+
+  <RimHistory.Core.HistoricalDetailTemplateDef>
+    <defName>HED_LishanBattle</defName>
+    <templateId>HED_LishanBattle</templateId>
+    <useLegacyFallback>true</useLegacyFallback>
+    <sections>
+      <li><sectionId>event_overview</sectionId><sectionType>EventOverview</sectionType><dataSourceKey>event_overview</dataSourceKey><layoutRole>Overview</layoutRole><showHeader>false</showHeader><collapsible>false</collapsible></li>
+      <li><sectionId>lifecycle_summary</sectionId><sectionType>HistoricalDetailLifecycleSummary</sectionType><layoutRole>CurrentPhase</layoutRole><showHeader>false</showHeader><collapsible>false</collapsible></li>
+      <li><sectionId>background</sectionId><sectionType>HistoricalBackground</sectionType><layoutRole>Background</layoutRole><titleKey>历史背景</titleKey><collapsible>true</collapsible><defaultExpanded>true</defaultExpanded></li>
+      <li><sectionId>participation</sectionId><sectionType>ParticipationGuide</sectionType><layoutRole>ParticipationGuide</layoutRole><titleKey>如何见证历史</titleKey><dataSourceKey>participation_guide</dataSourceKey><collapsible>true</collapsible><defaultExpanded>true</defaultExpanded></li>
+      <li><sectionId>travel</sectionId><sectionType>TravelPreparation</sectionType><layoutRole>TravelPreparation</layoutRole><titleKey>出发前准备</titleKey><dataSourceKey>travel_preparation</dataSourceKey><collapsible>true</collapsible><defaultExpanded>false</defaultExpanded></li>
+      <li><sectionId>chapters</sectionId><sectionType>HistoricalChapterProgress</sectionType><layoutRole>LiveProgress</layoutRole><titleKey>剧情进度</titleKey><collapsible>true</collapsible><defaultExpanded>true</defaultExpanded></li>
+      <li><sectionId>related_tasks</sectionId><sectionType>SubQuestSummary</sectionType><layoutRole>SubQuestSummary</layoutRole><expandWhenFollowUpAvailable>true</expandWhenFollowUpAvailable><titleKey>可选救援与安葬任务</titleKey><collapsible>true</collapsible><defaultExpanded>true</defaultExpanded></li>
+      <li><sectionId>achievements</sectionId><sectionType>AchievementSummary</sectionType><layoutRole>AchievementSummary</layoutRole><titleKey>历史成就</titleKey><collapsible>true</collapsible><defaultExpanded>false</defaultExpanded></li>
+      <li><sectionId>report</sectionId><sectionType>HistoricalReport</sectionType><layoutRole>HistoricalReport</layoutRole><titleKey>历史报告</titleKey><collapsible>true</collapsible><defaultExpanded>false</defaultExpanded></li>
+      <li><sectionId>dialogue</sectionId><sectionType>DialogueLog</sectionType><layoutRole>DialogueLog</layoutRole><titleKey>历史剧情记录</titleKey><collapsible>true</collapsible><defaultExpanded>false</defaultExpanded></li>
+      <li><sectionId>sources</sectionId><sectionType>HistoricalSourceNotes</sectionType><layoutRole>HistoricalNotes</layoutRole><titleKey>史料与演绎说明</titleKey><collapsible>true</collapsible><defaultExpanded>false</defaultExpanded></li>
+    </sections>
+  </RimHistory.Core.HistoricalDetailTemplateDef>
+
+  <RimHistory.Core.HistoricalDetailTemplateDef>
+    <defName>HED_NarrativeHistoricalEvent</defName><templateId>HED_NarrativeHistoricalEvent</templateId><useLegacyFallback>true</useLegacyFallback>
+    <sections>
+      <li><sectionId>overview</sectionId><sectionType>EventOverview</sectionType><dataSourceKey>event_overview</dataSourceKey><layoutRole>Overview</layoutRole><showHeader>false</showHeader><collapsible>false</collapsible></li>
+      <li><sectionId>background</sectionId><sectionType>HistoricalBackground</sectionType><layoutRole>Background</layoutRole><titleKey>历史背景</titleKey><collapsible>true</collapsible><defaultExpanded>true</defaultExpanded></li>
+      <li><sectionId>outcome</sectionId><sectionType>HistoricalOutcome</sectionType><titleKey>历史结果</titleKey><collapsible>true</collapsible><defaultExpanded>true</defaultExpanded></li>
+      <li><sectionId>report</sectionId><sectionType>HistoricalReport</sectionType><layoutRole>HistoricalReport</layoutRole><titleKey>历史报告</titleKey><collapsible>true</collapsible><defaultExpanded>false</defaultExpanded></li>
+      <li><sectionId>sources</sectionId><sectionType>HistoricalSourceNotes</sectionType><layoutRole>HistoricalNotes</layoutRole><titleKey>史料与说明</titleKey><collapsible>true</collapsible><defaultExpanded>false</defaultExpanded></li>
+    </sections>
+  </RimHistory.Core.HistoricalDetailTemplateDef>
+
+  <RimHistory.Core.HistoricalDetailTemplateDef>
+    <defName>HED_NarrativeWorldChangeEvent</defName><templateId>HED_NarrativeWorldChangeEvent</templateId><useLegacyFallback>true</useLegacyFallback>
+    <sections>
+      <li><sectionId>overview</sectionId><sectionType>EventOverview</sectionType><dataSourceKey>event_overview</dataSourceKey><layoutRole>Overview</layoutRole><showHeader>false</showHeader><collapsible>false</collapsible></li>
+      <li><sectionId>background</sectionId><sectionType>HistoricalBackground</sectionType><layoutRole>Background</layoutRole><titleKey>历史背景</titleKey><collapsible>true</collapsible><defaultExpanded>true</defaultExpanded></li>
+      <li><sectionId>outcome</sectionId><sectionType>HistoricalOutcome</sectionType><titleKey>历史结果</titleKey><collapsible>true</collapsible><defaultExpanded>true</defaultExpanded></li>
+      <li><sectionId>world_changes</sectionId><sectionType>HistoricalWorldStateChanges</sectionType><titleKey>本事件记录的世界变化</titleKey><collapsible>true</collapsible><defaultExpanded>true</defaultExpanded></li>
+      <li><sectionId>report</sectionId><sectionType>HistoricalReport</sectionType><layoutRole>HistoricalReport</layoutRole><titleKey>历史报告</titleKey><collapsible>true</collapsible><defaultExpanded>false</defaultExpanded></li>
+      <li><sectionId>sources</sectionId><sectionType>HistoricalSourceNotes</sectionType><layoutRole>HistoricalNotes</layoutRole><titleKey>史料与说明</titleKey><collapsible>true</collapsible><defaultExpanded>false</defaultExpanded></li>
+    </sections>
+  </RimHistory.Core.HistoricalDetailTemplateDef>
+
+  <RimHistory.Core.HistoricalDetailTemplateDef>
+    <defName>HED_HistoricalMilestone</defName><templateId>HED_HistoricalMilestone</templateId><useLegacyFallback>true</useLegacyFallback>
+    <sections>
+      <li><sectionId>overview</sectionId><sectionType>EventOverview</sectionType><dataSourceKey>event_overview</dataSourceKey><layoutRole>Overview</layoutRole><showHeader>false</showHeader><collapsible>false</collapsible></li>
+      <li><sectionId>background</sectionId><sectionType>HistoricalBackground</sectionType><layoutRole>Background</layoutRole><titleKey>历史背景</titleKey><collapsible>true</collapsible><defaultExpanded>true</defaultExpanded></li>
+      <li><sectionId>outcome</sectionId><sectionType>HistoricalOutcome</sectionType><titleKey>历史结果</titleKey><collapsible>true</collapsible><defaultExpanded>true</defaultExpanded></li>
+      <li><sectionId>world_changes</sectionId><sectionType>HistoricalWorldStateChanges</sectionType><titleKey>已记录的世界变化</titleKey><collapsible>true</collapsible><defaultExpanded>true</defaultExpanded></li>
+      <li><sectionId>sources</sectionId><sectionType>HistoricalSourceNotes</sectionType><layoutRole>HistoricalNotes</layoutRole><titleKey>史料与说明</titleKey><collapsible>true</collapsible><defaultExpanded>false</defaultExpanded></li>
+    </sections>
+  </RimHistory.Core.HistoricalDetailTemplateDef>
+
+  <RimHistory.Core.HistoricalDetailTemplateDef>
+    <defName>HED_HistoricalRescueSubQuest</defName><templateId>HED_HistoricalRescueSubQuest</templateId><useLegacyFallback>true</useLegacyFallback>
+    <sections>
+      <li><sectionId>overview</sectionId><sectionType>SubQuestOverview</sectionType><showHeader>false</showHeader><collapsible>false</collapsible></li>
+      <li><sectionId>background</sectionId><sectionType>SubQuestBackground</sectionType><titleKey>救援背景</titleKey><collapsible>true</collapsible><defaultExpanded>true</defaultExpanded></li>
+      <li><sectionId>guide</sectionId><sectionType>SubQuestCompletionGuide</sectionType><titleKey>救援要求</titleKey><collapsible>true</collapsible><defaultExpanded>true</defaultExpanded></li>
+      <li><sectionId>progress</sectionId><sectionType>SubQuestProgress</sectionType><titleKey>救援进度</titleKey><collapsible>true</collapsible><defaultExpanded>true</defaultExpanded></li>
+      <li><sectionId>diagnostics</sectionId><sectionType>SubQuestDiagnostics</sectionType><titleKey>当前情况</titleKey><collapsible>true</collapsible><defaultExpanded>true</defaultExpanded></li>
+      <li><sectionId>result</sectionId><sectionType>SubQuestResult</sectionType><titleKey>任务结果</titleKey><collapsible>true</collapsible><defaultExpanded>true</defaultExpanded></li>
+      <li><sectionId>dialogue</sectionId><sectionType>DialogueLog</sectionType><titleKey>已有感谢对白</titleKey><collapsible>true</collapsible><defaultExpanded>false</defaultExpanded></li>
+      <li><sectionId>actions</sectionId><sectionType>ActionButtons</sectionType><showHeader>false</showHeader><collapsible>false</collapsible><actions><li><actionId>world_map</actionId><label>在世界地图上查看</label></li><li><actionId>return_parent</actionId><label>返回骊山之变</label></li></actions></li>
+    </sections>
+  </RimHistory.Core.HistoricalDetailTemplateDef>
+
+  <RimHistory.Core.HistoricalDetailTemplateDef>
+    <defName>HED_HistoricalBurialSubQuest</defName><templateId>HED_HistoricalBurialSubQuest</templateId><useLegacyFallback>true</useLegacyFallback>
+    <sections>
+      <li><sectionId>overview</sectionId><sectionType>SubQuestOverview</sectionType><showHeader>false</showHeader><collapsible>false</collapsible></li>
+      <li><sectionId>background</sectionId><sectionType>SubQuestBackground</sectionType><titleKey>安葬背景</titleKey><collapsible>true</collapsible><defaultExpanded>true</defaultExpanded></li>
+      <li><sectionId>guide</sectionId><sectionType>SubQuestCompletionGuide</sectionType><titleKey>安葬要求</titleKey><collapsible>true</collapsible><defaultExpanded>true</defaultExpanded></li>
+      <li><sectionId>progress</sectionId><sectionType>SubQuestProgress</sectionType><titleKey>安葬进度</titleKey><collapsible>true</collapsible><defaultExpanded>true</defaultExpanded></li>
+      <li><sectionId>diagnostics</sectionId><sectionType>SubQuestDiagnostics</sectionType><titleKey>当前情况</titleKey><collapsible>true</collapsible><defaultExpanded>true</defaultExpanded></li>
+      <li><sectionId>result</sectionId><sectionType>SubQuestResult</sectionType><titleKey>任务结果</titleKey><collapsible>true</collapsible><defaultExpanded>true</defaultExpanded></li>
+      <li><sectionId>actions</sectionId><sectionType>ActionButtons</sectionType><showHeader>false</showHeader><collapsible>false</collapsible><actions><li><actionId>world_map</actionId><label>在世界地图上查看</label></li><li><actionId>return_parent</actionId><label>返回骊山之变</label></li></actions></li>
+    </sections>
+  </RimHistory.Core.HistoricalDetailTemplateDef>
+
+  <RimHistory.Core.HistoricalDetailTemplateDef>
+    <defName>HED_HistoricalPersonSubQuest</defName><templateId>HED_HistoricalPersonSubQuest</templateId><useLegacyFallback>true</useLegacyFallback>
+    <sections>
+      <li><sectionId>overview</sectionId><sectionType>SubQuestOverview</sectionType><showHeader>false</showHeader><collapsible>false</collapsible></li>
+      <li><sectionId>background</sectionId><sectionType>SubQuestBackground</sectionType><titleKey>人物与任务背景</titleKey><collapsible>true</collapsible><defaultExpanded>true</defaultExpanded></li>
+      <li><sectionId>guide</sectionId><sectionType>SubQuestCompletionGuide</sectionType><titleKey>任务要求</titleKey><collapsible>true</collapsible><defaultExpanded>true</defaultExpanded></li>
+      <li><sectionId>progress</sectionId><sectionType>SubQuestProgress</sectionType><titleKey>当前进度</titleKey><collapsible>true</collapsible><defaultExpanded>true</defaultExpanded></li>
+      <li><sectionId>result</sectionId><sectionType>SubQuestResult</sectionType><titleKey>完成记录</titleKey><collapsible>true</collapsible><defaultExpanded>true</defaultExpanded></li>
+      <li><sectionId>actions</sectionId><sectionType>ActionButtons</sectionType><showHeader>false</showHeader><collapsible>false</collapsible><actions><li><actionId>world_map</actionId><label>在世界地图上查看</label></li><li><actionId>return_parent</actionId><label>返回骊山之变</label></li></actions></li>
+    </sections>
+  </RimHistory.Core.HistoricalDetailTemplateDef>
 </Defs>

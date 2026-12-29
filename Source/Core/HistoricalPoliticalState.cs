@@ -123,6 +123,35 @@ namespace RimHistory.Core
             (claims ?? new List<HistoricalTitleClaimRecord>()).Where(item => item.active
                 && (string.IsNullOrWhiteSpace(nationId) || item.nationId == nationId)).ToList();
 
+        /// <summary>Returns only persisted claims and political-state transitions attributed to this event.</summary>
+        public List<string> DescribeChangesForEvent(string eventId)
+        {
+            var result = new List<string>();
+            if (string.IsNullOrWhiteSpace(eventId)) return result;
+            foreach (HistoricalTitleClaimRecord claim in (claims ?? new List<HistoricalTitleClaimRecord>())
+                .Where(item => item != null && (item.startEventId == eventId || item.endEventId == eventId)))
+            {
+                HistoricalNarrativePersonDef person = DefDatabase<HistoricalNarrativePersonDef>.AllDefsListForReading
+                    .FirstOrDefault(item => item.uniqueId == claim.personId);
+                string personName = person?.label ?? claim.personId ?? "人物身份未记录";
+                string action = claim.startEventId == eventId ? "新增王位主张" : "结束王位主张";
+                string title = claim.titleId == "ZhouTianzi" ? "周天子之位" : claim.titleId ?? "王位";
+                result.Add(action + "：" + personName + "（" + title + "）");
+            }
+            foreach (HistoricalPoliticalStateRecord state in (states ?? new List<HistoricalPoliticalStateRecord>())
+                .Where(item => item != null && (item.startEventId == eventId || item.endEventId == eventId)))
+            {
+                string action = state.startEventId == eventId ? "形成政治状态" : "结束政治状态";
+                string label = state.stateType == "DisputedSuccession" ? "王位继承争议" : state.stateId;
+                string people = (state.personIds ?? new List<string>()).Select(id =>
+                    DefDatabase<HistoricalNarrativePersonDef>.AllDefsListForReading.FirstOrDefault(person => person.uniqueId == id)?.label ?? id)
+                    .Where(name => !string.IsNullOrWhiteSpace(name)).Distinct().ToList() is List<string> names && names.Count > 0
+                        ? "：" + string.Join("、", names) : string.Empty;
+                result.Add(action + "：" + label + people);
+            }
+            return result.Distinct().ToList();
+        }
+
         internal bool Apply(HistoricalEventInstance instance, HistoricalWorldStateChange change,
             out string error)
         {
