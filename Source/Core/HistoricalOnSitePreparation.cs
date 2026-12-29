@@ -406,11 +406,12 @@ namespace RimHistory.Core
             return false;
         }
 
-        public static float GetContentHeight(float width, HistoricalEventInstance instance, bool showTitle = false)
+        public static float GetContentHeight(float width, HistoricalEventInstance instance, bool showTitle = false, string groupId = null)
         {
-            List<HistoricalPreparationGroupData> groups = HistoricalOnSitePreparationDataProvider.Build(instance);
+            List<HistoricalPreparationGroupData> groups = HistoricalOnSitePreparationDataProvider.Build(instance)
+                .Where(group => groupId.NullOrEmpty() || group.Id == groupId).ToList();
             if (groups.Count == 0) return 0f;
-            float height = (showTitle ? 30f : 0f) + 38f;
+            float height = (showTitle ? 30f : 0f) + (groupId.NullOrEmpty() ? 38f : 0f);
             foreach (HistoricalPreparationGroupData group in groups)
             {
                 height += 29f;
@@ -433,17 +434,21 @@ namespace RimHistory.Core
             return height + 4f;
         }
 
-        public static float Draw(float width, float y, HistoricalEventInstance instance, bool showTitle = true)
+        public static float Draw(float width, float y, HistoricalEventInstance instance, bool showTitle = true, string groupId = null)
         {
-            List<HistoricalPreparationGroupData> groups = HistoricalOnSitePreparationDataProvider.Build(instance);
+            List<HistoricalPreparationGroupData> groups = HistoricalOnSitePreparationDataProvider.Build(instance)
+                .Where(group => groupId.NullOrEmpty() || group.Id == groupId).ToList();
             if (groups.Count == 0) return y;
             if (showTitle)
             {
                 Widgets.Label(new Rect(0f, y, width, 30f), "现场筹备与实时进度");
                 y += 30f;
             }
-            Widgets.Label(new Rect(0f, y, width, 34f), "以下内容反馈可选的现场准备情况，不会阻止历史事件按时发生。实际座位与食物消费会与准备数量分开记录。");
-            y += 38f;
+            if (groupId.NullOrEmpty())
+            {
+                Widgets.Label(new Rect(0f, y, width, 34f), "以下内容反馈可选的现场准备情况，不会阻止历史事件按时发生。实际座位与食物消费会与准备数量分开记录。");
+                y += 38f;
+            }
             foreach (HistoricalPreparationGroupData group in groups)
             {
                 string groupKey = GroupKey(instance, group.Id);
@@ -588,10 +593,11 @@ namespace RimHistory.Core
     {
         public string SectionType => "OnSitePreparation";
         public bool CanRender(HistoricalDetailContext context, HistoricalDetailSectionConfig config) =>
-            HistoricalOnSitePreparationDataProvider.ConfigurationFor(context?.HistoricalEventInstance) != null;
+            HistoricalOnSitePreparationDataProvider.Build(context?.HistoricalEventInstance)
+                .Any(group => config.groupId.NullOrEmpty() || group.Id == config.groupId);
         public float GetContentHeight(float width, HistoricalDetailContext context, HistoricalDetailSectionConfig config) =>
-            HistoricalOnSitePreparationRenderer.GetContentHeight(width, context?.HistoricalEventInstance);
+            HistoricalOnSitePreparationRenderer.GetContentHeight(width, context?.HistoricalEventInstance, false, config.groupId);
         public void DrawContent(Rect rect, HistoricalDetailContext context, HistoricalDetailSectionConfig config) =>
-            HistoricalOnSitePreparationRenderer.Draw(rect.width, rect.y, context?.HistoricalEventInstance, false);
+            HistoricalOnSitePreparationRenderer.Draw(rect.width, rect.y, context?.HistoricalEventInstance, false, config.groupId);
     }
 }

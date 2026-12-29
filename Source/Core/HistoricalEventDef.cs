@@ -39,6 +39,7 @@ namespace RimHistory.Core
         public string detailTemplateId;
         public string detailBackgroundSummary;
         public string detailBackgroundText;
+        public string detailBackgroundCompletedText;
         public string detailHistoricalSignificance;
         public List<HistoricalSourceEntry> detailHistoricalSources = new List<HistoricalSourceEntry>();
         public string detailDramatizationNotes;

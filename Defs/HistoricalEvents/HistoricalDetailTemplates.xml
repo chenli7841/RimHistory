@@ -185,4 +185,49 @@
       </li>
     </sections>
   </RimHistory.Core.HistoricalDetailTemplateDef>
+
+  <RimHistory.Core.HistoricalDetailTemplateDef>
+    <defName>HED_ZhengWuGongAccession</defName>
+    <templateId>HED_ZhengWuGongAccession</templateId>
+    <useLegacyFallback>true</useLegacyFallback>
+    <sections>
+      <li><sectionId>event_overview</sectionId><sectionType>EventOverview</sectionType><dataSourceKey>event_overview</dataSourceKey><layoutRole>Overview</layoutRole><showHeader>false</showHeader><collapsible>false</collapsible></li>
+      <li><sectionId>lifecycle_summary</sectionId><sectionType>HistoricalDetailLifecycleSummary</sectionType><layoutRole>CurrentPhase</layoutRole><showHeader>false</showHeader><collapsible>false</collapsible></li>
+      <li><sectionId>historical_background</sectionId><sectionType>HistoricalBackground</sectionType><layoutRole>Background</layoutRole><titleKey>历史背景</titleKey><showHeader>true</showHeader><collapsible>true</collapsible><defaultExpanded>true</defaultExpanded></li>
+      <li><sectionId>participation_guide</sectionId><sectionType>ParticipationGuide</sectionType><dataSourceKey>participation_guide</dataSourceKey><layoutRole>ParticipationGuide</layoutRole><titleKey>如何亲历历史</titleKey><showHeader>true</showHeader><collapsible>true</collapsible><defaultExpanded>true</defaultExpanded></li>
+      <li><sectionId>travel_preparation</sectionId><sectionType>TravelPreparation</sectionType><dataSourceKey>travel_preparation</dataSourceKey><layoutRole>TravelPreparation</layoutRole><titleKey>出发前准备</titleKey><showHeader>true</showHeader><collapsible>true</collapsible><defaultExpanded>true</defaultExpanded></li>
+      <li><sectionId>onsite_activity_guide</sectionId><sectionType>OnSiteActivityGuide</sectionType><dataSourceKey>onsite_activity_guide</dataSourceKey><layoutRole>LiveProgress</layoutRole><titleKey>抵达后可以做什么</titleKey><showHeader>true</showHeader><collapsible>true</collapsible><defaultExpanded>false</defaultExpanded></li>
+      <li><sectionId>follow_up_tasks</sectionId><sectionType>SubQuestSummary</sectionType><layoutRole>SubQuestSummary</layoutRole><expandWhenFollowUpAvailable>true</expandWhenFollowUpAvailable><titleKey>可选筹备与后续事项</titleKey><showHeader>true</showHeader><collapsible>true</collapsible><defaultExpanded>false</defaultExpanded></li>
+      <li><sectionId>ceremony_site</sectionId><sectionType>OnSitePreparation</sectionType><groupId>CeremonyGround</groupId><layoutRole>SitePreparation</layoutRole><showHeader>false</showHeader><collapsible>false</collapsible></li>
+      <li><sectionId>ceremony_seating</sectionId><sectionType>OnSitePreparation</sectionType><groupId>CeremonySeating</groupId><layoutRole>SitePreparation</layoutRole><showHeader>false</showHeader><collapsible>false</collapsible></li>
+      <li><sectionId>accession_banquet</sectionId><sectionType>OnSitePreparation</sectionType><groupId>AccessionBanquet</groupId><layoutRole>SitePreparation</layoutRole><showHeader>false</showHeader><collapsible>false</collapsible></li>
+      <li><sectionId>achievements</sectionId><sectionType>AchievementSummary</sectionType><layoutRole>AchievementSummary</layoutRole><titleKey>五项仪式成就</titleKey><showHeader>true</showHeader><collapsible>true</collapsible><defaultExpanded>false</defaultExpanded></li>
+      <li><sectionId>historical_report</sectionId><sectionType>HistoricalReport</sectionType><layoutRole>HistoricalReport</layoutRole><titleKey>历史报告</titleKey><showHeader>true</showHeader><collapsible>true</collapsible><defaultExpanded>false</defaultExpanded></li>
+      <li><sectionId>dialogue_log</sectionId><sectionType>DialogueLog</sectionType><layoutRole>DialogueLog</layoutRole><titleKey>历史剧情记录</titleKey><showHeader>true</showHeader><collapsible>true</collapsible><defaultExpanded>false</defaultExpanded></li>
+      <li><sectionId>historical_sources</sectionId><sectionType>HistoricalSourceNotes</sectionType><layoutRole>HistoricalNotes</layoutRole><titleKey>史料与演绎说明</titleKey><showHeader>true</showHeader><collapsible>true</collapsible><defaultExpanded>false</defaultExpanded></li>
+    </sections>
+  </RimHistory.Core.HistoricalDetailTemplateDef>
+
+  <RimHistory.Core.HistoricalDetailTemplateDef>
+    <defName>HED_ZW_VillageHousing</defName>
+    <templateId>HED_ZW_VillageHousing</templateId>
+    <useLegacyFallback>true</useLegacyFallback>
+    <sections>
+      <li><sectionId>housing_overview</sectionId><sectionType>SubQuestOverview</sectionType><showHeader>false</showHeader><collapsible>false</collapsible></li>
+      <li><sectionId>housing_background</sectionId><sectionType>SubQuestBackground</sectionType><titleKey>建设目标</titleKey><collapsible>true</collapsible><defaultExpanded>true</defaultExpanded></li>
+      <li><sectionId>housing_guide</sectionId><sectionType>SubQuestCompletionGuide</sectionType><titleKey>建设与入住规则</titleKey><collapsible>true</collapsible><defaultExpanded>true</defaultExpanded></li>
+      <li><sectionId>housing_requirements</sectionId><sectionType>SubQuestRequirements</sectionType><titleKey>住宅有效条件</titleKey><collapsible>true</collapsible><defaultExpanded>true</defaultExpanded></li>
+      <li><sectionId>housing_progress</sectionId><sectionType>SubQuestProgress</sectionType><layoutRole>LiveProgress</layoutRole><titleKey>住宅与入住进度</titleKey><collapsible>true</collapsible><defaultExpanded>true</defaultExpanded></li>
+      <li><sectionId>village_food_supply</sectionId><sectionType>VillageFoodSupply</sectionType><titleKey>村民日常食物</titleKey><collapsible>true</collapsible><defaultExpanded>true</defaultExpanded></li>
+      <li><sectionId>housing_diagnostics</sectionId><sectionType>SubQuestDiagnostics</sectionType><titleKey>当前提示</titleKey><collapsible>true</collapsible><defaultExpanded>true</defaultExpanded></li>
+      <li><sectionId>housing_result</sectionId><sectionType>SubQuestResult</sectionType><layoutRole>FollowUpTasks</layoutRole><expandWhenFollowUpAvailable>true</expandWhenFollowUpAvailable><titleKey>完成结果与后续</titleKey><collapsible>true</collapsible><defaultExpanded>true</defaultExpanded></li>
+      <li>
+        <sectionId>housing_actions</sectionId><sectionType>ActionButtons</sectionType><showHeader>false</showHeader><collapsible>false</collapsible>
+        <actions>
+          <li><actionId>housing_zone</actionId><label>定位住宅建设区</label></li>
+          <li><actionId>return_parent</actionId><label>返回郑武公即位</label></li>
+        </actions>
+      </li>
+    </sections>
+  </RimHistory.Core.HistoricalDetailTemplateDef>
 </Defs>

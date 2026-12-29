@@ -27,6 +27,11 @@
       <li><id>zw_materials</id><category>建筑材料</category><title>住宅与场地材料</title>
         <text>按你选择的住宅、睡眠设施、地板、照明和座位方案准备材料。材料种类与总量取决于建筑设计；现有规则没有统一的固定木材数量或房屋栋数要求。</text><requirementLevel>可选</requirementLevel>
       </li>
+      <li><id>zw_housing_goal</id><category>村庄建设</category><title>安居之所</title>
+        <text>这项村庄建设完全自愿，不影响郑武公即位或历史见证。当前住宅配置为：{Quantity}。不要求固定住宅栋数；有新的有效睡眠位置后，村民会按现有安置机制分批抵达，无需手动招募或运输。</text>
+        <quantityProviderKey>housing.minimumRoomArea</quantityProviderKey><requirementLevel>可选</requirementLevel>
+        <relatedSubQuestId>ZW_Accession_VillageHousing</relatedSubQuestId><relatedSubQuestLabel>查看安居之所建设要求</relatedSubQuestLabel>
+      </li>
       <li><id>zw_food_medicine</id><category>生活与医疗</category><title>口粮与药品</title>
         <text>为远行队准备自身所需的食物及必要药品。村民日常食物与宴席食物用途不同；额外供应村民食物属于自愿帮助，他们也能依靠自备干粮生活。</text><requirementLevel>建议</requirementLevel>
       </li>

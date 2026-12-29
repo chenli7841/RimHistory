@@ -196,6 +196,7 @@
   <RimHistory.Core.HistoricalEventDef>
     <defName>HE_ZhengWuGongAccession</defName>
     <label>郑武公即位</label>
+    <detailTemplateId>HED_ZhengWuGongAccession</detailTemplateId>
     <description>《史记·郑世家》记载，郑桓公死于西周之乱后，郑人拥立其子掘突为君，是为郑武公。本事件呈现郑国在王室动荡中迎立新君的场景。游戏中的日期、地点与仪式细节属于剧情演绎，并非史料所载的确切时间和仪式。</description>
     <scenarioName>先秦</scenarioName>
     <!-- 771 BC autumn, first day. This is a game-calendar date, not a source-confirmed accession date. -->
@@ -205,12 +206,17 @@
     <locationId>HR_Landmark_Zhengyi</locationId>
     <eventType>HistoricalMilestone</eventType>
     <milestoneSceneDefName>HR_ZhengWuGongAccessionScene</milestoneSceneDefName>
-    <detailBackgroundSummary>西周覆灭之际，郑桓公遇害。郑国臣民拥立其子掘突为新君，是为郑武公。</detailBackgroundSummary>
+    <detailBackgroundSummary>这是郑国在王室动荡中延续宗庙社稷的一次君位交接。</detailBackgroundSummary>
     <detailBackgroundText>公元前771年，西周王室遭遇大难，郑桓公亦在这场动乱中遇害。
 
-失去国君的郑国面临着动荡的局势。郑国臣民拥立郑桓公之子掘突继承君位，是为郑武公。
+失去国君的郑国面临动荡。郑国臣民将拥立郑桓公之子掘突继承君位，是为郑武公。
 
-在旧有秩序逐渐瓦解的时代，郑人迎来了新的国君，郑国也由此进入新的历史阶段。</detailBackgroundText>
+郑武公即位后，郑国将在危难中延续宗庙社稷，继续寻求生存与发展的道路。你可以提前前往郑邑，帮助当地村民安居，并为迎立新君的仪式作准备。</detailBackgroundText>
+    <detailBackgroundCompletedText>公元前771年，西周王室遭遇大难，郑桓公亦在这场动乱中遇害。
+
+失去国君的郑国面临动荡。郑国臣民拥立郑桓公之子掘突继承君位，是为郑武公。
+
+郑武公即位使郑国得以在危难中延续宗庙社稷，并继续寻求生存与发展的道路。你可以帮助当地村民安居，并回顾迎立新君的仪式记录。</detailBackgroundCompletedText>
     <detailHistoricalSignificance>郑武公的继位延续了郑国的统治，也成为西周末年诸侯政治变局的一部分。</detailHistoricalSignificance>
     <detailHistoricalSources>
       <li>

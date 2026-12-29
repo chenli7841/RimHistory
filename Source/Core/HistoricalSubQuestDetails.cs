@@ -80,9 +80,9 @@ namespace RimHistory.Core
             var data = new HistoricalSubQuestDisplayData
             {
                 stableId = "village_housing", title = "安居之所", optional = true,
-                shortDescription = "为郑国村民准备符合条件的住宅与睡眠位置，村民将陆续抵达并入住。",
-                background = "西周覆灭之后，郑国面临动荡的局势。一些当地村民需要新的住所。在郑武公即位之前，你可以提前前往郑邑，为他们修建住宅并准备睡眠设施。",
-                completionGuide = "在指定住宅建设区域内修建符合条件的房屋，并准备足够的有效睡眠位置。村民会按现有安置机制陆续抵达，全部目标村民入住后任务自动完成。",
+                shortDescription = "为 " + target + " 名村民提供符合条件的住宅及睡眠位置。有效容量增加后，村民会分批抵达并入住。",
+                background = "郑邑将有一批村民陆续迁入。你可以在指定住宅建设区内修建能够遮风避雨的住所，帮助他们在动荡时期安居。",
+                completionGuide = "在指定住宅建设区域内修建符合条件的房屋，并提供足够的有效睡眠位置。无需一次建完，村民会按现有安置机制逐步抵达；全部目标村民入住后任务自动完成。",
                 status = completed ? "已完成" : closed ? "已结束，未全部完成" : available
                     ? task.Status == VillageHousingSubQuestStatus.ReceivingVillagers ? "村民正在入住" : "筹备中"
                     : instance.state == HistoricalEventState.Completed ? "未激活" : "可选，尚未激活",
@@ -97,13 +97,13 @@ namespace RimHistory.Core
                     : completed || closed ? "暂无完整历史人数记录。" : null
             };
             data.requirements.Add("计划安置村民：" + target + "人。");
-            data.requirements.Add("房屋必须位于指定住宅建设区域内，并满足封闭性、门、屋顶及最小室内面积要求（至少 " + definition.minimumRoomArea + " 格）。");
+            data.requirements.Add("住宅须位于指定建设区内，具备完整墙壁、可通行的门和完整屋顶；每间房屋至少有 " + definition.minimumRoomArea + " 格室内空间。");
             if (definition.requiredRoofCoverage > 0f)
                 data.requirements.Add("屋顶覆盖率至少为 " + Mathf.RoundToInt(definition.requiredRoofCoverage * 100f) + "%。");
-            data.requirements.Add("住宅内需要可供村民使用且可抵达的睡眠位置。");
-            if (definition.requireArtificialFloor) data.requirements.Add("住宅地面必须铺设人工地板。");
+            data.requirements.Add("住宅内须有村民可用且能够抵达的睡眠位置；可用床铺或睡眠点。");
+            data.requirements.Add(definition.requireArtificialFloor ? "住宅地面必须铺设人工地板。" : "住宅不要求铺设人工地板。");
             if (definition.requireTemperatureComfort) data.requirements.Add("住宅温度必须满足现有舒适范围要求。");
-            data.requirements.Add("本任务没有固定住宅栋数要求，多人共用住宅可按有效睡眠位置计算。");
+            data.requirements.Add("不要求固定住宅栋数；多名村民可以住在同一住宅，按有效睡眠位置计数。");
             data.requirements.Add(definition.allowDoubleBeds ? "允许双人床按实际睡眠位置数计入。" : "双人床最多按一个睡眠位置计入。");
             if (definition.allowSleepingSpots) data.requirements.Add("符合条件的睡眠点也可计入有效睡眠位置。");
             if (target == 16 && definition.allowDoubleBeds)
@@ -238,10 +238,10 @@ namespace RimHistory.Core
             return y - rect.y;
         }
 
-        public static float GetSummaryHeight(float width, IReadOnlyList<HistoricalSubQuestDisplayData> items)
+        public static float GetSummaryHeight(float width, IReadOnlyList<HistoricalSubQuestDisplayData> items, bool showTitle = true)
         {
             if (items == null || items.Count == 0) return 0f;
-            float height = 30f;
+            float height = showTitle ? 30f : 0f;
             foreach (HistoricalSubQuestDisplayData item in items)
             {
                 height += 24f;
@@ -252,13 +252,17 @@ namespace RimHistory.Core
             return height;
         }
 
-        public static float DrawSummary(Rect rect, HistoricalEventInstance instance, Action<string> openSubQuest)
+        public static float DrawSummary(Rect rect, HistoricalEventInstance instance, Action<string> openSubQuest, bool showTitle = true)
         {
             List<HistoricalSubQuestDisplayData> items = HistoricalSubQuestDisplayDataProvider.ForEvent(instance);
             if (items.Count == 0) return 0f;
             float y = rect.y;
             Text.Font = GameFont.Small;
-            Widgets.Label(new Rect(rect.x, y, rect.width, 28f), "相关子任务"); y += 30f;
+            if (showTitle)
+            {
+                Widgets.Label(new Rect(rect.x, y, rect.width, 28f), "相关子任务");
+                y += 30f;
+            }
             foreach (HistoricalSubQuestDisplayData item in items)
             {
                 Widgets.Label(new Rect(rect.x, y, rect.width, 24f), item.title + " · " + item.status);
@@ -376,9 +380,9 @@ namespace RimHistory.Core
         public string SectionType => "SubQuestSummary";
         public bool CanRender(HistoricalDetailContext context, HistoricalDetailSectionConfig config) => HistoricalSubQuestDisplayDataProvider.ForEvent(context?.HistoricalEventInstance).Count > 0;
         public float GetContentHeight(float width, HistoricalDetailContext context, HistoricalDetailSectionConfig config) =>
-            HistoricalSubQuestDisplayRenderer.GetSummaryHeight(width, HistoricalSubQuestDisplayDataProvider.ForEvent(context?.HistoricalEventInstance));
+            HistoricalSubQuestDisplayRenderer.GetSummaryHeight(width, HistoricalSubQuestDisplayDataProvider.ForEvent(context?.HistoricalEventInstance), false);
         public void DrawContent(Rect rect, HistoricalDetailContext context, HistoricalDetailSectionConfig config) =>
-            HistoricalSubQuestDisplayRenderer.DrawSummary(rect, context?.HistoricalEventInstance, context?.OpenSubQuestAction);
+            HistoricalSubQuestDisplayRenderer.DrawSummary(rect, context?.HistoricalEventInstance, context?.OpenSubQuestAction, false);
     }
 
     internal sealed class SubQuestDataRenderer : IHistoricalDetailSectionRenderer

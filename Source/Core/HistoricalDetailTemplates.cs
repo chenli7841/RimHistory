@@ -41,6 +41,7 @@ namespace RimHistory.Core
         public string navigationSectionId;
         public string textKey;
         public string dataSourceKey;
+        public string groupId;
         public string actionKey;
         public List<HistoricalDetailKeyValueItem> keyValues = new List<HistoricalDetailKeyValueItem>();
         public List<HistoricalDetailActionConfig> actions = new List<HistoricalDetailActionConfig>();
@@ -514,6 +515,7 @@ namespace RimHistory.Core
             Register(new SubQuestDataRenderer("SubQuestDiagnostics"));
             Register(new SubQuestDataRenderer("SubQuestResult"));
             Register(new OnSitePreparationSectionRenderer());
+            Register(new VillageFoodSupplySectionRenderer());
             Register(new AchievementSummarySectionRenderer());
             Register(new HistoricalReportSectionRenderer());
             Register(new HistoricalDialogueLogSectionRenderer());
@@ -632,13 +634,42 @@ namespace RimHistory.Core
                 HistoricalEventDef def = context?.HistoricalEventDef;
                 List<string> parts = new List<string>();
                 string summary = def?.detailBackgroundSummary;
-                string background = def?.detailBackgroundText;
+                string background = context?.IsEventCompleted == true && !string.IsNullOrWhiteSpace(def?.detailBackgroundCompletedText)
+                    ? def.detailBackgroundCompletedText : def?.detailBackgroundText;
                 if (summary.NullOrEmpty() && background.NullOrEmpty()) background = def?.description;
                 if (!summary.NullOrEmpty()) parts.Add(summary.Trim());
                 if (!background.NullOrEmpty() && background.Trim() != summary?.Trim())
                     parts.AddRange(background.Replace("\r", string.Empty).Split(new[] { "\n\n" }, StringSplitOptions.RemoveEmptyEntries).Select(item => item.Trim()));
                 if (!string.IsNullOrWhiteSpace(def?.detailHistoricalSignificance)) parts.Add("历史意义：" + def.detailHistoricalSignificance.Trim());
                 return parts.Where(part => !part.NullOrEmpty()).ToList();
+            }
+        }
+
+        private sealed class VillageFoodSupplySectionRenderer : IHistoricalDetailSectionRenderer
+        {
+            public string SectionType => "VillageFoodSupply";
+
+            public bool CanRender(HistoricalDetailContext context, HistoricalDetailSectionConfig config) =>
+                context?.HistoricalEventInstance != null
+                && VillageHousingSubQuestService.ConfigurationFor(context.HistoricalEventInstance) != null
+                && VillageFoodSupplyService.ConfigurationFor(VillageHousingSubQuestService.ConfigurationFor(
+                    context.HistoricalEventInstance)?.villageId) != null;
+
+            public float GetContentHeight(float width, HistoricalDetailContext context, HistoricalDetailSectionConfig config) =>
+                Mathf.Max(24f, Text.CalcHeight(Content(context), width));
+
+            public void DrawContent(Rect rect, HistoricalDetailContext context, HistoricalDetailSectionConfig config) =>
+                Widgets.Label(rect, Content(context));
+
+            private static string Content(HistoricalDetailContext context)
+            {
+                HistoricalVillageHousingSubQuestDef housing = VillageHousingSubQuestService.ConfigurationFor(
+                    context?.HistoricalEventInstance);
+                VillageFoodSupplyDef food = VillageFoodSupplyService.ConfigurationFor(housing?.villageId);
+                if (food == null) return "尚未配置村民日常食物供应规则。";
+                if (!context.HasHistoricalMap)
+                    return "抵达郑邑并生成局部地图后，可将符合供应规则的食物放入指定区域。村民会按饥饿程度取食；额外供食为自愿帮助，不影响入住或子任务完成，他们也能依靠自备干粮生活。";
+                return VillageFoodSupplyService.Describe(context.HistoricalMap, housing.villageId);
             }
         }
 
@@ -1182,6 +1213,50 @@ namespace RimHistory.Core
                 else { invalid++; Log.Warning("[RimHistory] Invalid HED template '" + template.defName + "': " + reason); }
             }
             Log.Message("[RimHistory] HED templates validated. valid=" + valid + ", invalid=" + invalid);
+        }
+
+        [DebugAction("RimHistory", "Validate Zheng accession HED bindings")]
+        public static void ValidateZhengAccessionBindings()
+        {
+            const string eventId = "HE_ZhengWuGongAccession";
+            HistoricalEventDef eventDef = DefDatabase<HistoricalEventDef>.GetNamedSilentFail(eventId);
+            HistoricalDetailTemplateDef template = eventDef?.detailTemplateId.NullOrEmpty() == false
+                ? DefDatabase<HistoricalDetailTemplateDef>.GetNamedSilentFail(eventDef.detailTemplateId) : null;
+            HistoricalVillageHousingSubQuestDef housing = DefDatabase<HistoricalVillageHousingSubQuestDef>.GetNamedSilentFail(
+                "ZW_Accession_VillageHousing");
+            HistoricalDetailTemplateDef housingTemplate = housing?.detailTemplateId.NullOrEmpty() == false
+                ? DefDatabase<HistoricalDetailTemplateDef>.GetNamedSilentFail(housing.detailTemplateId) : null;
+            HistoricalPreparationDisplayDef preparation = DefDatabase<HistoricalPreparationDisplayDef>.AllDefsListForReading
+                .FirstOrDefault(def => def?.eventId == eventId);
+            HistoricalAchievementPresentationDef achievements = DefDatabase<HistoricalAchievementPresentationDef>.AllDefsListForReading
+                .FirstOrDefault(def => def?.eventId == eventId);
+            HistoricalEventInstance instance = HistoricalEventManager.Current?.EventsForCurrentScenario?
+                .FirstOrDefault(item => item?.eventId == eventId);
+            HistoricalDetailContext context = HistoricalDetailContext.ForEvent(instance);
+            HistoricalAccessionSceneDef scene = eventDef?.milestoneSceneDefName.NullOrEmpty() == false
+                ? DefDatabase<HistoricalAccessionSceneDef>.GetNamedSilentFail(eventDef.milestoneSceneDefName) : null;
+            bool mainValid = HistoricalDetailTemplateRenderer.ValidateTemplate(template, out string mainError);
+            bool housingValid = HistoricalDetailTemplateRenderer.ValidateTemplate(housingTemplate, out string housingError);
+            string markers = scene == null ? "scene=missing" : string.Join(", ", new[]
+            {
+                scene.eventAreaMarkerId, scene.observationAreaMarkerId, scene.mainPositionMarkerId,
+                scene.hostPositionMarkerId, scene.officialPositionsMarkerId, scene.guardPositionsMarkerId,
+                scene.crowdAreaMarkerId, scene.entrancePositionMarkerId, scene.exitPositionMarkerId,
+                scene.assemblyPositionMarkerId, "zw_accession_seating_area", "zw_accession_feast_area",
+                "zw_accession_feast_food_area", "zw_village_food_supply_area"
+            }.Where(id => !id.NullOrEmpty()).Distinct());
+            Log.Message("[RimHistory][HED-009] event=" + (eventDef?.defName ?? "missing")
+                + ", mainTemplate=" + (template?.templateId ?? "missing") + ", mainValid=" + mainValid
+                + (mainValid ? string.Empty : ", mainError=" + mainError)
+                + ", housing=" + (housing?.defName ?? "missing") + ", target=" + (housing?.targetPopulation.ToString() ?? "n/a")
+                + ", roomArea=" + (housing?.minimumRoomArea.ToString() ?? "n/a")
+                + ", housingTemplate=" + (housingTemplate?.templateId ?? "missing") + ", housingValid=" + housingValid
+                + (housingValid ? string.Empty : ", housingError=" + housingError)
+                + ", witnessRadius=" + (scene?.witnessRadius.ToString() ?? "n/a")
+                + ", guide=" + (DefDatabase<HistoricalEventGuideDef>.AllDefsListForReading.Any(def => def?.eventId == eventId))
+                + ", preparationGroups=" + (preparation == null ? "missing" : string.Join(",", preparation.groups.Where(group => group != null).Select(group => group.id)))
+                + ", achievements=" + (achievements?.achievements?.Count.ToString() ?? "missing")
+                + ", mapLoaded=" + context.HasHistoricalMap + ", markers=" + markers);
         }
 
         [DebugAction("RimHistory", "Print registered historical detail sections")]
