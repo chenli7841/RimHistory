@@ -553,6 +553,14 @@ namespace RimHistory.Core.DynamicPopulation
         public int FirstArrivalHistoricalDate;
         public bool StarvationProtectionInitialized;
         public int NextVillageActivityTick;
+        // VLS schedule offsets are saved per resident so reloads do not reshuffle their routine.
+        public int MorningOffsetMinutes;
+        public int ActivityOffsetMinutes;
+        public int GatheringOffsetMinutes;
+        public int SleepOffsetMinutes;
+        public bool VillageScheduleOffsetsInitialized;
+        public int WeatherShelterUntilTick;
+        public int NextVillageBoundaryCheckTick;
 
         public void ExposeData()
         {
@@ -589,6 +597,13 @@ namespace RimHistory.Core.DynamicPopulation
             Scribe_Values.Look(ref FirstArrivalHistoricalDate, "firstArrivalHistoricalDate", 0);
             Scribe_Values.Look(ref StarvationProtectionInitialized, "starvationProtectionInitialized", false);
             Scribe_Values.Look(ref NextVillageActivityTick, "nextVillageActivityTick", 0);
+            Scribe_Values.Look(ref MorningOffsetMinutes, "vlsMorningOffsetMinutes", 0);
+            Scribe_Values.Look(ref ActivityOffsetMinutes, "vlsActivityOffsetMinutes", 0);
+            Scribe_Values.Look(ref GatheringOffsetMinutes, "vlsGatheringOffsetMinutes", 0);
+            Scribe_Values.Look(ref SleepOffsetMinutes, "vlsSleepOffsetMinutes", 0);
+            Scribe_Values.Look(ref VillageScheduleOffsetsInitialized, "vlsScheduleOffsetsInitialized", false);
+            Scribe_Values.Look(ref WeatherShelterUntilTick, "vlsWeatherShelterUntilTick", 0);
+            Scribe_Values.Look(ref NextVillageBoundaryCheckTick, "vlsNextBoundaryCheckTick", 0);
             Scribe_Values.Look(ref BiologicalAge, "biologicalAge", 0f);
             if (Scribe.mode == LoadSaveMode.PostLoadInit && HasEverCompletedArrival)
             {

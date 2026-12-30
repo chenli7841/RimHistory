@@ -9,14 +9,23 @@
     <defName>HRW_CivilianDailySchedule</defName>
     <label>民间居民日程</label>
     <wakeHour>6</wakeHour>
-    <workHour>7</workHour>
-    <lunchHour>12</lunchHour>
-    <afternoonWorkHour>13</afternoonWorkHour>
-    <dinnerHour>17</dinnerHour>
-    <leisureHour>18</leisureHour>
-    <homeHour>21</homeHour>
-    <sleepHour>22</sleepHour>
+    <morningActivityStartHour>8</morningActivityStartHour>
+    <middayRestStartHour>12</middayRestStartHour>
+    <afternoonActivityStartHour>13</afternoonActivityStartHour>
+    <eveningGatheringStartHour>18</eveningGatheringStartHour>
+    <eveningGatheringEndHour>21</eveningGatheringEndHour>
+    <returnHomeEndHour>22</returnHomeEndHour>
+    <sleepStartHour>22</sleepStartHour>
+    <maximumPersonalOffsetMinutes>30</maximumPersonalOffsetMinutes>
     <workDuration>2500</workDuration>
+    <activityCheckInterval>300</activityCheckInterval>
+    <weatherCheckInterval>300</weatherCheckInterval>
+    <shelterMinimumDurationTicks>1250</shelterMinimumDurationTicks>
+    <weatherRecoveryDelayTicks>3750</weatherRecoveryDelayTicks>
+    <rainShelterThreshold>0.10</rainShelterThreshold>
+    <heavyRainThreshold>0.45</heavyRainThreshold>
+    <snowShelterThreshold>0.05</snowShelterThreshold>
+    <temperatureMargin>3</temperatureMargin>
     <combatAlertRadius>35</combatAlertRadius>
     <combatEmergencyRadius>20</combatEmergencyRadius>
     <fireAlertRadius>12</fireAlertRadius>

@@ -12,14 +12,23 @@ namespace RimHistory.Core.DynamicPopulation
     public sealed class CivilianScheduleDef : Def
     {
         public int wakeHour = 6;
-        public int workHour = 7;
-        public int lunchHour = 12;
-        public int afternoonWorkHour = 13;
-        public int dinnerHour = 17;
-        public int leisureHour = 18;
-        public int homeHour = 21;
-        public int sleepHour = 22;
+        public int morningActivityStartHour = 8;
+        public int middayRestStartHour = 12;
+        public int afternoonActivityStartHour = 13;
+        public int eveningGatheringStartHour = 18;
+        public int eveningGatheringEndHour = 21;
+        public int returnHomeEndHour = 22;
+        public int sleepStartHour = 22;
+        public int maximumPersonalOffsetMinutes = 30;
         public int workDuration = 2500;
+        public int activityCheckInterval = 300;
+        public int weatherCheckInterval = 300;
+        public int shelterMinimumDurationTicks = 1250;
+        public int weatherRecoveryDelayTicks = 3750;
+        public float rainShelterThreshold = 0.10f;
+        public float heavyRainThreshold = 0.45f;
+        public float snowShelterThreshold = 0.05f;
+        public float temperatureMargin = 3f;
         public int combatAlertRadius = 35;
         public int combatEmergencyRadius = 20;
         public int fireAlertRadius = 12;
@@ -28,14 +37,22 @@ namespace RimHistory.Core.DynamicPopulation
         public override IEnumerable<string> ConfigErrors()
         {
             foreach (string error in base.ConfigErrors()) yield return error;
-            if (wakeHour < 0 || sleepHour > 24 || wakeHour >= workHour || workHour >= lunchHour
-                || lunchHour >= afternoonWorkHour || afternoonWorkHour >= dinnerHour
-                || dinnerHour >= leisureHour || leisureHour >= homeHour || homeHour >= sleepHour
-                || workDuration < 60)
-                yield return "Hours must be ascending within 0–24 and workDuration must be at least 60 ticks.";
+            if (wakeHour < 0 || sleepStartHour > 24 || wakeHour >= morningActivityStartHour
+                || morningActivityStartHour >= middayRestStartHour || middayRestStartHour >= afternoonActivityStartHour
+                || afternoonActivityStartHour >= eveningGatheringStartHour
+                || eveningGatheringStartHour >= eveningGatheringEndHour
+                || eveningGatheringEndHour > returnHomeEndHour || returnHomeEndHour > sleepStartHour
+                || workDuration < 60 || maximumPersonalOffsetMinutes < 0)
+                yield return "Village schedule hours must be ascending within 0–24 and workDuration must be at least 60 ticks.";
             if (combatEmergencyRadius < 1 || fireEmergencyRadius < 1
                 || combatAlertRadius < combatEmergencyRadius || fireAlertRadius < fireEmergencyRadius)
                 yield return "Alert radii must be greater than or equal to positive emergency radii.";
+            if (activityCheckInterval < 60 || weatherCheckInterval < 60 || shelterMinimumDurationTicks < 0
+                || weatherRecoveryDelayTicks < shelterMinimumDurationTicks
+                || rainShelterThreshold < 0f || rainShelterThreshold > 1f
+                || heavyRainThreshold < rainShelterThreshold || heavyRainThreshold > 1f
+                || snowShelterThreshold < 0f || snowShelterThreshold > 1f || temperatureMargin < 0f)
+                yield return "Weather thresholds and village activity intervals are invalid.";
         }
     }
 
@@ -47,9 +64,126 @@ namespace RimHistory.Core.DynamicPopulation
 
     internal enum CivilianDanger { Safe, Alert, Emergency }
 
+    public enum VillageLifePhase { Morning, MorningActivity, MiddayRest, AfternoonActivity, EveningGathering, ReturnHome, NightSleep }
+    public enum VillageLifeWeatherState { Clear, ReduceOutdoorActivity, SeekIndoorShelter, Emergency }
+    public enum VillageResidentActivityState { Arriving, Idle, WalkingOutdoors, RestingIndoors, Gathering, ReturningHome, Sleeping, SeekingShelter, AwaitingRehousing, ReceivingMedicalCare, HistoricalEventControlled, EmergencyResponse }
+
+    public sealed class VillageLifeContext
+    {
+        public Pawn Pawn { get; internal set; }
+        public CivilianResidentRecord Resident { get; internal set; }
+        public VillageConstructionProject Project { get; internal set; }
+        public string ResidentId => Resident?.ResidentId;
+        public string VillageId => Resident?.SettlementId;
+        public Map CurrentMap => Pawn?.Map;
+        public Job CurrentJob => Pawn?.CurJob;
+        public VillageLifePhase Phase { get; internal set; }
+        public VillageLifeWeatherState Weather { get; internal set; }
+        public VillageResidentActivityState CurrentActivity { get; internal set; }
+        public int GameTick { get; internal set; }
+        public float LocalHour { get; internal set; }
+        public float RestLevel => Pawn?.needs?.rest?.CurLevelPercentage ?? 1f;
+        public float FoodLevel => Pawn?.needs?.food?.CurLevelPercentage ?? 1f;
+        public bool IsInsideActivityArea { get; internal set; }
+        public bool IsInsideRoofedArea { get; internal set; }
+        public bool IsHistoricalEventControlled { get; internal set; }
+        public string AssignedResidentialAreaId => Resident?.AssignedResidentialAreaId;
+        public string AssignedBedFacilityId => Resident?.BedFacilityId;
+        public string BoundaryExceptionReason { get; private set; }
+        public bool MayLeaveActivityArea => !string.IsNullOrWhiteSpace(BoundaryExceptionReason);
+        public void RequestBoundaryException(string reason)
+        {
+            if (!string.IsNullOrWhiteSpace(reason)) BoundaryExceptionReason = reason;
+        }
+    }
+
+    /// <summary>Extension point for later VLS modules. Providers should only return a job when they own this behavior.</summary>
+    public interface IVillageLifeBehaviorProvider
+    {
+        int Priority { get; }
+        bool TryCreateJob(VillageLifeContext context, out Job job);
+    }
+
+    public enum VillageLifeEventKind { ActivityStarted, ActivityCompleted, EnteredCommunalHall, StartedSleeping, WeatherShelterEntered }
+    public sealed class VillageLifeEventArgs : EventArgs
+    {
+        public Pawn Pawn { get; internal set; }
+        public CivilianResidentRecord Resident { get; internal set; }
+        public VillageLifeEventKind Kind { get; internal set; }
+        public VillageLifePhase Phase { get; internal set; }
+        public int Tick { get; internal set; }
+    }
+
+    public static class VillageLifeBehaviorRegistry
+    {
+        private static readonly List<IVillageLifeBehaviorProvider> providers = new List<IVillageLifeBehaviorProvider>();
+        public static event EventHandler<VillageLifeEventArgs> EventRaised;
+        public static void Register(IVillageLifeBehaviorProvider provider)
+        {
+            if (provider != null && !providers.Contains(provider)) providers.Add(provider);
+            providers.Sort((a, b) => b.Priority.CompareTo(a.Priority));
+        }
+        public static void Unregister(IVillageLifeBehaviorProvider provider) => providers.Remove(provider);
+        public static void Publish(Pawn pawn, VillageLifeEventKind kind)
+        {
+            if (CivilianResidentIdentity.TryGetResidentRecord(pawn, out CivilianResidentRecord resident))
+                Raise(pawn, resident, kind, CivilianLife.CurrentPhase(pawn, resident));
+        }
+        internal static bool TryCreateJob(VillageLifeContext context, out Job job)
+        {
+            foreach (IVillageLifeBehaviorProvider provider in providers.ToArray())
+            {
+                try
+                {
+                    if (!provider.TryCreateJob(context, out job) || job == null) continue;
+                }
+                catch (Exception exception)
+                {
+                    string providerName = provider.GetType().FullName ?? provider.GetType().Name;
+                    Log.ErrorOnce("[RimHistory][VLS] Behavior provider " + providerName + " failed: " + exception,
+                        providerName.GetHashCode());
+                    job = null;
+                    continue;
+                }
+                if (context.MayLeaveActivityArea || CivilianLife.IsInsideActivityArea(context.Pawn,
+                    context.Project, job.targetA.Cell)) return true;
+                job = null;
+            }
+            job = null;
+            return false;
+        }
+        public static List<Pawn> GetCurrentGatheringParticipants(Map map, string villageId)
+        {
+            VillageConstructionProject project = VillageConstructionService.GetProject(map);
+            if (map == null || project == null || project.VillageId != villageId) return new List<Pawn>();
+            HashSet<IntVec3> hall = new HashSet<IntVec3>(HistoricalVillageBlueprintService.GetAreas(project, map, "CommunalHall"));
+            return CivilianResidentGenerator.GetSpawnedResidents(map, villageId).Where(pawn => pawn != null
+                && pawn.Spawned && !pawn.Downed && !pawn.Dead && pawn.CarriedBy == null && hall.Contains(pawn.Position)
+                && !HistoricalCinematicManager.IsControlled(pawn) && !HistoricalCeremonySeatingService.IsControlled(pawn)
+                && !HealthAIUtility.ShouldSeekMedicalRest(pawn)
+                && CivilianResidentIdentity.TryGetResidentRecord(pawn, out CivilianResidentRecord resident)
+                && resident.HasEverCompletedArrival && resident.CivilianDiseaseDefName == null
+                && CivilianLife.CurrentPhase(pawn, resident) == VillageLifePhase.EveningGathering).ToList();
+        }
+        internal static void Raise(Pawn pawn, CivilianResidentRecord resident, VillageLifeEventKind kind, VillageLifePhase phase)
+        {
+            try
+            {
+                EventRaised?.Invoke(null, new VillageLifeEventArgs { Pawn = pawn, Resident = resident, Kind = kind,
+                    Phase = phase, Tick = Find.TickManager?.TicksGame ?? 0 });
+            }
+            catch (Exception exception)
+            {
+                Log.ErrorOnce("[RimHistory][VLS] A life-event listener failed: " + exception,
+                    Gen.HashCombineInt((int)kind, 0x51A7));
+            }
+        }
+    }
+
     internal static class CivilianLife
     {
         private static readonly ConditionalWeakTable<Map, DangerCache> cache = new ConditionalWeakTable<Map, DangerCache>();
+        private static readonly ConditionalWeakTable<Map, ActivityBoundaryCache> boundaryCaches = new ConditionalWeakTable<Map, ActivityBoundaryCache>();
         private static CivilianScheduleDef Schedule =>
             DefDatabase<CivilianScheduleDef>.GetNamedSilentFail("HRW_CivilianDailySchedule");
         private static readonly string[] ActivityLabels =
@@ -63,6 +197,14 @@ namespace RimHistory.Core.DynamicPopulation
             public int RefreshAt;
             public readonly List<IntVec3> Enemies = new List<IntVec3>();
             public readonly List<IntVec3> Fires = new List<IntVec3>();
+        }
+
+        private sealed class ActivityBoundaryCache
+        {
+            public int RefreshAt;
+            public string VillageId;
+            public bool Initialized;
+            public readonly HashSet<IntVec3> Cells = new HashSet<IntVec3>();
         }
 
         internal static string Describe(Pawn pawn)
@@ -138,59 +280,105 @@ namespace RimHistory.Core.DynamicPopulation
         {
             Map map = pawn.Map;
             int now = Find.TickManager.TicksGame;
+            if (resident.WeatherShelterUntilTick > now + 5000) resident.WeatherShelterUntilTick = 0;
+            if (resident.NextVillageBoundaryCheckTick > now + 5000) resident.NextVillageBoundaryCheckTick = 0;
+            if (resident.NextVillageActivityTick > now + 5000) resident.NextVillageActivityTick = 0;
             var settings = RimHistoryMod.CurrentSettings;
+            VillageConstructionProject project = VillageConstructionService.GetProject(map);
             CivilianDanger danger = DangerAt(map, pawn.Position);
             if (danger == CivilianDanger.Emergency) MarkEmergency(pawn);
             if (danger == CivilianDanger.Emergency
                 || (settings?.EnableCivilianDangerResponse != false && now < resident.DangerRecoveryUntil))
-                return Shelter(pawn);
+                return Shelter(pawn, resident);
 
             if (HealthAIUtility.ShouldSeekMedicalRest(pawn)) return AtBed(pawn, CivilianActivity.SickRest, 1200);
             if (resident.CivilianDiseaseDefName != null) return AtBed(pawn, CivilianActivity.SickRest, 1200);
             Job foodJob = VillageFoodSupplyService.TryCreateIngestJob(pawn, resident);
             if (foodJob != null) return foodJob;
+            if (!resident.HasEverCompletedArrival) return Make(CivilianActivity.Resting, pawn.Position, 300);
+            if (project != null && !project.Enabled) return Make(CivilianActivity.Resting, pawn.Position, 300);
             if (pawn.needs?.rest?.CurLevelPercentage < 0.18f) return AtBed(pawn, CivilianActivity.Sleeping, 1500);
-
-            if (!CivilianResidentIdentity.IsInsideOwnSettlement(pawn, pawn.Position))
-                return Near(pawn, CivilianActivity.ReturningHome, 180);
             if (settings?.EnableCivilianDailyLife == false)
                 return Make(CivilianActivity.Resting, pawn.Position, 300);
 
             var schedule = Schedule;
             if (schedule == null) return Make(CivilianActivity.Resting, pawn.Position, 300);
-            float hour = (GenLocalDate.HourFloat(map) + 24f + ((int)((uint)resident.AppearanceSeed % 61) - 30) / 60f) % 24f;
-            if (hour < schedule.wakeHour || hour >= schedule.sleepHour) return AtBed(pawn, CivilianActivity.Sleeping, 1500);
-            if (hour < schedule.workHour || (hour >= schedule.lunchHour && hour < schedule.afternoonWorkHour)
-                || (hour >= schedule.dinnerHour && hour < schedule.leisureHour))
-                return Make(CivilianActivity.Resting, pawn.Position, 360);
-            if (hour >= schedule.homeHour) return AtBed(pawn, CivilianActivity.Resting, 600);
+            EnsureScheduleOffsets(resident, schedule);
+            float hour = GenLocalDate.HourFloat(map);
+            VillageLifePhase phase = GetPhase(hour, resident, schedule);
+            VillageLifeWeatherState weather = GetWeatherState(pawn, schedule);
+            if (weather == VillageLifeWeatherState.SeekIndoorShelter || weather == VillageLifeWeatherState.Emergency)
+            {
+                Job shelter = AtSafeIndoorCell(pawn, resident, CivilianActivity.Sheltering, 360);
+                if (shelter != null)
+                {
+                    resident.WeatherShelterUntilTick = now + Math.Max(schedule.shelterMinimumDurationTicks,
+                        schedule.weatherRecoveryDelayTicks);
+                    return shelter;
+                }
+                Job safest = FindActivityCellJob(pawn, resident, CivilianActivity.Sheltering, 180);
+                return safest ?? Make(CivilianActivity.Sheltering, pawn.Position, 180);
+            }
+            else if (now < resident.WeatherShelterUntilTick)
+            {
+                // Hysteresis after rain or temperature extremes prevents residents from repeatedly crossing doors.
+                Job indoor = AtSafeIndoorCell(pawn, resident, CivilianActivity.Resting, 300);
+                if (indoor != null) return indoor;
+            }
+
+            if (!IsInsideActivityArea(pawn, project, pawn.Position))
+            {
+                Job returnJob = FindActivityCellJob(pawn, resident, CivilianActivity.ReturningHome, 240);
+                return returnJob ?? Make(CivilianActivity.ReturningHome, pawn.Position, 240);
+            }
+
+            var context = new VillageLifeContext { Pawn = pawn, Resident = resident, Project = project,
+                Phase = phase, Weather = weather, GameTick = now, LocalHour = hour,
+                IsInsideActivityArea = IsInsideActivityArea(pawn, project, pawn.Position),
+                IsInsideRoofedArea = pawn.Map.roofGrid.Roofed(pawn.Position),
+                IsHistoricalEventControlled = HistoricalCinematicManager.IsControlled(pawn)
+                    || HistoricalCeremonySeatingService.IsControlled(pawn),
+                CurrentActivity = CurrentActivityState(pawn, resident) };
+            if (VillageLifeBehaviorRegistry.TryCreateJob(context, out Job providerJob)) return providerJob;
+
+            if (phase == VillageLifePhase.NightSleep)
+            {
+                SettlementFacilityRecord assignedBed = CivilianResidentGenerator.GetAssignedBed(pawn);
+                Job sleep = assignedBed == null ? null : UseFacility(pawn, assignedBed, CivilianActivity.Sleeping, 1500);
+                return sleep ?? AtSafeIndoorCell(pawn, resident, CivilianActivity.Resting, 900)
+                    ?? Make(CivilianActivity.Resting, pawn.Position, 300);
+            }
+            if (phase == VillageLifePhase.ReturnHome)
+            {
+                Job home = AtSafeIndoorCell(pawn, resident, CivilianActivity.Resting, 600);
+                return home ?? FindActivityCellJob(pawn, resident, CivilianActivity.ReturningHome, 240)
+                    ?? Make(CivilianActivity.Resting, pawn.Position, 300);
+            }
+            if (phase == VillageLifePhase.EveningGathering)
+            {
+                Job gathering = VillageActivityCoordinator.TryCreateCommunalGatheringJob(pawn, resident, 600);
+                return gathering ?? AtSafeIndoorCell(pawn, resident, CivilianActivity.Socializing, 420)
+                    ?? FindActivityCellJob(pawn, resident, CivilianActivity.Socializing, 360)
+                    ?? Make(CivilianActivity.Resting, pawn.Position, 300);
+            }
+            if (phase == VillageLifePhase.Morning || phase == VillageLifePhase.MiddayRest)
+                return AtSafeIndoorCell(pawn, resident, CivilianActivity.Resting, 420)
+                    ?? FindActivityCellJob(pawn, resident, CivilianActivity.Resting, 360)
+                    ?? Make(CivilianActivity.Resting, pawn.Position, 300);
 
             string role = CivilianResidentGenerator.GetResidentRole(pawn)?.activityProfile;
-            bool leisure = hour >= schedule.leisureHour;
-            bool poorWeather = settings?.EnableCivilianWeatherBehavior != false
-                && (map.weatherManager.RainRate > 0.1f || map.weatherManager.SnowRate > 0.1f
-                    || pawn.AmbientTemperature < -10f || pawn.AmbientTemperature > 36f);
-            if (danger == CivilianDanger.Alert || poorWeather) return AtBed(pawn, CivilianActivity.Resting, 600);
             if (resident.NextVillageActivityTick <= 0)
                 resident.NextVillageActivityTick = now + (int)((uint)resident.AppearanceSeed % 1100);
             if (now < resident.NextVillageActivityTick)
-                return Near(pawn, CivilianActivity.Resting, 360);
-            if (leisure)
-            {
-                Job chess = TryCreatePublicChessJob(pawn, resident);
-                if (chess != null)
-                {
-                    resident.NextVillageActivityTick = now + 4000 + (int)((uint)resident.AppearanceSeed % 900);
-                    return chess;
-                }
-            }
+                return FindActivityCellJob(pawn, resident, CivilianActivity.Resting, 360)
+                    ?? Make(CivilianActivity.Resting, pawn.Position, 300);
             if (role == "Child") return AtVillageActivity(pawn, resident, "Public", CivilianActivity.Playing, 540)
                 ?? AtFacility(pawn, CivilianActivity.Playing, SettlementFacilityType.RecreationSpot, 540)
-                ?? Near(pawn, CivilianActivity.Playing, 420);
-            if (role == "Elder" && !leisure)
+                ?? FindActivityCellJob(pawn, resident, CivilianActivity.Playing, 420);
+            if (role == "Elder")
                 return AtFacility(pawn, CivilianActivity.Resting, SettlementFacilityType.RestSpot, 800)
-                    ?? AtBed(pawn, CivilianActivity.Resting, 600);
-            if (!leisure)
+                    ?? AtSafeIndoorCell(pawn, resident, CivilianActivity.Resting, 600);
+            if (phase == VillageLifePhase.MorningActivity || phase == VillageLifePhase.AfternoonActivity)
             {
                 Job work = null;
                 if (role == "Farmer") work = AtVillageActivity(pawn, resident, "Farm", CivilianActivity.Farming, schedule.workDuration)
@@ -209,10 +397,9 @@ namespace RimHistory.Core.DynamicPopulation
                 }
             }
 
-            if ((leisure || role != "Child") && Rand.Chance(leisure ? 0.58f : 0.28f))
+            if (Rand.Chance(weather == VillageLifeWeatherState.ReduceOutdoorActivity ? 0.15f : 0.35f))
             {
-                Job publicActivity = AtVillageActivity(pawn, resident, "Public",
-                    leisure ? CivilianActivity.Socializing : CivilianActivity.Walking, leisure ? 600 : 360);
+                Job publicActivity = AtVillageActivity(pawn, resident, "Public", CivilianActivity.Walking, 360);
                 if (publicActivity != null)
                 {
                     resident.NextVillageActivityTick = now + Rand.RangeInclusive(800, 2600)
@@ -227,10 +414,200 @@ namespace RimHistory.Core.DynamicPopulation
                         && other.CurJob?.GetCachedDriver(other) is JobDriver_CivilianActivity
                         && (other.CurJob.count == (int)CivilianActivity.Resting || other.CurJob.count == (int)CivilianActivity.Walking)))
                 return AtFacility(pawn, CivilianActivity.Socializing, SettlementFacilityType.SocialSpot, 600)
-                    ?? Near(pawn, CivilianActivity.Walking, 420);
+                    ?? FindActivityCellJob(pawn, resident, CivilianActivity.Walking, 420);
             resident.NextVillageActivityTick = now + Rand.RangeInclusive(650, 1800)
                 + (int)((uint)resident.AppearanceSeed % 500);
-            return Near(pawn, CivilianActivity.Walking, 420);
+            return FindActivityCellJob(pawn, resident, CivilianActivity.Walking, 420)
+                ?? Make(CivilianActivity.Resting, pawn.Position, 300);
+        }
+
+        private static void EnsureScheduleOffsets(CivilianResidentRecord resident, CivilianScheduleDef schedule)
+        {
+            if (resident.VillageScheduleOffsetsInitialized) return;
+            int range = Math.Max(0, schedule.maximumPersonalOffsetMinutes);
+            int seed = resident.AppearanceSeed;
+            resident.MorningOffsetMinutes = PositiveOffset(seed, range, 0x13579);
+            resident.ActivityOffsetMinutes = Offset(seed, Math.Min(15, range), 0x2468A);
+            resident.GatheringOffsetMinutes = PositiveOffset(seed, range, 0x3579B);
+            resident.SleepOffsetMinutes = 0;
+            resident.VillageScheduleOffsetsInitialized = true;
+        }
+
+        private static int Offset(int seed, int range, int salt) => range <= 0 ? 0
+            : (int)((uint)(seed ^ salt) % (uint)(range * 2 + 1)) - range;
+        private static int PositiveOffset(int seed, int range, int salt) => range <= 0 ? 0
+            : (int)((uint)(seed ^ salt) % (uint)(range + 1));
+
+        private static VillageLifePhase GetPhase(float hour, CivilianResidentRecord resident, CivilianScheduleDef schedule)
+        {
+            float morningStart = (schedule.wakeHour + resident.MorningOffsetMinutes / 60f + 24f) % 24f;
+            float morningEnd = (schedule.morningActivityStartHour + resident.MorningOffsetMinutes / 60f + 24f) % 24f;
+            float midday = (schedule.middayRestStartHour + resident.ActivityOffsetMinutes / 60f + 24f) % 24f;
+            float afternoon = (schedule.afternoonActivityStartHour + resident.ActivityOffsetMinutes / 60f + 24f) % 24f;
+            float gathering = (schedule.eveningGatheringStartHour + resident.GatheringOffsetMinutes / 60f + 24f) % 24f;
+            float gatheringEnd = (schedule.eveningGatheringEndHour + resident.GatheringOffsetMinutes / 60f + 24f) % 24f;
+            float sleep = (schedule.sleepStartHour + resident.SleepOffsetMinutes / 60f + 24f) % 24f;
+            if (hour < morningStart || hour >= sleep) return VillageLifePhase.NightSleep;
+            if (hour < morningEnd) return VillageLifePhase.Morning;
+            if (hour < midday) return VillageLifePhase.MorningActivity;
+            if (hour < afternoon) return VillageLifePhase.MiddayRest;
+            if (hour < gathering) return VillageLifePhase.AfternoonActivity;
+            if (hour < gatheringEnd) return VillageLifePhase.EveningGathering;
+            if (hour < sleep) return VillageLifePhase.ReturnHome;
+            return VillageLifePhase.NightSleep;
+        }
+
+        internal static VillageLifePhase CurrentPhase(Pawn pawn, CivilianResidentRecord resident)
+        {
+            CivilianScheduleDef schedule = Schedule;
+            if (pawn?.Map == null || resident == null || schedule == null) return VillageLifePhase.MorningActivity;
+            EnsureScheduleOffsets(resident, schedule);
+            return GetPhase(GenLocalDate.HourFloat(pawn.Map), resident, schedule);
+        }
+
+        internal static bool ShouldSeekIndoorShelter(Pawn pawn)
+        {
+            if (Schedule == null) return false;
+            VillageLifeWeatherState state = GetWeatherState(pawn, Schedule);
+            return state == VillageLifeWeatherState.SeekIndoorShelter || state == VillageLifeWeatherState.Emergency;
+        }
+
+        private static VillageResidentActivityState CurrentActivityState(Pawn pawn, CivilianResidentRecord resident)
+        {
+            if (resident?.ArrivalInProgress == true) return VillageResidentActivityState.Arriving;
+            if (resident?.HousingState == HistoricalResidentHousingState.AwaitingReassignment)
+                return VillageResidentActivityState.AwaitingRehousing;
+            if (pawn?.Downed == true || DangerAt(pawn.Map, pawn.Position) == CivilianDanger.Emergency)
+                return VillageResidentActivityState.EmergencyResponse;
+            if (HistoricalCinematicManager.IsControlled(pawn) || HistoricalCeremonySeatingService.IsControlled(pawn))
+                return VillageResidentActivityState.HistoricalEventControlled;
+            if (HealthAIUtility.ShouldSeekMedicalRest(pawn) || resident?.CivilianDiseaseDefName != null)
+                return VillageResidentActivityState.ReceivingMedicalCare;
+            if (pawn?.CurJob?.GetCachedDriver(pawn) is JobDriver_CivilianActivity)
+            {
+                switch ((CivilianActivity)pawn.CurJob.count)
+                {
+                    case CivilianActivity.Sleeping: return VillageResidentActivityState.Sleeping;
+                    case CivilianActivity.Sheltering: return VillageResidentActivityState.SeekingShelter;
+                    case CivilianActivity.ReturningHome: return VillageResidentActivityState.ReturningHome;
+                    case CivilianActivity.Socializing:
+                        VillageConstructionProject project = VillageConstructionService.GetProject(pawn.Map);
+                        return project != null && HistoricalVillageBlueprintService.IsCellInArea(project, pawn.Map,
+                            pawn.CurJob.targetA.Cell, "CommunalHall")
+                            ? VillageResidentActivityState.Gathering : VillageResidentActivityState.RestingIndoors;
+                    case CivilianActivity.Walking: return VillageResidentActivityState.WalkingOutdoors;
+                    default: return pawn.Map.roofGrid.Roofed(pawn.Position)
+                        ? VillageResidentActivityState.RestingIndoors : VillageResidentActivityState.Idle;
+                }
+            }
+            return VillageResidentActivityState.Idle;
+        }
+
+        private static VillageLifeWeatherState GetWeatherState(Pawn pawn, CivilianScheduleDef schedule)
+        {
+            if (RimHistoryMod.CurrentSettings?.EnableCivilianWeatherBehavior == false || pawn?.Map == null)
+                return VillageLifeWeatherState.Clear;
+            float temperature = pawn.AmbientTemperature;
+            float minimum = pawn.GetStatValue(StatDefOf.ComfyTemperatureMin);
+            float maximum = pawn.GetStatValue(StatDefOf.ComfyTemperatureMax);
+            bool uncomfortable = temperature < minimum + schedule.temperatureMargin || temperature > maximum - schedule.temperatureMargin;
+            float rain = pawn.Map.weatherManager?.RainRate ?? 0f;
+            float snow = pawn.Map.weatherManager?.SnowRate ?? 0f;
+            if (uncomfortable || snow >= schedule.snowShelterThreshold || rain >= schedule.heavyRainThreshold)
+                return VillageLifeWeatherState.SeekIndoorShelter;
+            if (rain >= schedule.rainShelterThreshold) return VillageLifeWeatherState.ReduceOutdoorActivity;
+            return VillageLifeWeatherState.Clear;
+        }
+
+        internal static bool IsInsideActivityArea(Pawn pawn, VillageConstructionProject project, IntVec3 cell) =>
+            project?.StandardBlueprintRegistered == true
+                ? GetActivityCells(pawn.Map, project).Contains(cell)
+                : CivilianResidentIdentity.IsInsideOwnSettlement(pawn, cell);
+
+        private static HashSet<IntVec3> GetActivityCells(Map map, VillageConstructionProject project)
+        {
+            ActivityBoundaryCache boundary = boundaryCaches.GetOrCreateValue(map);
+            int now = Find.TickManager?.TicksGame ?? 0;
+            if (boundary.Initialized && boundary.VillageId == project.VillageId && now < boundary.RefreshAt)
+                return boundary.Cells;
+            boundary.VillageId = project.VillageId;
+            boundary.RefreshAt = now + 600;
+            boundary.Initialized = true;
+            boundary.Cells.Clear();
+            EasternZhouLocalTerrainLayoutWorldComponent layouts = Find.World?.GetComponent<EasternZhouLocalTerrainLayoutWorldComponent>();
+            string markerId = DefDatabase<HistoricalBuildingPlanDef>.GetNamedSilentFail(project.BlueprintDefName)?.activityAreaMarkerId;
+            if (markerId.NullOrEmpty()) markerId = "zw_village_activity_area";
+            List<IntVec3> source = layouts?.GetZoneCells(map, markerId);
+            if (source == null || source.Count == 0) source = layouts?.GetZoneCells(map, "zw_village_housing_area");
+            if (source != null) boundary.Cells.UnionWith(source.Where(cell => cell.InBounds(map)));
+            return boundary.Cells;
+        }
+
+        private static Job FindActivityCellJob(Pawn pawn, CivilianResidentRecord resident, CivilianActivity activity, int duration)
+        {
+            VillageConstructionProject project = VillageConstructionService.GetProject(pawn.Map);
+            List<IntVec3> cells = new List<IntVec3>();
+            if (project?.StandardBlueprintRegistered == true)
+            {
+                cells = GetActivityCells(pawn.Map, project).ToList();
+            }
+            else
+            {
+                MapComponent_ProtectedSettlement component = pawn.Map.GetComponent<MapComponent_ProtectedSettlement>();
+                cells = component?.ProtectedArea?.Bounds.Cells.ToList() ?? cells;
+            }
+            IntVec3? target = cells.Where(cell => cell.InBounds(pawn.Map) && cell.Standable(pawn.Map)
+                    && IsInsideActivityArea(pawn, project, cell) && IsTemperatureSafe(pawn, cell)
+                    && SafeToUse(pawn, cell) && pawn.CanReserve(cell))
+                .OrderBy(cell => cell.DistanceToSquared(pawn.Position)).Cast<IntVec3?>().FirstOrDefault();
+            return target.HasValue ? Make(activity, target.Value, duration) : null;
+        }
+
+        private static Job AtSafeIndoorCell(Pawn pawn, CivilianResidentRecord resident, CivilianActivity activity, int duration)
+        {
+            VillageConstructionProject project = VillageConstructionService.GetProject(pawn.Map);
+            HashSet<IntVec3> home = new HashSet<IntVec3>(VillageHousingSubQuestService.GetResidentIndoorFallbackCells(resident.ResidentId));
+            HashSet<IntVec3> otherHomes = project == null ? new HashSet<IntVec3>()
+                : new HashSet<IntVec3>(HistoricalVillageBlueprintService.GetAreas(project, pawn.Map, "ResidentialRoom"));
+            HashSet<IntVec3> hall = project == null ? new HashSet<IntVec3>()
+                : new HashSet<IntVec3>(HistoricalVillageBlueprintService.GetAreas(project, pawn.Map, "CommunalHall"));
+            VillageLifePhase phase = CurrentPhase(pawn, resident);
+            IntVec3? target = home.Concat(otherHomes).Concat(hall).Distinct().Where(cell => IsSafeIndoorCell(pawn, project, cell)
+                    && pawn.CanReach(cell, PathEndMode.OnCell, Danger.Some) && pawn.CanReserve(cell))
+                .OrderBy(cell => phase == VillageLifePhase.EveningGathering ? (hall.Contains(cell) ? 0 : 1)
+                    : (home.Contains(cell) ? 0 : otherHomes.Contains(cell) ? 1 : 2))
+                .ThenBy(cell => cell.DistanceToSquared(pawn.Position)).Cast<IntVec3?>().FirstOrDefault();
+            return target.HasValue ? Make(activity, target.Value, duration) : null;
+        }
+
+        private static bool IsSafeIndoorCell(Pawn pawn, VillageConstructionProject project, IntVec3 cell)
+        {
+            if (pawn?.Map == null || !cell.InBounds(pawn.Map) || !cell.Standable(pawn.Map)
+                || !pawn.Map.roofGrid.Roofed(cell) || !IsInsideActivityArea(pawn, project, cell)
+                || !IsTemperatureSafe(pawn, cell) || DangerAt(pawn.Map, cell) == CivilianDanger.Emergency
+                || pawn.Map.thingGrid.ThingsListAtFast(cell).Any(thing => thing.def == ThingDefOf.Fire)) return false;
+            Room room = RegionAndRoomQuery.RoomAt(cell, pawn.Map, RegionType.Set_Passable);
+            return room != null && !room.PsychologicallyOutdoors && !IsDoorApproach(pawn.Map, cell);
+        }
+
+        private static bool IsDoorApproach(Map map, IntVec3 cell)
+        {
+            if (cell.GetEdifice(map) is Building_Door) return true;
+            foreach (IntVec3 direction in GenAdj.CardinalDirections)
+            {
+                IntVec3 adjacent = cell + direction;
+                if (adjacent.InBounds(map) && adjacent.GetEdifice(map) is Building_Door) return true;
+            }
+            return false;
+        }
+
+        private static bool IsTemperatureSafe(Pawn pawn, IntVec3 cell)
+        {
+            CivilianScheduleDef schedule = Schedule;
+            if (pawn?.Map == null || schedule == null) return true;
+            float temperature = GenTemperature.GetTemperatureForCell(cell, pawn.Map);
+            return temperature >= pawn.GetStatValue(StatDefOf.ComfyTemperatureMin) - schedule.temperatureMargin
+                && temperature <= pawn.GetStatValue(StatDefOf.ComfyTemperatureMax) + schedule.temperatureMargin;
         }
 
         private static Job TryCreatePublicChessJob(Pawn pawn, CivilianResidentRecord resident)
@@ -274,8 +651,10 @@ namespace RimHistory.Core.DynamicPopulation
         {
             var bed = CivilianResidentGenerator.GetAssignedBed(pawn);
             return (bed == null ? null : UseFacility(pawn, bed, activity, duration))
-                ?? VillageActivityCoordinator.TryCreateJob(pawn, "TemporaryRest", activity, duration)
-                ?? Near(pawn, activity, duration);
+                ?? (CivilianResidentIdentity.TryGetResidentRecord(pawn, out CivilianResidentRecord resident)
+                    ? AtSafeIndoorCell(pawn, resident, activity == CivilianActivity.Sleeping ? CivilianActivity.Resting : activity, duration)
+                    : null)
+                ?? Make(activity == CivilianActivity.Sleeping ? CivilianActivity.Resting : activity, pawn.Position, duration);
         }
 
         private static Job AtFacility(Pawn pawn, CivilianActivity activity, SettlementFacilityType type, int duration)
@@ -309,46 +688,21 @@ namespace RimHistory.Core.DynamicPopulation
                 int slotIndex = CivilianResidentIdentity.TryGetResidentRecord(pawn, out CivilianResidentRecord resident)
                     ? Math.Max(0, Math.Min(resident.SleepingSlotIndex, bed.SleepingSlotsCount - 1)) : 0;
                 cell = bed.GetSleepingSlotPos(slotIndex);
+                if (activity == CivilianActivity.Sleeping && !map.roofGrid.Roofed(cell)) return null;
             }
-            if (!CivilianResidentIdentity.IsInsideOwnSettlement(pawn, cell)
+            VillageConstructionProject project = VillageConstructionService.GetProject(map);
+            if (!IsInsideActivityArea(pawn, project, cell)
                 || !SafeToUse(pawn, cell) || !pawn.CanReserve(cell)) return null;
             return Make(activity, cell, duration, thing);
         }
 
-        private static Job Near(Pawn pawn, CivilianActivity activity, int duration)
+        private static Job Shelter(Pawn pawn, CivilianResidentRecord resident)
         {
-            Map map = pawn.Map;
-            IntVec3 center = pawn.Position;
-            if (!CivilianResidentIdentity.IsInsideOwnSettlement(pawn, center))
-                center = map.GetComponent<MapComponent_ProtectedSettlement>()?.ProtectedArea?.Bounds.CenterCell ?? center;
-            for (int i = 0; i < 12; i++)
-            {
-                IntVec3 cell = center + new IntVec3(Rand.RangeInclusive(-5, 5), 0, Rand.RangeInclusive(-5, 5));
-                if (CivilianResidentIdentity.IsInsideOwnSettlement(pawn, cell) && SafeToUse(pawn, cell)
-                    && pawn.CanReserve(cell))
-                    return Make(activity, cell, duration);
-            }
-            // A harmless idle/rest job can stay on the pawn's own cell without a
-            // reservation. Never send two residents to the same fallback cell and
-            // then ask both jobs to reserve it.
-            if (CivilianResidentIdentity.IsInsideOwnSettlement(pawn, pawn.Position) && SafeToUse(pawn, pawn.Position))
-                return Make(activity, pawn.Position, duration);
-            return Make(activity, pawn.Position, duration);
-        }
-
-        private static Job Shelter(Pawn pawn)
-        {
-            Job home = AtBed(pawn, CivilianActivity.Sheltering, 240);
-            if (home.targetA.Cell != pawn.Position && DangerAt(pawn.Map, home.targetA.Cell) == CivilianDanger.Safe)
-                return home;
-            if (DangerAt(pawn.Map, pawn.Position) == CivilianDanger.Safe)
-                return Make(CivilianActivity.Sheltering, pawn.Position, 240);
-            for (int i = 0; i < 24; i++)
-            {
-                IntVec3 cell = pawn.Position + new IntVec3(Rand.RangeInclusive(-30, 30), 0, Rand.RangeInclusive(-30, 30));
-                if (SafeToUse(pawn, cell) && DangerAt(pawn.Map, cell) == CivilianDanger.Safe && pawn.CanReserve(cell))
-                    return Make(CivilianActivity.Sheltering, cell, 240);
-            }
+            Job indoor = AtSafeIndoorCell(pawn, resident, CivilianActivity.Sheltering, 300);
+            if (indoor != null && DangerAt(pawn.Map, indoor.targetA.Cell) == CivilianDanger.Safe) return indoor;
+            Job safeCell = FindActivityCellJob(pawn, resident, CivilianActivity.Sheltering, 180);
+            if (safeCell != null && DangerAt(pawn.Map, safeCell.targetA.Cell) == CivilianDanger.Safe) return safeCell;
+            if (DangerAt(pawn.Map, pawn.Position) == CivilianDanger.Safe) return Make(CivilianActivity.Sheltering, pawn.Position, 180);
             return Make(CivilianActivity.Sheltering, pawn.Position, 180);
         }
 
@@ -406,6 +760,26 @@ namespace RimHistory.Core.DynamicPopulation
                     pawn.jobs.posture = PawnPosture.Standing;
                 });
             }
+            wait.AddPreInitAction(() =>
+            {
+                if (!CivilianResidentIdentity.TryGetResidentRecord(pawn, out CivilianResidentRecord resident)) return;
+                VillageLifePhase phase = CivilianLife.CurrentPhase(pawn, resident);
+                VillageLifeBehaviorRegistry.Raise(pawn, resident, VillageLifeEventKind.ActivityStarted, phase);
+                if (activity == CivilianActivity.Sleeping)
+                    VillageLifeBehaviorRegistry.Raise(pawn, resident, VillageLifeEventKind.StartedSleeping, phase);
+                if (activity == CivilianActivity.Sheltering)
+                    VillageLifeBehaviorRegistry.Raise(pawn, resident, VillageLifeEventKind.WeatherShelterEntered, phase);
+                VillageConstructionProject project = VillageConstructionService.GetProject(pawn.Map);
+                if (project != null && activity == CivilianActivity.Socializing
+                    && HistoricalVillageBlueprintService.IsCellInArea(project, pawn.Map, job.targetA.Cell, "CommunalHall"))
+                    VillageLifeBehaviorRegistry.Raise(pawn, resident, VillageLifeEventKind.EnteredCommunalHall, phase);
+            });
+            wait.AddFinishAction(() =>
+            {
+                if (CivilianResidentIdentity.TryGetResidentRecord(pawn, out CivilianResidentRecord resident))
+                    VillageLifeBehaviorRegistry.Raise(pawn, resident, VillageLifeEventKind.ActivityCompleted,
+                        CivilianLife.CurrentPhase(pawn, resident));
+            });
             wait.tickAction = () =>
             {
                 if (job.targetB.HasThing) pawn.rotationTracker.FaceTarget(job.targetB);
@@ -489,7 +863,7 @@ namespace RimHistory.Core.DynamicPopulation
             if (!___pawn.Spawned || ___pawn.Downed || ___pawn.CurJob == null
                 || !CivilianResidentIdentity.TryGetResidentRecord(___pawn, out CivilianResidentRecord resident)) return;
             VillageFoodSupplyService.SuspendForHistoricalControl(___pawn, resident);
-            if (HistoricalCeremonySeatingService.IsControlled(___pawn)) return;
+            if (HistoricalCeremonySeatingService.IsControlled(___pawn) || HistoricalCinematicManager.IsControlled(___pawn)) return;
             if (___pawn.CurJob?.GetCachedDriver(___pawn) is JobDriver_CivilianActivity
                 && ___pawn.CurJob.count == (int)CivilianActivity.Eating)
             {
@@ -497,6 +871,28 @@ namespace RimHistory.Core.DynamicPopulation
                 return;
             }
             VillageFoodSupplyService.ClearStaleClaim(___pawn, resident);
+            if (___pawn.CurJob.GetCachedDriver(___pawn) is JobDriver_CivilianActivity && resident.HasEverCompletedArrival)
+            {
+                int now = Find.TickManager.TicksGame;
+                if (resident.NextVillageBoundaryCheckTick > now + 5000) resident.NextVillageBoundaryCheckTick = 0;
+                if (now >= resident.NextVillageBoundaryCheckTick)
+                {
+                    CivilianScheduleDef schedule = DefDatabase<CivilianScheduleDef>.GetNamedSilentFail("HRW_CivilianDailySchedule");
+                    int interval = Math.Max(120, Math.Min(schedule?.activityCheckInterval ?? 300,
+                        schedule?.weatherCheckInterval ?? 300));
+                    resident.NextVillageBoundaryCheckTick = now + interval + (int)((uint)resident.AppearanceSeed % 121);
+                    VillageConstructionProject boundaryProject = VillageConstructionService.GetProject(___pawn.Map);
+                    IntVec3 target = ___pawn.CurJob.targetA.Cell;
+                    bool targetInside = CivilianLife.IsInsideActivityArea(___pawn, boundaryProject, target);
+                    bool seekIndoor = CivilianLife.ShouldSeekIndoorShelter(___pawn);
+                    bool targetRoofed = target.InBounds(___pawn.Map) && ___pawn.Map.roofGrid.Roofed(target);
+                    if (!targetInside || seekIndoor && !targetRoofed && ___pawn.CurJob.count != (int)CivilianActivity.Sheltering)
+                    {
+                        __instance.EndCurrentJob(JobCondition.InterruptForced);
+                        return;
+                    }
+                }
+            }
             if (___pawn.CurJob.GetCachedDriver(___pawn) is JobDriver_CivilianActivity
                 && ___pawn.CurJob.countQueue?.Count > 1)
             {

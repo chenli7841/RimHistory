@@ -9,6 +9,25 @@ namespace RimHistory.Core.DynamicPopulation
     /// <summary>Low-frequency activity-area selection. A resident's current activity job is its temporary slot reservation.</summary>
     internal static class VillageActivityCoordinator
     {
+        public static Job TryCreateCommunalGatheringJob(Pawn pawn, CivilianResidentRecord resident, int duration)
+        {
+            if (pawn?.Spawned != true || resident == null) return null;
+            VillageConstructionProject project = VillageConstructionService.GetProject(pawn.Map);
+            if (project == null || project.VillageId != resident.SettlementId) return null;
+            List<IntVec3> hall = HistoricalVillageBlueprintService.GetAreas(project, pawn.Map, "CommunalHall")
+                .Where(cell => cell.InBounds(pawn.Map) && cell.Standable(pawn.Map)
+                    && pawn.Map.roofGrid.Roofed(cell)
+                    && (!project.StandardBlueprintRegistered || HistoricalVillageBlueprintService.IsActivityCell(pawn.Map, project, cell)))
+                .Distinct().ToList();
+            if (hall.Count == 0) return null;
+            HashSet<IntVec3> reservedCells = new HashSet<IntVec3>(CivilianResidentGenerator
+                .GetSpawnedResidents(pawn.Map, project.VillageId)
+                .Where(other => other != pawn && other.CurJob?.GetCachedDriver(other) is JobDriver_CivilianActivity)
+                .Select(other => other.CurJob.targetA.Cell));
+            return MakeJob(pawn, hall, reservedCells, new HashSet<IntVec3>(), hall.Count, 5,
+                CivilianActivity.Socializing, duration);
+        }
+
         public static Job TryCreateJob(Pawn pawn, string type, CivilianActivity activity, int duration)
         {
             if (pawn?.Spawned != true || !CivilianResidentIdentity.TryGetResidentRecord(pawn, out CivilianResidentRecord resident))
@@ -69,9 +88,10 @@ namespace RimHistory.Core.DynamicPopulation
         public static bool IsAreaTargetActive(Map map, VillageConstructionProject project, int typeCode, IntVec3 cell)
         {
             string type = typeCode == 1 ? "Farm" : typeCode == 2 ? "Workshop" : typeCode == 3 ? "Public"
-                : typeCode == 4 ? "TemporaryRest" : null;
+                : typeCode == 4 ? "TemporaryRest" : typeCode == 5 ? "CommunalHall" : null;
             if (type == null || map == null || project == null) return false;
             if (project.StandardBlueprintRegistered && !HistoricalVillageBlueprintService.IsActivityCell(map, project, cell)) return false;
+            if (type == "CommunalHall") return HistoricalVillageBlueprintService.IsCellInArea(project, map, cell, "CommunalHall");
             if (type == "Public" && !(project.ActivityAreas ?? new List<VillageActivityArea>()).Any(area => area?.Type == "Public"))
                 return project.MapCells(map, project.PublicSpaceCells).Contains(cell);
             return project.GetActivityAreas(type).Any(area => project.MapCells(map, area.Cells).Contains(cell));
