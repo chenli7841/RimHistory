@@ -188,8 +188,8 @@ namespace RimHistory.Core
                 if (key == "housing.sleepingSlots") return housing.targetPopulation + "个有效睡眠位置";
                 return "目标为安置 " + housing.targetPopulation + " 名村民并提供至少 " + housing.targetPopulation
                     + " 个有效睡眠位置；每间房屋至少 " + housing.minimumRoomArea
-                    + " 格室内空间。允许睡眠点：" + (housing.allowSleepingSpots ? "是" : "否")
-                    + "；允许双人床：" + (housing.allowDoubleBeds ? "是" : "否");
+                    + " 格室内空间。单人床接纳单身居民，双人床和豪华双人床接纳已建立配偶关系的夫妻。"
+                    + "睡眠点、睡袋、医疗床、囚犯床及动物床不计入入住容量。";
             }
             if (key.StartsWith("ceremony.", StringComparison.Ordinal))
             {

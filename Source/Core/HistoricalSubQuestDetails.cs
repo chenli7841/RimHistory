@@ -109,12 +109,11 @@ namespace RimHistory.Core
             data.requirements.Add("新入住床位只在标准蓝图指定的四间住宅中计入；大厅及村庄外围自建房不吸引新村民。旧存档居民会保留。");
             if (definition.requiredRoofCoverage > 0f)
                 data.requirements.Add("屋顶覆盖率至少为 " + Mathf.RoundToInt(definition.requiredRoofCoverage * 100f) + "%。");
-            data.requirements.Add("住宅内须有村民可用且能够抵达的睡眠位置；可用床铺或睡眠点。");
+            data.requirements.Add("住宅内须有完整建成、可用且能够抵达的单人床、双人床或豪华双人床。");
             data.requirements.Add(definition.requireArtificialFloor ? "住宅地面必须铺设人工地板。" : "住宅不要求铺设人工地板。");
             if (definition.requireTemperatureComfort) data.requirements.Add("住宅温度必须满足现有舒适范围要求。");
-            data.requirements.Add("床铺仍由玩家提供，并按现有睡眠位置规则计算。");
-            data.requirements.Add(definition.allowDoubleBeds ? "允许双人床按实际睡眠位置数计入。" : "双人床最多按一个睡眠位置计入。");
-            if (definition.allowSleepingSpots) data.requirements.Add("符合条件的睡眠点也可计入有效睡眠位置。");
+            data.requirements.Add("单人床接纳一名单身成年居民；双人床及豪华双人床各接纳一对成年夫妻，夫妻会建立真实配偶关系并作为完整家庭入住。");
+            data.requirements.Add("睡眠点、睡袋、医疗床、囚犯床、动物床及其他未列入白名单的床铺均不计入入住容量。新建床铺优先重新安置已有居民。");
             if (DefDatabase<VillageFoodSupplyDef>.AllDefsListForReading.Any(item => item?.villageId == definition.villageId))
                 data.requirements.Add("额外食物供应属于自愿帮助，不是完成安置的条件；村民也可依靠自备干粮生活。");
             if (project?.StandardBlueprintRegistered == true)

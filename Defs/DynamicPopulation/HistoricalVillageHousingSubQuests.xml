@@ -13,12 +13,12 @@
 - 位于指定的住宅建设区内。
 - 具有完整的墙壁、房门及屋顶。
 - 每间住宅至少拥有6格室内空间。
-- 室内设有可供村民使用的床铺或睡眠点。
+- 室内设有单人床、双人床或豪华双人床。
 - 村民能够正常进入住宅并抵达睡眠位置。
 
 每当新的有效住宿位置准备就绪，相应数量的村民便会自动分批抵达地图，入住你为他们准备的住宅。无需等待所有住宅建造完成。
 
-例如，建造4间住宅，每间提供4个睡眠位置，即可容纳全部16名村民。
+单人床接纳一名单身成年居民，双人床及豪华双人床各接纳一对成年夫妻。夫妻会作为完整家庭同时生成，并拥有真实的配偶关系。睡眠点、睡袋、医疗床、囚犯床及动物床不计入有效容量。新床位会优先用于重新安置已有居民。
 
 村民入住后，将在村庄内进行休息、散步及其他日常活动。如果你在指定的食物供应区提供饭食，村民也会根据自身的饥饿程度领取并实际食用这些食物。即使没有额外的食物供应，他们也能依靠自备干粮维持生活。
 
@@ -33,8 +33,9 @@
     <housingScanIntervalTicks>2500</housingScanIntervalTicks>
     <arrivalIntervalTicks>600</arrivalIntervalTicks>
     <maximumArrivalBatchSize>4</maximumArrivalBatchSize>
-    <allowSleepingSpots>true</allowSleepingSpots>
-    <allowDoubleBeds>true</allowDoubleBeds>
+    <minimumAdultAge>18</minimumAdultAge>
+    <maximumAdultAge>55</maximumAdultAge>
+    <maximumCoupleAgeDifference>12</maximumCoupleAgeDifference>
     <requireArtificialFloor>false</requireArtificialFloor>
     <requireTemperatureComfort>false</requireTemperatureComfort>
     <requireRoomBeauty>false</requireRoomBeauty>

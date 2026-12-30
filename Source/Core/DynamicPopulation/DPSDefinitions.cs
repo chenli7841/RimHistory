@@ -48,6 +48,11 @@ namespace RimHistory.Core.DynamicPopulation
         SettlementResident
     }
 
+    public enum HistoricalHouseholdType { SingleAdult, MarriedCouple }
+    public enum HistoricalResidentArrivalState { Pending, Generated, EnteringMap, WalkingToResidence, Arrived, Cancelled }
+    public enum HistoricalHouseholdArrivalState { Pending, Entering, PartiallyArrived, Arrived, Cancelled }
+    public enum HistoricalResidentHousingState { Housed, TemporarilyUnhoused, AwaitingReassignment, TemporarilySeparated }
+
     public sealed class CivilianSettlementDef : Def
     {
         public float targetAreaRatio;
@@ -105,8 +110,9 @@ namespace RimHistory.Core.DynamicPopulation
         public int housingScanIntervalTicks = 2500;
         public int arrivalIntervalTicks = 600;
         public int maximumArrivalBatchSize = 4;
-        public bool allowSleepingSpots = true;
-        public bool allowDoubleBeds = true;
+        public int minimumAdultAge = 18;
+        public int maximumAdultAge = 55;
+        public int maximumCoupleAgeDifference = 12;
         public bool requireArtificialFloor;
         public bool requireTemperatureComfort;
         public bool requireRoomBeauty;
@@ -126,6 +132,9 @@ namespace RimHistory.Core.DynamicPopulation
                 yield return "requiredRoofCoverage must be between zero and one.";
             if (housingScanIntervalTicks < 1 || arrivalIntervalTicks < 1 || maximumArrivalBatchSize < 1)
                 yield return "scan and arrival intervals and batch size must be positive.";
+            if (minimumAdultAge < 18 || maximumAdultAge < minimumAdultAge)
+                yield return "Adult age range must be valid and begin at age 18 or older.";
+            if (maximumCoupleAgeDifference < 0) yield return "maximumCoupleAgeDifference must be non-negative.";
         }
     }
 
@@ -239,6 +248,8 @@ namespace RimHistory.Core.DynamicPopulation
         // VCS-001 projects share the existing resident identity, population and persistence model.
         public VillageConstructionProject VillageProject;
         public List<CivilianResidentRecord> Residents = new List<CivilianResidentRecord>();
+        public List<HistoricalVillageHouseholdRecord> Households = new List<HistoricalVillageHouseholdRecord>();
+        public List<HistoricalVillageArrivalReservation> ArrivalReservations = new List<HistoricalVillageArrivalReservation>();
         public List<SettlementFacilityRecord> Facilities = new List<SettlementFacilityRecord>();
         public VillageFoodConsumptionStats FoodConsumption = new VillageFoodConsumptionStats();
         public List<SettlementBuildingRecord> OriginalBuildings = new List<SettlementBuildingRecord>();
@@ -287,6 +298,8 @@ namespace RimHistory.Core.DynamicPopulation
             Scribe_Values.Look(ref ResidentGenerationVersion, "residentGenerationVersion");
             Scribe_Deep.Look(ref VillageProject, "villageConstructionProject");
             Scribe_Collections.Look(ref Residents, "residents", LookMode.Deep);
+            Scribe_Collections.Look(ref Households, "villageHouseholds", LookMode.Deep);
+            Scribe_Collections.Look(ref ArrivalReservations, "villageArrivalReservations", LookMode.Deep);
             Scribe_Collections.Look(ref Facilities, "facilities", LookMode.Deep);
             Scribe_Deep.Look(ref FoodConsumption, "foodConsumption");
             Scribe_Collections.Look(ref OriginalBuildings, "originalBuildings", LookMode.Deep);
@@ -296,11 +309,69 @@ namespace RimHistory.Core.DynamicPopulation
             if (Scribe.mode == LoadSaveMode.PostLoadInit)
             {
                 Residents = Residents ?? new List<CivilianResidentRecord>();
+                Households = Households ?? new List<HistoricalVillageHouseholdRecord>();
+                ArrivalReservations = ArrivalReservations ?? new List<HistoricalVillageArrivalReservation>();
                 Facilities = Facilities ?? new List<SettlementFacilityRecord>();
                 FoodConsumption = FoodConsumption ?? new VillageFoodConsumptionStats();
                 OriginalBuildings = OriginalBuildings ?? new List<SettlementBuildingRecord>();
                 OriginalTerrainChanges = OriginalTerrainChanges ?? new List<SettlementTerrainRecord>();
             }
+        }
+    }
+
+    public sealed class HistoricalVillageHouseholdRecord : IExposable
+    {
+        public string HouseholdId;
+        public string VillageId;
+        public HistoricalHouseholdType HouseholdType;
+        public List<string> MemberResidentIds = new List<string>();
+        public string PreferredResidentialAreaId;
+        public string PreferredBedId;
+        public HistoricalHouseholdArrivalState ArrivalState;
+        public int CreatedGameTick;
+        public int ArrivalCompletedGameTick;
+        public int EstablishedHistoricalDate;
+
+        public void ExposeData()
+        {
+            Scribe_Values.Look(ref HouseholdId, "householdId");
+            Scribe_Values.Look(ref VillageId, "villageId");
+            Scribe_Values.Look(ref HouseholdType, "householdType", HistoricalHouseholdType.SingleAdult);
+            Scribe_Collections.Look(ref MemberResidentIds, "memberResidentIds", LookMode.Value);
+            Scribe_Values.Look(ref PreferredResidentialAreaId, "preferredResidentialAreaId");
+            Scribe_Values.Look(ref PreferredBedId, "preferredBedId");
+            Scribe_Values.Look(ref ArrivalState, "arrivalState", HistoricalHouseholdArrivalState.Pending);
+            Scribe_Values.Look(ref CreatedGameTick, "createdGameTick", 0);
+            Scribe_Values.Look(ref ArrivalCompletedGameTick, "arrivalCompletedGameTick", 0);
+            Scribe_Values.Look(ref EstablishedHistoricalDate, "establishedHistoricalDate", 0);
+            if (Scribe.mode == LoadSaveMode.PostLoadInit)
+                MemberResidentIds = MemberResidentIds ?? new List<string>();
+        }
+    }
+
+    public sealed class HistoricalVillageArrivalReservation : IExposable
+    {
+        public string ReservationId;
+        public string VillageId;
+        public string HouseholdId;
+        public string BedId;
+        public List<int> ReservedSleepingSlotIndices = new List<int>();
+        public int ReservedPopulationCount;
+        public int CreatedGameTick;
+        public HistoricalHouseholdArrivalState ArrivalState;
+
+        public void ExposeData()
+        {
+            Scribe_Values.Look(ref ReservationId, "reservationId");
+            Scribe_Values.Look(ref VillageId, "villageId");
+            Scribe_Values.Look(ref HouseholdId, "householdId");
+            Scribe_Values.Look(ref BedId, "bedId");
+            Scribe_Collections.Look(ref ReservedSleepingSlotIndices, "reservedSleepingSlotIndices", LookMode.Value);
+            Scribe_Values.Look(ref ReservedPopulationCount, "reservedPopulationCount", 0);
+            Scribe_Values.Look(ref CreatedGameTick, "createdGameTick", 0);
+            Scribe_Values.Look(ref ArrivalState, "arrivalState", HistoricalHouseholdArrivalState.Pending);
+            if (Scribe.mode == LoadSaveMode.PostLoadInit)
+                ReservedSleepingSlotIndices = ReservedSleepingSlotIndices ?? new List<int>();
         }
     }
 
@@ -474,6 +545,12 @@ namespace RimHistory.Core.DynamicPopulation
         public bool Departed;
         public bool ArrivalInProgress;
         public bool HasEverCompletedArrival;
+        public string PawnLoadId;
+        public string AssignedResidentialAreaId;
+        public HistoricalResidentArrivalState ArrivalState;
+        public HistoricalResidentHousingState HousingState;
+        public int FirstArrivalGameTick;
+        public int FirstArrivalHistoricalDate;
         public bool StarvationProtectionInitialized;
         public int NextVillageActivityTick;
 
@@ -504,9 +581,20 @@ namespace RimHistory.Core.DynamicPopulation
             Scribe_Values.Look(ref Departed, "departed", false);
             Scribe_Values.Look(ref ArrivalInProgress, "arrivalInProgress", false);
             Scribe_Values.Look(ref HasEverCompletedArrival, "hasEverCompletedArrival", false);
+            Scribe_Values.Look(ref PawnLoadId, "pawnLoadId");
+            Scribe_Values.Look(ref AssignedResidentialAreaId, "assignedResidentialAreaId");
+            Scribe_Values.Look(ref ArrivalState, "arrivalState", HistoricalResidentArrivalState.Pending);
+            Scribe_Values.Look(ref HousingState, "housingState", HistoricalResidentHousingState.TemporarilyUnhoused);
+            Scribe_Values.Look(ref FirstArrivalGameTick, "firstArrivalGameTick", 0);
+            Scribe_Values.Look(ref FirstArrivalHistoricalDate, "firstArrivalHistoricalDate", 0);
             Scribe_Values.Look(ref StarvationProtectionInitialized, "starvationProtectionInitialized", false);
             Scribe_Values.Look(ref NextVillageActivityTick, "nextVillageActivityTick", 0);
             Scribe_Values.Look(ref BiologicalAge, "biologicalAge", 0f);
+            if (Scribe.mode == LoadSaveMode.PostLoadInit && HasEverCompletedArrival)
+            {
+                if (ArrivalState == HistoricalResidentArrivalState.Pending) ArrivalState = HistoricalResidentArrivalState.Arrived;
+                if (!string.IsNullOrEmpty(BedFacilityId)) HousingState = HistoricalResidentHousingState.Housed;
+            }
         }
     }
 }

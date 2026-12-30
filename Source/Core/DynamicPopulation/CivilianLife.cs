@@ -464,8 +464,8 @@ namespace RimHistory.Core.DynamicPopulation
                 else
                 {
                     record.ArrivalInProgress = false;
-                    record.HasEverCompletedArrival = true;
-                    VillageHousingSubQuestService.NotifyResidentArrived(___pawn);
+                    record.ArrivalState = HistoricalResidentArrivalState.Generated;
+                    record.HousingState = HistoricalResidentHousingState.AwaitingReassignment;
                 }
             }
             else if (record.ArrivalInProgress && SettlementRegionService.IsProtectedCell(___pawn.Map, ___pawn.Position))
