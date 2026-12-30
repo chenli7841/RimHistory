@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using HarmonyLib;
 using RimWorld;
 using Verse;
 using Verse.AI;
@@ -110,10 +111,11 @@ namespace RimHistory.Core.DynamicPopulation
             {
                 VillageConstructionProject project = VillageConstructionService.GetProject(pawn.Map);
                 List<IntVec3> hall = HistoricalVillageBlueprintService.GetAreas(project, pawn.Map, "DiningArea");
-                diningCell = hall.Where(cell => cell.InBounds(pawn.Map) && cell.Standable(pawn.Map)
+                List<IntVec3> safeDiningCells = hall.Where(cell => cell.InBounds(pawn.Map) && cell.Standable(pawn.Map)
                         && CivilianLife.SafeToUse(pawn, cell))
-                    .OrderBy(cell => cell.DistanceToSquared(pawn.Position)).FirstOrDefault();
-                if (!diningCell.IsValid || !diningCell.InBounds(pawn.Map))
+                    .OrderBy(cell => cell.DistanceToSquared(pawn.Position)).ToList();
+                if (safeDiningCells.Count > 0) diningCell = safeDiningCells[0];
+                else
                     diningCell = pawn.Position;
             }
 
@@ -129,10 +131,10 @@ namespace RimHistory.Core.DynamicPopulation
                 ? VillageMealActivityState.SeekingDiningSeat : VillageMealActivityState.WalkingToDiningSeat;
             Job job = JobMaker.MakeJob(DefDatabase<JobDef>.GetNamed("HRW_VillageVirtualMeal"), diningCell);
             job.count = Math.Max(60, config.virtualMealDurationTicks);
-            job.playerForced = smallMeal;
+            job.playerForced = false;
             job.expiryInterval = config.virtualMealDurationTicks + 1200;
-            // The current day is saved for reload safety, while completion recomputes the local day.
-            job.countQueue = new List<int> { day };
+            // Persisted queue metadata carries the scheduled day and visual-only flag.
+            job.countQueue = new List<int> { day, smallMeal ? 1 : 0 };
             return job;
         }
 
@@ -207,6 +209,7 @@ namespace RimHistory.Core.DynamicPopulation
         }
 
         internal static void CancelVirtualMeal(CivilianResidentRecord resident) => ResetSession(resident);
+        internal static void CancelMealSession(CivilianResidentRecord resident) => ResetSession(resident);
 
         public static void ClearStaleSession(Pawn pawn, CivilianResidentRecord resident)
         {
@@ -227,11 +230,19 @@ namespace RimHistory.Core.DynamicPopulation
             VillageMealContext context = resident.CurrentMealContext;
             VillageMealEventArgs args = MakeEvent(pawn, resident, session,
                 VillageMealSource.PlayerProvidedRealFood, context, foodDefName, units, nutrition);
-            if (context == VillageMealContext.EveningGathering)
-                resident.LastCompletedEveningMealDay = CurrentLocalDay(pawn.Map);
-            resident.CurrentMealState = VillageMealActivityState.Completed;
+            resident.CurrentMealState = VillageMealActivityState.Eating;
             resident.CurrentMealNutritionApplied = true;
             Raise(args);
+        }
+
+        internal static void CompleteRealMeal(Pawn pawn, CivilianResidentRecord resident)
+        {
+            if (resident == null || string.IsNullOrEmpty(resident.CurrentMealSessionId)
+                || resident.CurrentMealSource != VillageMealSource.PlayerProvidedRealFood) return;
+            if (resident.CurrentMealContext == VillageMealContext.EveningGathering
+                && resident.CurrentMealNutritionApplied)
+                resident.LastCompletedEveningMealDay = CurrentLocalDay(pawn?.Map);
+            resident.CurrentMealState = VillageMealActivityState.Completed;
             ResetSession(resident);
         }
 
@@ -301,7 +312,6 @@ namespace RimHistory.Core.DynamicPopulation
 
     public sealed class JobDriver_VillageVirtualMeal : JobDriver
     {
-        private int nextVisualTick;
         public override bool TryMakePreToilReservations(bool errorOnFailed) =>
             pawn.Reserve(job.targetA, job, 1, -1, null, false);
 
@@ -317,18 +327,34 @@ namespace RimHistory.Core.DynamicPopulation
             {
                 if (!CivilianResidentIdentity.TryGetResidentRecord(pawn, out CivilianResidentRecord resident)) return;
                 resident.CurrentMealState = VillageMealActivityState.Eating;
-                nextVisualTick = Find.TickManager.TicksGame;
                 VillageMealService.PublishActivity(pawn, resident, VillageMealActivityState.Eating);
-            });
-            meal.tickAction = () =>
-            {
-                if (Find.TickManager.TicksGame < nextVisualTick) return;
-                nextVisualTick = Find.TickManager.TicksGame + 300;
                 MoteMaker.ThrowText(pawn.DrawPos, pawn.Map, "自备简餐", UnityEngine.Color.white);
-            };
-            meal.AddFinishAction(() => VillageMealService.CompleteVirtualMeal(pawn, !job.playerForced));
+            });
+            bool visualOnly = job.countQueue != null && job.countQueue.Count > 1 && job.countQueue[1] == 1;
+            meal.AddFinishAction(() => VillageMealService.CompleteVirtualMeal(pawn, !visualOnly));
             yield return meal;
         }
 
+    }
+
+    [HarmonyPatch(typeof(JobDriver), "Cleanup", new Type[] { typeof(JobCondition) })]
+    internal static class VillageMealJobCleanupPatch
+    {
+        private static void Prefix(JobDriver __instance, JobCondition condition)
+        {
+            if (__instance?.pawn == null
+                || !CivilianResidentIdentity.TryGetResidentRecord(__instance.pawn, out CivilianResidentRecord resident)
+                || string.IsNullOrEmpty(resident.CurrentMealSessionId)) return;
+            bool isVirtualMeal = __instance is JobDriver_VillageVirtualMeal;
+            bool isRealIngest = __instance.job?.def == JobDefOf.Ingest;
+            if ((!isVirtualMeal && !isRealIngest) || resident.CurrentMealState == VillageMealActivityState.Completed) return;
+            if (isRealIngest && condition == JobCondition.Succeeded)
+            {
+                VillageMealService.CompleteRealMeal(__instance.pawn, resident);
+                return;
+            }
+            resident.CurrentMealState = VillageMealActivityState.Interrupted;
+            VillageMealService.CancelMealSession(resident);
+        }
     }
 }
