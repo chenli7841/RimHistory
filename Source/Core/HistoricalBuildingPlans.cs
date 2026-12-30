@@ -100,6 +100,15 @@ namespace RimHistory.Core
         public bool allowExistingBuildings = true;
         public bool allowPartialBlueprintPlacement = true;
         public bool requirePlayerOwnership = true;
+        // Village metadata is opt-in. A normal HBP remains a normal construction plan.
+        public bool isVillageBlueprint;
+        public string villageId;
+        public string historicalSiteId;
+        public string villageSlotId;
+        public int blueprintVersion = 1;
+        public int targetPopulation;
+        public string activityAreaMarkerId;
+        public List<HistoricalVillageBlueprintArea> villageFunctionalAreas = new List<HistoricalVillageBlueprintArea>();
         public string requiredMarkerId;
         public string advisoryMarkerId;
         public List<HistoricalBuildingPlanEntry> entries = new List<HistoricalBuildingPlanEntry>();
@@ -117,6 +126,28 @@ namespace RimHistory.Core
         {
             foreach (string error in base.ConfigErrors()) yield return error;
             if (width <= 0 || height <= 0) yield return "Historical building plan dimensions must be positive.";
+            if (isVillageBlueprint)
+            {
+                if (villageId.NullOrEmpty()) yield return "Village HBP is missing villageId.";
+                if (historicalSiteId.NullOrEmpty()) yield return "Village HBP is missing historicalSiteId.";
+                if (villageSlotId.NullOrEmpty()) yield return "Village HBP is missing villageSlotId.";
+                if (blueprintVersion < 1 || targetPopulation < 1) yield return "Village HBP version and targetPopulation must be positive.";
+                if (villageFunctionalAreas == null || villageFunctionalAreas.Count == 0)
+                    yield return "Village HBP is missing fixed functional areas.";
+                foreach (HistoricalVillageBlueprintArea area in villageFunctionalAreas ?? new List<HistoricalVillageBlueprintArea>())
+                    if (area == null || area.areaId.NullOrEmpty() || area.areaType.NullOrEmpty()
+                        || (area.localCells?.Any(cell => cell.x < 0 || cell.z < 0 || cell.x >= width || cell.z >= height) == true)
+                        || (area.localRectangles?.Any(rect => rect == null || rect.minX < 0 || rect.minZ < 0 || rect.maxX < rect.minX
+                            || rect.maxZ < rect.minZ || rect.maxX >= width || rect.maxZ >= height) == true)
+                        || ((area.localCells == null || area.localCells.Count == 0)
+                            && (area.localRectangles == null || area.localRectangles.Count == 0)
+                            && (area.minX < 0 || area.minZ < 0 || area.maxX < area.minX || area.maxZ < area.minZ
+                                || area.maxX >= width || area.maxZ >= height)))
+                        yield return "Village HBP contains an invalid functional area.";
+                if ((villageFunctionalAreas ?? new List<HistoricalVillageBlueprintArea>()).Where(area => area != null)
+                    .GroupBy(area => area.areaId, StringComparer.Ordinal).Any(group => group.Count() > 1))
+                    yield return "Village HBP functional area IDs must be unique.";
+            }
             if ((entries == null || entries.Count == 0) && !(components?.Any(item => item?.planDef != null) == true)
                 && !(placements?.Count > 0) && !(terrainPatches?.Count > 0) && !(thingPatches?.Count > 0))
                 yield return "Historical building plan has no explicit entries or character layout.";
@@ -185,6 +216,7 @@ namespace RimHistory.Core
             thingPatches = thingPatches ?? new List<HistoricalBuildingPlanThingPatch>();
             roofPatches = roofPatches ?? new List<HistoricalBuildingPlanRoofPatch>();
             components = components ?? new List<HistoricalBuildingPlanComponent>();
+            villageFunctionalAreas = villageFunctionalAreas ?? new List<HistoricalVillageBlueprintArea>();
         }
 
         public override void ResolveReferences()
@@ -326,6 +358,27 @@ namespace RimHistory.Core
             for (int i = 0; i < turns; i++) rotation.Rotate(RotationDirection.Clockwise);
             return rotation;
         }
+    }
+
+    /// <summary>Local-coordinate area metadata owned by a registered village HBP.</summary>
+    public sealed class HistoricalVillageBlueprintArea
+    {
+        public string areaId;
+        public string areaType;
+        public int minX;
+        public int minZ;
+        public int maxX;
+        public int maxZ;
+        public List<IntVec2> localCells = new List<IntVec2>();
+        public List<HistoricalVillageBlueprintAreaRect> localRectangles = new List<HistoricalVillageBlueprintAreaRect>();
+    }
+
+    public sealed class HistoricalVillageBlueprintAreaRect
+    {
+        public int minX;
+        public int minZ;
+        public int maxX;
+        public int maxZ;
     }
 
     public sealed class HistoricalBuildingPlanEntrySnapshot : IExposable
@@ -632,11 +685,13 @@ namespace RimHistory.Core
             string terrainOverrideName, HashSet<int> requiredMarkerCells = null)
         {
             if (!PlacementValid(instance, map, center, rotation, terrainOverrideName, requiredMarkerCells)) return false;
+            HistoricalBuildingPlanDef plan = DefDatabase<HistoricalBuildingPlanDef>.GetNamedSilentFail(instance.planDefName);
+            if (plan?.isVillageBlueprint == true && !DynamicPopulation.HistoricalVillageBlueprintService.CanPlace(instance, plan, map))
+                return false;
             Sketch sketch = BuildSketch(instance, rotation, terrainOverrideName);
             if (sketch == null || sketch.Empty) return false;
             sketch.Spawn(map, center, Faction.OfPlayer, Sketch.SpawnPosType.OccupiedCenter, Sketch.SpawnMode.Blueprint,
                 false, false, false, null, false, false, null, null, null);
-            HistoricalBuildingPlanDef plan = DefDatabase<HistoricalBuildingPlanDef>.GetNamedSilentFail(instance.planDefName);
             ScheduleRoofPlans(instance, plan, map, center, rotation);
             WarnIfStorageOutsideAdvisoryMarker(instance, plan, map, center, rotation);
             if (!terrainOverrideName.NullOrEmpty())
@@ -647,6 +702,10 @@ namespace RimHistory.Core
             instance.anchorCell = center; instance.rotation = rotation; instance.mapUniqueId = map.uniqueID;
             instance.targetTileId = map.Tile.Valid ? (int)map.Tile : -1; instance.markerThingId = null;
             instance.state = HistoricalBuildingPlanState.UnderConstruction;
+            if (plan?.isVillageBlueprint == true
+                && !DynamicPopulation.HistoricalVillageBlueprintService.RegisterPlaced(instance, plan, map))
+                Log.Error("[RimHistory][VCS] HBP placement succeeded but village registration failed. Plan=" + plan.defName
+                    + ", instance=" + instance.instanceId + ", tile=" + map.Tile + ".");
             return true;
         }
 
@@ -1009,6 +1068,15 @@ namespace RimHistory.Core
             IntVec3 offset = new IntVec3(x, 0, z);
             for (int i = 0; i < rotation.AsInt; i++) offset = new IntVec3(offset.z, 0, -offset.x);
             return offset;
+        }
+
+        /// <summary>Uses the exact centering and rotation convention used by placed HBP entries.</summary>
+        public static IntVec3 TransformLocalCell(IntVec3 origin, int localX, int localZ,
+            int width, int height, Rot4 rotation)
+        {
+            int x = localX - (width - 1) / 2;
+            int z = localZ - (height - 1) / 2;
+            return origin + RotateOffset(x, z, rotation);
         }
 
         private static Rot4 RotateEntry(int quarterTurns, Rot4 rotation)

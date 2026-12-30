@@ -519,9 +519,28 @@ namespace RimHistory.Core.DynamicPopulation
 
         private static void Postfix(Map map, SettlementMapSnapshot __state)
         {
-            if (map == null || __state == null || !map.Tile.Valid || Find.World == null) return;
+            if (map == null || !map.Tile.Valid || Find.World == null) return;
             CivilianSettlementState state = Find.World.GetComponent<WorldComponent_DynamicPopulation>()?.GetByTile((int)map.Tile);
-            if (state != null) SettlementPersistenceService.CommitUnload(map, state, __state);
+            if (state?.VillageProject?.StandardBlueprintRegistered == true)
+                state.VillageProject.PersistenceState = HistoricalVillagePersistenceState.Unloaded;
+            if (state != null && __state != null) SettlementPersistenceService.CommitUnload(map, state, __state);
+        }
+    }
+
+    [HarmonyPatch(typeof(Map), nameof(Map.FinalizeLoading))]
+    internal static class HistoricalVillageMapLoadedPatch
+    {
+        private static void Postfix(Map __instance)
+        {
+            if (__instance?.Tile.Valid != true || Find.World == null) return;
+            HistoricalVillageBlueprintService.MigrateExistingBlueprint(__instance);
+            VillageConstructionProject project = Find.World.GetComponent<WorldComponent_DynamicPopulation>()
+                ?.GetByTile((int)__instance.Tile)?.VillageProject;
+            if (project?.StandardBlueprintRegistered == true)
+            {
+                project.PersistenceState = HistoricalVillagePersistenceState.Loaded;
+                project.LastVisitedGameTick = Find.TickManager?.TicksGame ?? project.LastVisitedGameTick;
+            }
         }
     }
 

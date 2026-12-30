@@ -230,8 +230,9 @@
         <actions>
           <li><actionId>housing_zone</actionId><label>定位住宅建设区</label></li>
           <li><actionId>building_plan</actionId><planDefName>RH_EnclosedCommunalVillage_16</planDefName><label>放置暖居合院（19×23；R旋转，T切换地砖）</label></li>
-          <li><actionId>building_plan</actionId><planDefName>HBP_ZW_006_FourResidentHouse</planDefName><label>放置四人村民住宅（9×9）</label></li>
-          <li><actionId>building_plan</actionId><planDefName>HBP_ZW_007_VillageGranary</planDefName><label>放置村庄粮仓（9×7）</label></li>
+          <li><actionId>historical_zone</actionId><markerId>village_footprint</markerId><label>高亮暖居合院占地</label></li>
+          <li><actionId>historical_zone</actionId><markerIds><li>village_residential_01</li><li>village_residential_02</li><li>village_residential_03</li><li>village_residential_04</li></markerIds><label>高亮四间住宅</label></li>
+          <li><actionId>historical_zone</actionId><markerId>village_communal_hall</markerId><label>高亮公共大厅</label></li>
           <li><actionId>return_parent</actionId><label>返回郑武公即位</label></li>
         </actions>
       </li>

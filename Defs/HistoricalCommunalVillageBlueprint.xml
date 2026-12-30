@@ -7,8 +7,29 @@
     <width>19</width><height>23</height>
     <allowRotation>true</allowRotation><allowExistingBuildings>true</allowExistingBuildings>
     <allowPartialBlueprintPlacement>true</allowPartialBlueprintPlacement>
+    <isVillageBlueprint>true</isVillageBlueprint>
+    <villageId>zhengyivillage</villageId>
+    <historicalSiteId>HE001_ZhengOldCapital</historicalSiteId>
+    <villageSlotId>MainVillage</villageSlotId>
+    <blueprintVersion>1</blueprintVersion>
+    <targetPopulation>16</targetPopulation>
+    <activityAreaMarkerId>zw_village_activity_area</activityAreaMarkerId>
     <requiredMarkerId>zw_village_housing_area</requiredMarkerId>
     <advisoryMarkerId>zw_village_food_supply_area</advisoryMarkerId>
+    <villageFunctionalAreas>
+      <li><areaId>VillageFootprint</areaId><areaType>VillageFootprint</areaType><minX>0</minX><minZ>0</minZ><maxX>18</maxX><maxZ>22</maxZ></li>
+      <li><areaId>ResidentialRoom_01</areaId><areaType>ResidentialRoom</areaType><minX>1</minX><minZ>1</minZ><maxX>6</maxX><maxZ>5</maxZ></li>
+      <li><areaId>ResidentialRoom_02</areaId><areaType>ResidentialRoom</areaType><minX>12</minX><minZ>1</minZ><maxX>17</maxX><maxZ>5</maxZ></li>
+      <li><areaId>ResidentialRoom_03</areaId><areaType>ResidentialRoom</areaType><minX>1</minX><minZ>17</minZ><maxX>6</maxX><maxZ>21</maxZ></li>
+      <li><areaId>ResidentialRoom_04</areaId><areaType>ResidentialRoom</areaType><minX>12</minX><minZ>17</minZ><maxX>17</maxX><maxZ>21</maxZ></li>
+      <li><areaId>CommunalHall</areaId><areaType>CommunalHall</areaType><minX>8</minX><minZ>7</minZ><maxX>10</maxX><maxZ>15</maxZ></li>
+      <li><areaId>DiningArea</areaId><areaType>DiningArea</areaType><minX>2</minX><minZ>7</minZ><maxX>16</maxX><maxZ>12</maxZ></li>
+      <li><areaId>RecreationArea</areaId><areaType>RecreationArea</areaType><minX>1</minX><minZ>13</minZ><maxX>5</maxX><maxZ>15</maxZ></li>
+      <li><areaId>FoodStorageArea</areaId><areaType>FoodStorageArea</areaType><minX>12</minX><minZ>13</minZ><maxX>17</maxX><maxZ>15</maxZ></li>
+      <li><areaId>CorridorArea</areaId><areaType>CorridorArea</areaType><minX>8</minX><minZ>1</minZ><maxX>10</maxX><maxZ>21</maxZ></li>
+      <li><areaId>EntranceArea</areaId><areaType>EntranceArea</areaType><minX>8</minX><minZ>0</minZ><maxX>10</maxX><maxZ>0</maxZ></li>
+      <li><areaId>IndoorArea</areaId><areaType>IndoorArea</areaType><minX>1</minX><minZ>1</minZ><maxX>17</maxX><maxZ>21</maxZ></li>
+    </villageFunctionalAreas>
     <thingPatches>
       <li><thingDef>Wall</thingDef><minX>0</minX><minZ>0</minZ><maxX>0</maxX><maxZ>0</maxZ><materialMode>PlayerChoice</materialMode></li>
       <li><thingDef>Wall</thingDef><minX>18</minX><minZ>0</minZ><maxX>18</maxX><maxZ>0</maxZ><materialMode>PlayerChoice</materialMode></li>

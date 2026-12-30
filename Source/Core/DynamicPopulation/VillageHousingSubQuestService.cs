@@ -91,6 +91,15 @@ namespace RimHistory.Core.DynamicPopulation
                     + " for village " + project.VillageId + ".");
             }
             if (!task.Activated || task.Status == VillageHousingSubQuestStatus.ClosedIncomplete) return;
+            if (!project.StandardBlueprintRegistered)
+            {
+                // Legacy free-built villages retain every resident and assignment, but this version
+                // no longer recruits additional residents from arbitrary rooms.
+                if (task.ArrivedVillagerCount > 0 || task.HousedVillagerCount > 0)
+                    project.VillageState = HistoricalVillageConstructionState.LegacyVillage;
+                task.Status = VillageHousingSubQuestStatus.Preparing;
+                return;
+            }
             task.TargetPopulation = Math.Max(1, definition.targetPopulation);
 
             long now = Find.TickManager?.TicksGame ?? 0;
@@ -132,6 +141,12 @@ namespace RimHistory.Core.DynamicPopulation
             // A completed task remains completed forever, while the cached occupancy readout
             // can still reflect later damage or repair to the village.
             if (task.Completed) return;
+
+            if (project.VillageState != HistoricalVillageConstructionState.Active)
+            {
+                task.Status = VillageHousingSubQuestStatus.Preparing;
+                return;
+            }
 
             if (task.ArrivedVillagerCount > task.LastArrivalNoticeCount)
             {
@@ -260,9 +275,19 @@ namespace RimHistory.Core.DynamicPopulation
             validHouseCount = 0;
             diagnosticNotes = new List<string>();
             var reasons = new Dictionary<string, int>();
-            List<IntVec3> housingCells = project.MapCells(map, project.ConstructionCells);
-            var housing = new HashSet<IntVec3>(housingCells);
             entrance = FindEntrance(map, project, null);
+            List<VillageFunctionalAreaRecord> registeredHomes = project.StandardBlueprintRegistered
+                ? project.FunctionalAreas?.Where(area => area?.AreaType == "ResidentialRoom").ToList()
+                    ?? new List<VillageFunctionalAreaRecord>() : null;
+            if (project.StandardBlueprintRegistered && (registeredHomes == null || registeredHomes.Count == 0))
+            {
+                diagnosticNotes.Add("标准蓝图没有注册住宅区域");
+                return new List<SleepingSlot>();
+            }
+            List<IntVec3> housingCells = project.StandardBlueprintRegistered
+                ? registeredHomes.SelectMany(area => HistoricalVillageBlueprintService.GetAreaCells(project, map, area.AreaId)).Distinct().ToList()
+                : project.MapCells(map, project.ConstructionCells);
+            var housing = new HashSet<IntVec3>(housingCells);
             IntVec3 roomEntrance = entrance;
             if (housing.Count == 0)
             {
@@ -270,8 +295,11 @@ namespace RimHistory.Core.DynamicPopulation
                 return new List<SleepingSlot>();
             }
             List<Room> validRooms = new List<Room>();
-            foreach (Room room in housing.Select(cell => RegionAndRoomQuery.RoomAt(cell, map, RegionType.Set_Passable))
-                .Where(room => room != null).Distinct())
+            IEnumerable<Room> candidateRooms = registeredHomes == null
+                ? housing.Select(cell => RegionAndRoomQuery.RoomAt(cell, map, RegionType.Set_Passable))
+                : registeredHomes.SelectMany(area => HistoricalVillageBlueprintService.GetAreaCells(project, map, area.AreaId)
+                    .Select(cell => RegionAndRoomQuery.RoomAt(cell, map, RegionType.Set_Passable)));
+            foreach (Room room in candidateRooms.Where(room => room != null).Distinct())
             {
                 // A map's entire outdoors is represented as one very large Room. Do not
                 // materialize or walk that room while validating a small village footprint.
@@ -289,6 +317,12 @@ namespace RimHistory.Core.DynamicPopulation
                 }
                 List<IntVec3> roomCells = room.Cells.ToList();
                 HashSet<IntVec3> roomCellSet = new HashSet<IntVec3>(roomCells);
+                if (registeredHomes != null && !registeredHomes.Any(area =>
+                    {
+                        HashSet<IntVec3> fixedArea = new HashSet<IntVec3>(HistoricalVillageBlueprintService.GetAreaCells(project, map, area.AreaId));
+                        return roomCells.All(fixedArea.Contains);
+                    }))
+                { AddReason(reasons, "房间不属于标准蓝图住宅区域"); continue; }
                 if (room.CellCount < definition.minimumRoomArea) AddReason(reasons, "室内面积小于 " + definition.minimumRoomArea + " 格");
                 if (roomCells.Any(cell => !housing.Contains(cell))) AddReason(reasons, "房间有部分格子位于住宅建设区域之外");
                 float roofCoverage = roomCells.Count(cell => map.roofGrid.Roofed(cell)) / (float)roomCells.Count;

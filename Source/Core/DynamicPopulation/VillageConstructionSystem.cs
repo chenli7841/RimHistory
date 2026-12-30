@@ -13,6 +13,22 @@ namespace RimHistory.Core.DynamicPopulation
 {
     public enum VillageConstructionStatus { Building, ReadyPending, ArrivalPending, Arriving, Active, ConfigurationError }
     public enum VillageHousingSubQuestStatus { Inactive, Preparing, ReceivingVillagers, Completed, ClosedIncomplete }
+    public enum HistoricalVillageConstructionState { Unregistered, UnderConstruction, ReadyForActivation, Active, Damaged, Inactive, LegacyVillage }
+    public enum HistoricalVillagePersistenceState { Loaded, Unloaded, Dormant, Restoring, Removed }
+
+    public sealed class VillageFunctionalAreaRecord : IExposable
+    {
+        public string AreaId;
+        public string AreaType;
+        public List<int> CellIndices = new List<int>();
+        public void ExposeData()
+        {
+            Scribe_Values.Look(ref AreaId, "areaId");
+            Scribe_Values.Look(ref AreaType, "areaType");
+            Scribe_Collections.Look(ref CellIndices, "cellIndices", LookMode.Value);
+            if (Scribe.mode == LoadSaveMode.PostLoadInit) CellIndices = CellIndices ?? new List<int>();
+        }
+    }
 
     public sealed class VillageHousingSubQuestRuntime : IExposable
     {
@@ -69,6 +85,25 @@ namespace RimHistory.Core.DynamicPopulation
     public sealed class VillageConstructionProject : IExposable
     {
         public string VillageId;
+        public string HistoricalSiteId;
+        public string VillageSlotId;
+        public string BlueprintDefName;
+        public string BlueprintInstanceId;
+        public int BlueprintVersion = 1;
+        public IntVec3 BlueprintOrigin = IntVec3.Invalid;
+        public Rot4 BlueprintRotation = Rot4.North;
+        public HistoricalVillageConstructionState VillageState = HistoricalVillageConstructionState.Unregistered;
+        public HistoricalVillagePersistenceState PersistenceState = HistoricalVillagePersistenceState.Loaded;
+        public long CreatedGameTick = -1;
+        public long ActivatedGameTick = -1;
+        public long LastVisitedGameTick = -1;
+        public int SnapshotVersion = 1;
+        public bool HasEverActivated;
+        public bool StandardBlueprintRegistered;
+        public List<VillageFunctionalAreaRecord> FunctionalAreas = new List<VillageFunctionalAreaRecord>();
+        public int BlueprintRequiredTotal;
+        public int BlueprintRequiredComplete;
+        public List<string> BlueprintMissingEntries = new List<string>();
         public string DisplayName;
         public bool Enabled = true;
         public int TemplateWidth;
@@ -85,6 +120,7 @@ namespace RimHistory.Core.DynamicPopulation
         public int MinRoomArea = 12;
         public int BedsPerHome = 4;
         public int Population = 20;
+        public int TargetPopulation;
         public int StableTicksRequired = 600;
         public VillageConstructionStatus Status = VillageConstructionStatus.Building;
         public int StableTicks;
@@ -145,6 +181,25 @@ namespace RimHistory.Core.DynamicPopulation
         public void ExposeData()
         {
             Scribe_Values.Look(ref VillageId, "villageId");
+            Scribe_Values.Look(ref HistoricalSiteId, "historicalSiteId");
+            Scribe_Values.Look(ref VillageSlotId, "villageSlotId");
+            Scribe_Values.Look(ref BlueprintDefName, "blueprintDefName");
+            Scribe_Values.Look(ref BlueprintInstanceId, "blueprintInstanceId");
+            Scribe_Values.Look(ref BlueprintVersion, "blueprintVersion", 1);
+            Scribe_Values.Look(ref BlueprintOrigin, "blueprintOrigin", IntVec3.Invalid);
+            Scribe_Values.Look(ref BlueprintRotation, "blueprintRotation", Rot4.North);
+            Scribe_Values.Look(ref VillageState, "villageConstructionState", HistoricalVillageConstructionState.Unregistered);
+            Scribe_Values.Look(ref PersistenceState, "villagePersistenceState", HistoricalVillagePersistenceState.Loaded);
+            Scribe_Values.Look(ref CreatedGameTick, "villageCreatedGameTick", -1L);
+            Scribe_Values.Look(ref ActivatedGameTick, "villageActivatedGameTick", -1L);
+            Scribe_Values.Look(ref LastVisitedGameTick, "villageLastVisitedGameTick", -1L);
+            Scribe_Values.Look(ref SnapshotVersion, "villageSnapshotVersion", 1);
+            Scribe_Values.Look(ref HasEverActivated, "villageHasEverActivated", false);
+            Scribe_Values.Look(ref StandardBlueprintRegistered, "standardBlueprintRegistered", false);
+            Scribe_Collections.Look(ref FunctionalAreas, "villageFunctionalAreas", LookMode.Deep);
+            Scribe_Values.Look(ref BlueprintRequiredTotal, "blueprintRequiredTotal", 0);
+            Scribe_Values.Look(ref BlueprintRequiredComplete, "blueprintRequiredComplete", 0);
+            Scribe_Collections.Look(ref BlueprintMissingEntries, "blueprintMissingEntries", LookMode.Value);
             Scribe_Values.Look(ref DisplayName, "displayName");
             Scribe_Values.Look(ref Enabled, "enabled", true);
             Scribe_Values.Look(ref TemplateWidth, "templateWidth", 0);
@@ -161,6 +216,7 @@ namespace RimHistory.Core.DynamicPopulation
             Scribe_Values.Look(ref MinRoomArea, "minRoomArea", 12);
             Scribe_Values.Look(ref BedsPerHome, "bedsPerHome", 4);
             Scribe_Values.Look(ref Population, "population", 20);
+            Scribe_Values.Look(ref TargetPopulation, "targetPopulation", 0);
             Scribe_Values.Look(ref StableTicksRequired, "stableTicksRequired", 600);
             Scribe_Values.Look(ref Status, "status", VillageConstructionStatus.Building);
             Scribe_Values.Look(ref StableTicks, "stableTicks", 0);
@@ -192,6 +248,8 @@ namespace RimHistory.Core.DynamicPopulation
             Scribe_Collections.Look(ref FailureReasons, "failureReasons", LookMode.Value);
             if (Scribe.mode == LoadSaveMode.PostLoadInit)
             {
+                FunctionalAreas = FunctionalAreas ?? new List<VillageFunctionalAreaRecord>();
+                BlueprintMissingEntries = BlueprintMissingEntries ?? new List<string>();
                 ConstructionCells = ConstructionCells ?? new List<int>();
                 PublicSpaceCells = PublicSpaceCells ?? new List<int>();
                 ReservedCells = ReservedCells ?? new List<int>();
@@ -290,7 +348,7 @@ namespace RimHistory.Core.DynamicPopulation
 
     public static class VillageConstructionService
     {
-        public const int ScanInterval = 250;
+        public const int ScanInterval = 2500;
         private static readonly Color ConstructionColor = new Color(0.95f, 0.72f, 0.2f, 0.9f);
         private static readonly Color PublicColor = new Color(0.25f, 0.85f, 0.45f, 0.9f);
         private static readonly Color ReservedColor = new Color(0.35f, 0.65f, 1f, 0.9f);
@@ -411,6 +469,7 @@ namespace RimHistory.Core.DynamicPopulation
         {
             VillageConstructionProject project = GetProject(map);
             if (project == null || !project.Enabled || !project.Validate()) return;
+            HistoricalVillageBlueprintService.RefreshState(map, project);
             if (VillageHousingSubQuestService.TryGetConfiguration(project, out HistoricalVillageHousingSubQuestDef housingDef))
             {
                 VillageHousingSubQuestService.Scan(map, project, housingDef, force);

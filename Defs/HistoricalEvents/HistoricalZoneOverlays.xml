@@ -7,6 +7,36 @@
     <defName>HZO_Zheng_VillageFood</defName><label>村民日常食物供应区</label><markerId>zw_village_food_supply_area</markerId><visualCategory>VillageFoodSupply</visualCategory><showInOverview>true</showInOverview><showOnFirstVisit>true</showOnFirstVisit><displayPriority>45</displayPriority><relatedHistoricalEventId>HE_ZhengWuGongAccession</relatedHistoricalEventId>
   </RimHistory.Core.HistoricalZoneOverlayDefinition>
   <RimHistory.Core.HistoricalZoneOverlayDefinition>
+    <defName>HZO_Zheng_VillageFootprint</defName><label>暖居合院占地</label><markerId>village_footprint</markerId><villageProjectArea>Functional:VillageFootprint</villageProjectArea><visualCategory>ResidentialConstruction</visualCategory><showInOverview>true</showInOverview><showOnFirstVisit>false</showOnFirstVisit><displayPriority>41</displayPriority><relatedHistoricalEventId>HE_ZhengWuGongAccession</relatedHistoricalEventId>
+  </RimHistory.Core.HistoricalZoneOverlayDefinition>
+  <RimHistory.Core.HistoricalZoneOverlayDefinition>
+    <defName>HZO_Zheng_VillageActivity</defName><label>村庄活动范围</label><markerId>zw_village_activity_area</markerId><visualCategory>HistoricalActivity</visualCategory><showInOverview>true</showInOverview><showOnFirstVisit>false</showOnFirstVisit><displayPriority>47</displayPriority><relatedHistoricalEventId>HE_ZhengWuGongAccession</relatedHistoricalEventId>
+  </RimHistory.Core.HistoricalZoneOverlayDefinition>
+  <RimHistory.Core.HistoricalZoneOverlayDefinition>
+    <defName>HZO_Zheng_VillageHome1</defName><label>住宅一</label><markerId>village_residential_01</markerId><villageProjectArea>Functional:ResidentialRoom_01</villageProjectArea><visualCategory>ResidentialConstruction</visualCategory><showInOverview>false</showInOverview><showOnFirstVisit>false</showOnFirstVisit><displayPriority>42</displayPriority><relatedHistoricalEventId>HE_ZhengWuGongAccession</relatedHistoricalEventId>
+  </RimHistory.Core.HistoricalZoneOverlayDefinition>
+  <RimHistory.Core.HistoricalZoneOverlayDefinition>
+    <defName>HZO_Zheng_VillageHome2</defName><label>住宅二</label><markerId>village_residential_02</markerId><villageProjectArea>Functional:ResidentialRoom_02</villageProjectArea><visualCategory>ResidentialConstruction</visualCategory><showInOverview>false</showInOverview><showOnFirstVisit>false</showOnFirstVisit><displayPriority>43</displayPriority><relatedHistoricalEventId>HE_ZhengWuGongAccession</relatedHistoricalEventId>
+  </RimHistory.Core.HistoricalZoneOverlayDefinition>
+  <RimHistory.Core.HistoricalZoneOverlayDefinition>
+    <defName>HZO_Zheng_VillageHome3</defName><label>住宅三</label><markerId>village_residential_03</markerId><villageProjectArea>Functional:ResidentialRoom_03</villageProjectArea><visualCategory>ResidentialConstruction</visualCategory><showInOverview>false</showInOverview><showOnFirstVisit>false</showOnFirstVisit><displayPriority>44</displayPriority><relatedHistoricalEventId>HE_ZhengWuGongAccession</relatedHistoricalEventId>
+  </RimHistory.Core.HistoricalZoneOverlayDefinition>
+  <RimHistory.Core.HistoricalZoneOverlayDefinition>
+    <defName>HZO_Zheng_VillageHome4</defName><label>住宅四</label><markerId>village_residential_04</markerId><villageProjectArea>Functional:ResidentialRoom_04</villageProjectArea><visualCategory>ResidentialConstruction</visualCategory><showInOverview>false</showInOverview><showOnFirstVisit>false</showOnFirstVisit><displayPriority>45</displayPriority><relatedHistoricalEventId>HE_ZhengWuGongAccession</relatedHistoricalEventId>
+  </RimHistory.Core.HistoricalZoneOverlayDefinition>
+  <RimHistory.Core.HistoricalZoneOverlayDefinition>
+    <defName>HZO_Zheng_VillageHall</defName><label>公共大厅</label><markerId>village_communal_hall</markerId><villageProjectArea>Functional:CommunalHall</villageProjectArea><visualCategory>VillageFoodSupply</visualCategory><showInOverview>false</showInOverview><showOnFirstVisit>false</showOnFirstVisit><displayPriority>46</displayPriority><relatedHistoricalEventId>HE_ZhengWuGongAccession</relatedHistoricalEventId>
+  </RimHistory.Core.HistoricalZoneOverlayDefinition>
+  <RimHistory.Core.HistoricalZoneOverlayDefinition>
+    <defName>HZO_Zheng_VillageDining</defName><label>村庄用餐区</label><markerId>village_dining_area</markerId><villageProjectArea>Functional:DiningArea</villageProjectArea><visualCategory>VillageFoodSupply</visualCategory><showInOverview>false</showInOverview><showOnFirstVisit>false</showOnFirstVisit><displayPriority>48</displayPriority><relatedHistoricalEventId>HE_ZhengWuGongAccession</relatedHistoricalEventId>
+  </RimHistory.Core.HistoricalZoneOverlayDefinition>
+  <RimHistory.Core.HistoricalZoneOverlayDefinition>
+    <defName>HZO_Zheng_VillageRecreation</defName><label>村庄娱乐区</label><markerId>village_recreation_area</markerId><villageProjectArea>Functional:RecreationArea</villageProjectArea><visualCategory>HistoricalActivity</visualCategory><showInOverview>false</showInOverview><showOnFirstVisit>false</showOnFirstVisit><displayPriority>49</displayPriority><relatedHistoricalEventId>HE_ZhengWuGongAccession</relatedHistoricalEventId>
+  </RimHistory.Core.HistoricalZoneOverlayDefinition>
+  <RimHistory.Core.HistoricalZoneOverlayDefinition>
+    <defName>HZO_Zheng_VillageCorridor</defName><label>村庄走廊</label><markerId>village_corridor</markerId><villageProjectArea>Functional:CorridorArea</villageProjectArea><visualCategory>HistoricalActivity</visualCategory><showInOverview>false</showInOverview><showOnFirstVisit>false</showOnFirstVisit><displayPriority>50</displayPriority><relatedHistoricalEventId>HE_ZhengWuGongAccession</relatedHistoricalEventId>
+  </RimHistory.Core.HistoricalZoneOverlayDefinition>
+  <RimHistory.Core.HistoricalZoneOverlayDefinition>
     <defName>HZO_Zheng_Ceremony</defName><label>即位仪式场地</label><markerId>zw_accession_event_area</markerId><visualCategory>CeremonyGround</visualCategory><showInOverview>true</showInOverview><showOnFirstVisit>true</showOnFirstVisit><displayPriority>20</displayPriority><relatedHistoricalEventId>HE_ZhengWuGongAccession</relatedHistoricalEventId>
   </RimHistory.Core.HistoricalZoneOverlayDefinition>
   <RimHistory.Core.HistoricalZoneOverlayDefinition>

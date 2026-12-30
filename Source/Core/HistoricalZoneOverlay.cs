@@ -112,6 +112,17 @@ namespace RimHistory.Core
         public HistoricalZoneOverlayMode Mode => mode;
         public string[] CaptureFocusedMarkerIds() => focusedMarkerIds.ToArray();
 
+        public void InvalidateVillageAreas()
+        {
+            foreach (HistoricalZoneOverlayRuntime zone in zones)
+            {
+                if (zone?.Mesh != null) UnityEngine.Object.Destroy(zone.Mesh);
+                if (zone?.BorderMesh != null) UnityEngine.Object.Destroy(zone.BorderMesh);
+            }
+            zones.Clear();
+            cacheBuilt = false;
+        }
+
         public void RestoreOverlayState(HistoricalZoneOverlayMode previousMode, IEnumerable<string> previousFocusedMarkerIds)
         {
             focusedMarkerIds.Clear();
@@ -331,9 +342,16 @@ namespace RimHistory.Core
             foreach (HistoricalZoneOverlayDefinition definition in DefDatabase<HistoricalZoneOverlayDefinition>.AllDefsListForReading
                 .Where(item => item != null && item.enabled && IsDefinitionForMap(item, map)))
             {
+                List<IntVec3> cells = null;
+                if (definition.villageProjectArea?.StartsWith("Functional:", StringComparison.Ordinal) == true)
+                {
+                    VillageConstructionProject project = VillageConstructionService.GetProject(map);
+                    cells = GetVillageProjectCells(project, definition.villageProjectArea, map);
+                    if (cells.Count > 0) AddZoneRuntime(definition, cells);
+                    continue;
+                }
                 EasternZhouBattleMarker marker = layout.Markers?.FirstOrDefault(item => item != null
                     && string.Equals(item.Id, definition.MarkerId, StringComparison.Ordinal));
-                List<IntVec3> cells = null;
                 if (marker == null)
                 {
                     VillageConstructionProject villageProject = VillageConstructionService.GetProject(map);
@@ -402,6 +420,8 @@ namespace RimHistory.Core
                 : areaSource == "PublicSpace" ? project.PublicSpaceCells
                 : areaSource == "Reserved" ? project.ReservedCells
                 : null;
+            if (areaSource.StartsWith("Functional:", StringComparison.Ordinal))
+                return HistoricalVillageBlueprintService.GetAreaCells(project, targetMap, areaSource.Substring("Functional:".Length));
             return source == null ? new List<IntVec3>()
                 : project.MapCells(targetMap, source).Where(cell => cell.InBounds(targetMap)).Distinct().ToList();
         }

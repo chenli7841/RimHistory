@@ -26,7 +26,9 @@ namespace RimHistory.Core.DynamicPopulation
             foreach (VillageActivityArea area in project.GetActivityAreas(type)
                 .OrderBy(candidate => candidate.Cells.Count(cell => cell >= 0)))
             {
-                List<IntVec3> cells = project.MapCells(pawn.Map, area.Cells).Distinct().ToList();
+                List<IntVec3> cells = project.MapCells(pawn.Map, area.Cells).Where(cell =>
+                    !project.StandardBlueprintRegistered || HistoricalVillageBlueprintService.IsActivityCell(pawn.Map, project, cell))
+                    .Distinct().ToList();
                 int occupiedCount = cells.Count(reservedCells.Contains);
                 if (occupiedCount >= area.Capacity) continue;
                 Job areaJob = MakeJob(pawn, cells, reservedCells, reservedRegion, area.Capacity,
@@ -35,7 +37,9 @@ namespace RimHistory.Core.DynamicPopulation
             }
             if (type == "Public" && !(project.ActivityAreas ?? new List<VillageActivityArea>()).Any(area => area?.Type == "Public"))
             {
-                List<IntVec3> publicCells = project.MapCells(pawn.Map, project.PublicSpaceCells).Distinct().ToList();
+                List<IntVec3> publicCells = project.MapCells(pawn.Map, project.PublicSpaceCells).Where(cell =>
+                    !project.StandardBlueprintRegistered || HistoricalVillageBlueprintService.IsActivityCell(pawn.Map, project, cell))
+                    .Distinct().ToList();
                 if (publicCells.Count(reservedCells.Contains) < 4)
                 {
                     Job publicJob = MakeJob(pawn, publicCells, reservedCells, reservedRegion, 4, 3, activity, duration);
@@ -67,6 +71,7 @@ namespace RimHistory.Core.DynamicPopulation
             string type = typeCode == 1 ? "Farm" : typeCode == 2 ? "Workshop" : typeCode == 3 ? "Public"
                 : typeCode == 4 ? "TemporaryRest" : null;
             if (type == null || map == null || project == null) return false;
+            if (project.StandardBlueprintRegistered && !HistoricalVillageBlueprintService.IsActivityCell(map, project, cell)) return false;
             if (type == "Public" && !(project.ActivityAreas ?? new List<VillageActivityArea>()).Any(area => area?.Type == "Public"))
                 return project.MapCells(map, project.PublicSpaceCells).Contains(cell);
             return project.GetActivityAreas(type).Any(area => project.MapCells(map, area.Cells).Contains(cell));

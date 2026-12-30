@@ -73,6 +73,7 @@ namespace RimHistory.Core
             HistoricalVillageHousingSubQuestDef definition, VillageHousingSubQuestRuntime task)
         {
             if (definition == null) return null;
+            VillageConstructionProject project = VillageHousingSubQuestService.ProjectFor(instance);
             bool available = task != null && task.Activated;
             bool completed = task?.Completed == true || task?.Status == VillageHousingSubQuestStatus.Completed;
             bool closed = task?.Status == VillageHousingSubQuestStatus.ClosedIncomplete;
@@ -80,15 +81,22 @@ namespace RimHistory.Core
             var data = new HistoricalSubQuestDisplayData
             {
                 stableId = "village_housing", title = "安居之所", optional = true,
-                shortDescription = "为 " + target + " 名村民提供符合条件的住宅及睡眠位置。有效容量增加后，村民会分批抵达并入住。",
-                background = "郑邑将有一批村民陆续迁入。你可以在指定住宅建设区内修建能够遮风避雨的住所，帮助他们在动荡时期安居。",
-                completionGuide = "在指定住宅建设区域内修建符合条件的房屋，并提供足够的有效睡眠位置。无需一次建完，村民会按现有安置机制逐步抵达；全部目标村民入住后任务自动完成。",
-                status = completed ? "已完成" : closed ? "已结束，未全部完成" : available
-                    ? task.Status == VillageHousingSubQuestStatus.ReceivingVillagers ? "村民正在入住" : "筹备中"
-                    : instance.state == HistoricalEventState.Completed ? "未激活" : "可选，尚未激活",
+                shortDescription = "在指定区域内放置并完成暖居合院标准蓝图，再于四间住宅中提供睡眠位置。主体启用后，村民将按有效容量陆续入住。",
+                background = "郑邑将有一批村民陆续迁入。暖居合院提供四间住宅和公共生活空间，床铺由玩家自行建造。",
+                completionGuide = "请在指定村庄建设区内完成暖居合院蓝图。主体启用后，只有蓝图指定的四间住宅可吸引新村民；全部目标村民实际入住后任务完成。",
+                status = completed ? "已完成" : closed ? "已结束，未全部完成" : project?.VillageState switch
+                {
+                    HistoricalVillageConstructionState.Active => available && task.Status == VillageHousingSubQuestStatus.ReceivingVillagers ? "村民正在入住" : "村庄已启用",
+                    HistoricalVillageConstructionState.Damaged => "村庄主体受损",
+                    HistoricalVillageConstructionState.UnderConstruction => "主体施工中",
+                    HistoricalVillageConstructionState.LegacyVillage => "旧版村庄，保留现有居民",
+                    _ => available ? "等待放置标准蓝图" : "可选，尚未激活"
+                },
                 completed = completed, closed = closed,
                 progressAvailable = available,
-                availabilityNote = available ? "当前显示任务系统最近一次记录的进度。" : "抵达郑邑并激活子任务后，现场进度才可读取。",
+                availabilityNote = project?.StandardBlueprintRegistered == true
+                    ? "村庄身份与建设状态已登记。地图及居民仍依赖原版存档保存，本阶段没有实现抛弃地图后的独立恢复。"
+                    : "放置暖居合院前不会创建正式村庄实例。",
                 deadline = definition.allowCompletionAfterParentEvent
                     ? "没有固定的历史日期截止时间。子任务可在即位事件结束后继续进行，直至现有村庄任务关闭。"
                     : "需要在郑武公即位事件结束前完成。",
@@ -97,19 +105,32 @@ namespace RimHistory.Core
                     : completed || closed ? "暂无完整历史人数记录。" : null
             };
             data.requirements.Add("计划安置村民：" + target + "人。");
-            data.requirements.Add("住宅须位于指定建设区内，具备完整墙壁、可通行的门和完整屋顶；每间房屋至少有 " + definition.minimumRoomArea + " 格室内空间。");
+            data.requirements.Add("必须先完成暖居合院标准蓝图的结构、地板、屋顶和基础家具。床铺、食物及燃料库存不属于村庄启用条件。");
+            data.requirements.Add("新入住床位只在标准蓝图指定的四间住宅中计入；大厅及村庄外围自建房不吸引新村民。旧存档居民会保留。");
             if (definition.requiredRoofCoverage > 0f)
                 data.requirements.Add("屋顶覆盖率至少为 " + Mathf.RoundToInt(definition.requiredRoofCoverage * 100f) + "%。");
             data.requirements.Add("住宅内须有村民可用且能够抵达的睡眠位置；可用床铺或睡眠点。");
             data.requirements.Add(definition.requireArtificialFloor ? "住宅地面必须铺设人工地板。" : "住宅不要求铺设人工地板。");
             if (definition.requireTemperatureComfort) data.requirements.Add("住宅温度必须满足现有舒适范围要求。");
-            data.requirements.Add("不要求固定住宅栋数；多名村民可以住在同一住宅，按有效睡眠位置计数。");
+            data.requirements.Add("床铺仍由玩家提供，并按现有睡眠位置规则计算。");
             data.requirements.Add(definition.allowDoubleBeds ? "允许双人床按实际睡眠位置数计入。" : "双人床最多按一个睡眠位置计入。");
             if (definition.allowSleepingSpots) data.requirements.Add("符合条件的睡眠点也可计入有效睡眠位置。");
-            if (target == 16 && definition.allowDoubleBeds)
-                data.requirements.Add("可选布局示例：4栋住宅、每栋4个睡眠位置；8栋、每栋2个；或16栋、每栋1个。也可采用其他布局，这些示例不是硬性要求。");
             if (DefDatabase<VillageFoodSupplyDef>.AllDefsListForReading.Any(item => item?.villageId == definition.villageId))
                 data.requirements.Add("额外食物供应属于自愿帮助，不是完成安置的条件；村民也可依靠自备干粮生活。");
+            if (project?.StandardBlueprintRegistered == true)
+            {
+                data.progress.Add(new HistoricalSubQuestProgressItem
+                {
+                    label = "主体建设",
+                    value = project.BlueprintRequiredComplete,
+                    target = project.BlueprintRequiredTotal
+                });
+                if (project.VillageState == HistoricalVillageConstructionState.Damaged)
+                    data.diagnostics.Add("村庄主体部分受损，现有居民及历史任务记录保留。修复蓝图必需结构后可恢复运行。");
+                else if (project.VillageState == HistoricalVillageConstructionState.UnderConstruction)
+                    data.diagnostics.AddRange((project.BlueprintMissingEntries ?? new List<string>()).Take(4).Select(item => "蓝图尚缺：" + item));
+            }
+            else data.diagnostics.Add("尚未放置暖居合院标准蓝图。预览或取消操作不会登记村庄。");
             if (!available) return data;
 
             data.progress.Add(new HistoricalSubQuestProgressItem { label = "已入住村民", value = task.HousedVillagerCount, target = target });
@@ -120,7 +141,6 @@ namespace RimHistory.Core
             data.progress.Add(new HistoricalSubQuestProgressItem { label = "正在前往住宅", value = task.PendingArrivalCount, target = 0 });
             data.progress.Add(new HistoricalSubQuestProgressItem { label = "尚无有效住所", value = task.UnhousedVillagerCount, target = 0 });
             data.progress.Add(new HistoricalSubQuestProgressItem { label = "尚可分配睡眠位置", value = task.AvailableSleepingSlots, target = 0 });
-            VillageConstructionProject project = VillageHousingSubQuestService.ProjectFor(instance);
             CivilianSettlementState settlement = project == null ? null
                 : Find.World?.GetComponent<WorldComponent_DynamicPopulation>()?.GetByTile(instance.targetTileId);
             List<CivilianResidentRecord> householdResidents = (settlement?.Residents ?? new List<CivilianResidentRecord>())
