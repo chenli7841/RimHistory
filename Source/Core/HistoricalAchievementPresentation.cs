@@ -421,6 +421,47 @@ namespace RimHistory.Core
                 return;
             }
 
+            if (providerId == "zw_building_plan")
+            {
+                List<HistoricalBuildingPlanInstance> plans = WorldComponent_HistoricalBuildingPlans.Current?.instances
+                    ?.Where(plan => plan != null && plan.planDefName == "HBP_ZW_009_FullAccessionHall"
+                        && plan.targetTileId == instance.targetTileId
+                        && (plan.sourceHistoricalEventId == instance.eventId || plan.sourceHistoricalEventId == "HE_ZhengWuGongAccession"))
+                    .OrderByDescending(plan => plan.createdTick).ToList() ?? new List<HistoricalBuildingPlanInstance>();
+                HistoricalBuildingPlanInstance completed = plans.FirstOrDefault(plan => plan.hasEverCompleted
+                    || HistoricalBuildingPlanService.IsCurrentlyComplete(plan.instanceId));
+                if (completed != null)
+                {
+                    item.Status = HistoricalAchievementPresentationStatus.Awarded;
+                    item.DataAvailability = HistoricalDetailDataStatus.Available;
+                    item.AwardedTick = completed.completedTick;
+                    item.EvaluationResultText = "完整即位礼院的全部必需施工条目已完成。";
+                    item.ResultMetrics.Add(new HistoricalReportMetric { label = "蓝图", value = "完整即位礼院" });
+                    item.ResultMetrics.Add(new HistoricalReportMetric { label = "完工时间", value = completed.completedTick.ToString(CultureInfo.InvariantCulture) });
+                    return;
+                }
+                HistoricalBuildingPlanInstance planInstance = plans.FirstOrDefault();
+                item.DataAvailability = HistoricalDetailDataStatus.Available;
+                if (planInstance == null)
+                {
+                    item.Status = HistoricalAchievementPresentationStatus.AwaitingActivity;
+                    item.CurrentText = "尚未放置完整即位礼院蓝图。放置后会自动追踪必需建筑与地砖的施工进度。";
+                }
+                else if (planInstance.state == HistoricalBuildingPlanState.Available)
+                {
+                    item.Status = HistoricalAchievementPresentationStatus.AwaitingActivity;
+                    item.CurrentText = "蓝图已准备，等待在地图上选定位置。";
+                }
+                else
+                {
+                    HistoricalBuildingPlanProgress progress = HistoricalBuildingPlanService.GetProgress(planInstance.instanceId);
+                    item.Status = HistoricalAchievementPresentationStatus.Evaluating;
+                    item.CurrentText = "完整即位礼院施工中：必需条目 " + progress.requiredComplete + " / "
+                        + progress.requiredTotal + " 已完成。";
+                }
+                return;
+            }
+
             item.Status = HistoricalAchievementPresentationStatus.NotYetAvailable;
             item.DataAvailability = HistoricalDetailDataStatus.NotYetAvailable;
             item.CurrentText = "此成就尚无可用的现场评价数据。";

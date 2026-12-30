@@ -458,6 +458,9 @@ namespace RimHistory.Core.DynamicPopulation
         public Gender Gender;
         public string BedFacilityId;
         public int SleepingSlotIndex = -1;
+        public string HouseholdId;
+        public string HouseholdType;
+        public string PartnerResidentId;
         public int NextAllowedFoodSearchTick;
         public int LastFoodConsumptionTick;
         public int AuthorizedFoodThingId = -1;
@@ -485,6 +488,9 @@ namespace RimHistory.Core.DynamicPopulation
             Scribe_Values.Look(ref Gender, "gender");
             Scribe_Values.Look(ref BedFacilityId, "bedFacilityId");
             Scribe_Values.Look(ref SleepingSlotIndex, "sleepingSlotIndex", -1);
+            Scribe_Values.Look(ref HouseholdId, "householdId");
+            Scribe_Values.Look(ref HouseholdType, "householdType");
+            Scribe_Values.Look(ref PartnerResidentId, "partnerResidentId");
             Scribe_Values.Look(ref NextAllowedFoodSearchTick, "nextAllowedFoodSearchTick", 0);
             Scribe_Values.Look(ref LastFoodConsumptionTick, "lastFoodConsumptionTick", 0);
             Scribe_Values.Look(ref AuthorizedFoodThingId, "authorizedFoodThingId", -1);

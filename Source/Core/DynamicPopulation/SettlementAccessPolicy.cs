@@ -114,6 +114,11 @@ namespace RimHistory.Core.DynamicPopulation
             identities.Add(pawn, new ResidentIdentityBox(record));
         }
 
+        public static void Unregister(Pawn pawn)
+        {
+            if (pawn != null) identities.Remove(pawn);
+        }
+
         public static bool IsSettlementResident(Pawn pawn) => pawn != null && identities.TryGetValue(pawn, out _);
         public static bool IsCivilianResident(Pawn pawn) => IsSettlementResident(pawn);
 

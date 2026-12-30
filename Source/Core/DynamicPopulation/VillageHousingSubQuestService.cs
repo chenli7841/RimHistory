@@ -24,6 +24,12 @@ namespace RimHistory.Core.DynamicPopulation
             public int CellIndex;
         }
 
+        private sealed class ArrivalUnit
+        {
+            public List<SleepingSlot> Slots = new List<SleepingSlot>();
+            public bool MarriedCouple => Slots.Count == 2;
+        }
+
         public static bool TryGetConfiguration(VillageConstructionProject project,
             out HistoricalVillageHousingSubQuestDef definition)
         {
@@ -531,76 +537,131 @@ namespace RimHistory.Core.DynamicPopulation
                 .Where(id => !string.IsNullOrEmpty(id)), StringComparer.Ordinal);
             while (ids.Contains(project.VillageId + "_housing_" + serial)) serial++;
             int spawned = 0;
-            foreach (SleepingSlot slot in slots.Take(count).ToList())
+            foreach (ArrivalUnit unit in SelectArrivalUnits(slots, count))
             {
-                if (edgeCells.Count == 0) break;
-                string residentId = project.VillageId + "_housing_" + serial++;
-                while (ids.Contains(residentId)) residentId = project.VillageId + "_housing_" + serial++;
-                int seed = SettlementSeedUtility.CreateSeed(Find.World, state.TileId, "VHS:" + definition.defName + ":" + residentId, 1);
-                Rand.PushState(seed);
-                Pawn pawn = null;
+                if (edgeCells.Count < unit.Slots.Count || spawned + unit.Slots.Count > count) continue;
+                string householdId = project.VillageId + "_household_" + serial;
+                var pawns = new List<Pawn>();
+                var records = new List<CivilianResidentRecord>();
+                bool committed = false;
                 try
                 {
-                    int age = Rand.RangeInclusive(18, 45);
-                    Gender gender = Rand.Bool ? Gender.Male : Gender.Female;
-                    pawn = PawnGenerator.GeneratePawn(new PawnGenerationRequest(demography.pawnKind, faction,
-                        PawnGenerationContext.NonPlayer, map.Tile, forceGenerateNewPawn: true,
-                        canGeneratePawnRelations: false, allowAddictions: false, allowPregnant: false,
-                        forceNoIdeo: true, forceNoBackstory: true, forceNoGear: true, dontGiveWeapon: true,
-                        fixedBiologicalAge: age, fixedChronologicalAge: age, fixedGender: gender));
-                    if (pawn == null) continue;
-                    string name = demography.surnames[Rand.Range(0, demography.surnames.Count)]
-                        + demography.givenNames[Rand.Range(0, demography.givenNames.Count)];
-                    pawn.Name = new NameSingle(name, false);
-                    ThingDef clothing = pawn.DevelopmentalStage == DevelopmentalStage.Child
-                        ? demography.childApparel : demography.adultApparel;
-                    if (clothing != null && pawn.apparel != null && ApparelUtility.HasPartsToWear(pawn, clothing))
-                        pawn.apparel.Wear((Apparel)ThingMaker.MakeThing(clothing,
-                            clothing.MadeFromStuff ? GenStuff.DefaultStuffFor(clothing) : null), false);
-                    string roleProfile = serial % 5 < 2 ? "Farmer" : serial % 5 == 2 ? "Craftsman" : "Civilian";
-                    string roleName = DefDatabase<CivilianResidentRoleDef>.AllDefsListForReading
-                        .FirstOrDefault(role => role.activityProfile == roleProfile)?.defName;
-                    var record = new CivilianResidentRecord
+                    for (int member = 0; member < unit.Slots.Count; member++)
                     {
-                        SettlementId = state.SettlementId,
-                        ResidentId = residentId,
-                        Name = name,
-                        BiologicalAge = age,
-                        AppearanceSeed = seed,
-                        Gender = gender,
-                        PawnKindDefName = demography.pawnKind.defName,
-                        RoleDefName = roleName,
-                        BedFacilityId = slot.FacilityId,
-                        SleepingSlotIndex = slot.SlotIndex,
-                        SpawnCellIndex = map.cellIndices.CellToIndex(edgeCells[0]),
-                        ArrivalInProgress = true,
-                        HasEverCompletedArrival = false
-                    };
-                    CivilianResidentIdentity.Register(pawn, record);
-                    GenSpawn.Spawn(pawn, edgeCells[0], map);
-                    if (!pawn.Spawned) continue;
-                    state.Residents.Add(record);
-                    ids.Add(residentId);
-                    Job gotoEntry = JobMaker.MakeJob(JobDefOf.Goto, entrance);
-                    pawn.jobs.StartJob(gotoEntry, JobCondition.InterruptForced, null, false, true);
-                    edgeCells.RemoveAt(0);
-                    spawned++;
+                        string residentId = project.VillageId + "_housing_" + serial++;
+                        while (ids.Contains(residentId)) residentId = project.VillageId + "_housing_" + serial++;
+                        int seed = SettlementSeedUtility.CreateSeed(Find.World, state.TileId,
+                            "VHS:" + definition.defName + ":" + residentId, 1);
+                        Gender gender = unit.MarriedCouple ? (member == 0 ? Gender.Male : Gender.Female)
+                            : (Rand.Bool ? Gender.Male : Gender.Female);
+                        Pawn pawn = GenerateResident(map, faction, demography, seed, gender);
+                        if (pawn == null) throw new InvalidOperationException("Pawn generation returned null.");
+                        string roleProfile = serial % 5 < 2 ? "Farmer" : serial % 5 == 2 ? "Craftsman" : "Civilian";
+                        string roleName = DefDatabase<CivilianResidentRoleDef>.AllDefsListForReading
+                            .FirstOrDefault(role => role.activityProfile == roleProfile)?.defName;
+                        records.Add(new CivilianResidentRecord
+                        {
+                            SettlementId = state.SettlementId, ResidentId = residentId, Name = pawn.Name?.ToStringShort ?? "村民",
+                            BiologicalAge = pawn.ageTracker?.AgeBiologicalYearsFloat ?? 18f, AppearanceSeed = seed,
+                            Gender = pawn.gender, PawnKindDefName = demography.pawnKind.defName, RoleDefName = roleName,
+                            BedFacilityId = unit.Slots[member].FacilityId, SleepingSlotIndex = unit.Slots[member].SlotIndex,
+                            SpawnCellIndex = map.cellIndices.CellToIndex(edgeCells[member]), HouseholdId = householdId,
+                            HouseholdType = unit.MarriedCouple ? "MarriedCouple" : "Single",
+                            ArrivalInProgress = true, HasEverCompletedArrival = false
+                        });
+                        pawns.Add(pawn);
+                    }
+                    if (unit.MarriedCouple)
+                    {
+                        records[0].PartnerResidentId = records[1].ResidentId;
+                        records[1].PartnerResidentId = records[0].ResidentId;
+                        pawns[0].relations.AddDirectRelation(PawnRelationDefOf.Spouse, pawns[1]);
+                    }
+                    for (int member = 0; member < pawns.Count; member++)
+                    {
+                        CivilianResidentIdentity.Register(pawns[member], records[member]);
+                        GenSpawn.Spawn(pawns[member], edgeCells[member], map);
+                        if (!pawns[member].Spawned) throw new InvalidOperationException("A household member could not spawn.");
+                    }
+                    state.Residents.AddRange(records);
+                    foreach (CivilianResidentRecord record in records) ids.Add(record.ResidentId);
+                    foreach (Pawn pawn in pawns)
+                        pawn.jobs.StartJob(JobMaker.MakeJob(JobDefOf.Goto, entrance), JobCondition.InterruptForced, null, false, true);
+                    edgeCells.RemoveRange(0, pawns.Count);
+                    spawned += pawns.Count;
+                    committed = true;
                 }
                 catch (Exception exception)
                 {
-                    Log.Warning("[RimHistory][VillageHousing] Arrival paused for " + residentId + ": "
+                    Log.Warning("[RimHistory][VillageHousing] Household arrival paused for " + householdId + ": "
                         + exception.GetBaseException().Message);
                 }
                 finally
                 {
-                    Rand.PopState();
-                    if (pawn != null && !pawn.Spawned && !pawn.Destroyed && Find.WorldPawns?.Contains(pawn) != true)
-                        pawn.Destroy(DestroyMode.Vanish);
+                    if (!committed)
+                    {
+                        state.Residents.RemoveAll(record => records.Contains(record));
+                        foreach (Pawn pawn in pawns)
+                        {
+                            CivilianResidentIdentity.Unregister(pawn);
+                            if (pawn != null && !pawn.Destroyed) pawn.Destroy(DestroyMode.Vanish);
+                        }
+                    }
                 }
             }
             return spawned;
         }
 
+        private static List<ArrivalUnit> SelectArrivalUnits(List<SleepingSlot> slots, int populationLimit)
+        {
+            var units = new List<ArrivalUnit>();
+            if (slots == null || populationLimit <= 0) return units;
+            foreach (IGrouping<Building_Bed, SleepingSlot> group in slots.Where(slot => slot?.Bed != null)
+                .OrderBy(slot => slot.Bed.thingIDNumber).ThenBy(slot => slot.SlotIndex).GroupBy(slot => slot.Bed))
+            {
+                List<SleepingSlot> bedSlots = group.OrderBy(slot => slot.SlotIndex).ToList();
+                if (group.Key.SleepingSlotsCount == 2 && bedSlots.Any(slot => slot.SlotIndex == 0)
+                    && bedSlots.Any(slot => slot.SlotIndex == 1))
+                    units.Add(new ArrivalUnit { Slots = new List<SleepingSlot>
+                        { bedSlots.First(slot => slot.SlotIndex == 0), bedSlots.First(slot => slot.SlotIndex == 1) } });
+                else if (group.Key.SleepingSlotsCount == 1 && bedSlots.Count > 0)
+                    units.Add(new ArrivalUnit { Slots = new List<SleepingSlot> { bedSlots[0] } });
+            }
+            var selected = new List<ArrivalUnit>();
+            int population = 0;
+            foreach (ArrivalUnit unit in units)
+            {
+                if (population + unit.Slots.Count > populationLimit) continue;
+                selected.Add(unit);
+                population += unit.Slots.Count;
+            }
+            return selected;
+        }
+
+        private static Pawn GenerateResident(Map map, Faction faction, CivilianDemographyDef demography, int seed, Gender gender)
+        {
+            Rand.PushState(seed);
+            try
+            {
+                int age = Rand.RangeInclusive(18, 45);
+                Pawn pawn = PawnGenerator.GeneratePawn(new PawnGenerationRequest(demography.pawnKind, faction,
+                    PawnGenerationContext.NonPlayer, map.Tile, forceGenerateNewPawn: true, canGeneratePawnRelations: false,
+                    allowAddictions: false, allowPregnant: false, forceNoIdeo: true, forceNoBackstory: true,
+                    forceNoGear: true, dontGiveWeapon: true, fixedBiologicalAge: age,
+                    fixedChronologicalAge: age, fixedGender: gender));
+                if (pawn == null) return null;
+                string name = demography.surnames[Rand.Range(0, demography.surnames.Count)]
+                    + demography.givenNames[Rand.Range(0, demography.givenNames.Count)];
+                pawn.Name = new NameSingle(name, false);
+                ThingDef clothing = pawn.DevelopmentalStage == DevelopmentalStage.Child
+                    ? demography.childApparel : demography.adultApparel;
+                if (clothing != null && pawn.apparel != null && ApparelUtility.HasPartsToWear(pawn, clothing))
+                    pawn.apparel.Wear((Apparel)ThingMaker.MakeThing(clothing,
+                        clothing.MadeFromStuff ? GenStuff.DefaultStuffFor(clothing) : null), false);
+                return pawn;
+            }
+            finally { Rand.PopState(); }
+        }
         private static List<IntVec3> SafeArrivalCells(Map map, Faction faction, IntVec3 entrance)
         {
             var perimeter = new List<IntVec3>();

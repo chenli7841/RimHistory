@@ -120,6 +120,18 @@ namespace RimHistory.Core
             data.progress.Add(new HistoricalSubQuestProgressItem { label = "正在前往住宅", value = task.PendingArrivalCount, target = 0 });
             data.progress.Add(new HistoricalSubQuestProgressItem { label = "尚无有效住所", value = task.UnhousedVillagerCount, target = 0 });
             data.progress.Add(new HistoricalSubQuestProgressItem { label = "尚可分配睡眠位置", value = task.AvailableSleepingSlots, target = 0 });
+            VillageConstructionProject project = VillageHousingSubQuestService.ProjectFor(instance);
+            CivilianSettlementState settlement = project == null ? null
+                : Find.World?.GetComponent<WorldComponent_DynamicPopulation>()?.GetByTile(instance.targetTileId);
+            List<CivilianResidentRecord> householdResidents = (settlement?.Residents ?? new List<CivilianResidentRecord>())
+                .Where(record => record != null && record.SettlementId == project?.VillageId
+                    && !record.Dead && !record.Departed).ToList();
+            int singles = householdResidents.Count(record => record.HouseholdType == "Single");
+            int couples = householdResidents.Where(record => record.HouseholdType == "MarriedCouple"
+                    && !string.IsNullOrEmpty(record.HouseholdId))
+                .Select(record => record.HouseholdId).Distinct(StringComparer.Ordinal).Count();
+            data.progress.Add(new HistoricalSubQuestProgressItem { label = "单身村民", value = singles, target = 0 });
+            data.progress.Add(new HistoricalSubQuestProgressItem { label = "夫妻家庭", value = couples, target = 0 });
             data.diagnostics.AddRange(task.DiagnosticNotes ?? new List<string>());
             if (data.diagnostics.Count == 0 && task.ValidHouseCount <= 0)
                 data.diagnostics.Add("目前没有记录到有效住宅。请检查住宅位置、封闭性、屋顶、室内面积和入口条件。");

@@ -33,6 +33,8 @@ namespace RimHistory.Core
     {
         public string symbol;
         public ThingDef thingDef;
+        public string thingDefName;
+        public string fallbackThingDefName;
         public TerrainDef terrainDef;
         public Rot4 rotation = Rot4.North;
         public HistoricalPlanMaterialMode materialMode = HistoricalPlanMaterialMode.Default;
@@ -44,6 +46,52 @@ namespace RimHistory.Core
         public string roleTag;
     }
 
+    public sealed class HistoricalBuildingPlanPlacement
+    {
+        public string symbol;
+        public int x;
+        public int z;
+        public int rotation;
+    }
+
+    public sealed class HistoricalBuildingPlanTerrainPatch
+    {
+        public TerrainDef terrainDef;
+        public int minX;
+        public int minZ;
+        public int maxX;
+        public int maxZ;
+    }
+
+    public sealed class HistoricalBuildingPlanThingPatch
+    {
+        public ThingDef thingDef;
+        public int minX;
+        public int minZ;
+        public int maxX;
+        public int maxZ;
+        public HistoricalPlanMaterialMode materialMode = HistoricalPlanMaterialMode.Default;
+        public ThingDef requiredStuff;
+        public int rotation;
+    }
+
+    public sealed class HistoricalBuildingPlanRoofPatch
+    {
+        public int minX;
+        public int minZ;
+        public int maxX;
+        public int maxZ;
+    }
+
+    public sealed class HistoricalBuildingPlanComponent
+    {
+        public HistoricalBuildingPlanDef planDef;
+        public int originX;
+        public int originZ;
+        public int rotation;
+        public bool mirrorX;
+    }
+
     public sealed class HistoricalBuildingPlanDef : Def
     {
         public int width;
@@ -52,17 +100,25 @@ namespace RimHistory.Core
         public bool allowExistingBuildings = true;
         public bool allowPartialBlueprintPlacement = true;
         public bool requirePlayerOwnership = true;
+        public string requiredMarkerId;
+        public string advisoryMarkerId;
         public List<HistoricalBuildingPlanEntry> entries = new List<HistoricalBuildingPlanEntry>();
         public List<string> buildingLayout = new List<string>();
         public List<string> terrainLayout = new List<string>();
         public List<HistoricalBuildingPlanSymbol> symbols = new List<HistoricalBuildingPlanSymbol>();
+        public List<HistoricalBuildingPlanPlacement> placements = new List<HistoricalBuildingPlanPlacement>();
+        public List<HistoricalBuildingPlanTerrainPatch> terrainPatches = new List<HistoricalBuildingPlanTerrainPatch>();
+        public List<HistoricalBuildingPlanThingPatch> thingPatches = new List<HistoricalBuildingPlanThingPatch>();
+        public List<HistoricalBuildingPlanRoofPatch> roofPatches = new List<HistoricalBuildingPlanRoofPatch>();
+        public List<HistoricalBuildingPlanComponent> components = new List<HistoricalBuildingPlanComponent>();
         private bool characterLayoutsBuilt;
 
         public override IEnumerable<string> ConfigErrors()
         {
             foreach (string error in base.ConfigErrors()) yield return error;
             if (width <= 0 || height <= 0) yield return "Historical building plan dimensions must be positive.";
-            if (entries == null || entries.Count == 0)
+            if ((entries == null || entries.Count == 0) && !(components?.Any(item => item?.planDef != null) == true)
+                && !(placements?.Count > 0) && !(terrainPatches?.Count > 0) && !(thingPatches?.Count > 0))
                 yield return "Historical building plan has no explicit entries or character layout.";
             if (entries == null) yield break;
             foreach (HistoricalBuildingPlanEntry entry in entries)
@@ -98,6 +154,25 @@ namespace RimHistory.Core
             }
             if (symbols != null && symbols.Where(symbol => symbol != null).GroupBy(symbol => symbol.symbol).Any(group => group.Count() > 1))
                 yield return "Historical building plan symbol values must be unique.";
+            foreach (HistoricalBuildingPlanPlacement placement in placements ?? new List<HistoricalBuildingPlanPlacement>())
+                if (placement == null || placement.symbol.NullOrEmpty() || placement.x < 0 || placement.x >= width
+                    || placement.z < 0 || placement.z >= height || placement.rotation < 0 || placement.rotation > 3)
+                    yield return "A symbolic placement is invalid or outside the declared plan bounds.";
+            foreach (HistoricalBuildingPlanTerrainPatch patch in terrainPatches ?? new List<HistoricalBuildingPlanTerrainPatch>())
+                if (patch == null || patch.terrainDef == null || patch.minX < 0 || patch.minZ < 0 || patch.maxX >= width
+                    || patch.maxZ >= height || patch.minX > patch.maxX || patch.minZ > patch.maxZ)
+                    yield return "A terrain patch is invalid or outside the declared plan bounds.";
+            foreach (HistoricalBuildingPlanThingPatch patch in thingPatches ?? new List<HistoricalBuildingPlanThingPatch>())
+                if (patch == null || patch.thingDef == null || patch.minX < 0 || patch.minZ < 0 || patch.maxX >= width
+                    || patch.maxZ >= height || patch.minX > patch.maxX || patch.minZ > patch.maxZ || patch.rotation < 0 || patch.rotation > 3)
+                    yield return "A building patch is invalid or outside the declared plan bounds.";
+            foreach (HistoricalBuildingPlanRoofPatch patch in roofPatches ?? new List<HistoricalBuildingPlanRoofPatch>())
+                if (patch == null || patch.minX < 0 || patch.minZ < 0 || patch.maxX >= width
+                    || patch.maxZ >= height || patch.minX > patch.maxX || patch.minZ > patch.maxZ)
+                    yield return "A roof patch is invalid or outside the declared plan bounds.";
+            foreach (HistoricalBuildingPlanComponent component in components ?? new List<HistoricalBuildingPlanComponent>())
+                if (component?.planDef == null || component.rotation < 0 || component.rotation > 3)
+                    yield return "A plan component is missing a valid planDef or rotation.";
         }
 
         public override void PostLoad()
@@ -105,6 +180,11 @@ namespace RimHistory.Core
             base.PostLoad();
             entries = entries ?? new List<HistoricalBuildingPlanEntry>();
             symbols = symbols ?? new List<HistoricalBuildingPlanSymbol>();
+            placements = placements ?? new List<HistoricalBuildingPlanPlacement>();
+            terrainPatches = terrainPatches ?? new List<HistoricalBuildingPlanTerrainPatch>();
+            thingPatches = thingPatches ?? new List<HistoricalBuildingPlanThingPatch>();
+            roofPatches = roofPatches ?? new List<HistoricalBuildingPlanRoofPatch>();
+            components = components ?? new List<HistoricalBuildingPlanComponent>();
         }
 
         public override void ResolveReferences()
@@ -121,6 +201,76 @@ namespace RimHistory.Core
                 .GroupBy(item => item.symbol).ToDictionary(group => group.Key, group => group.First());
             AddLayout(buildingLayout, false, bySymbol);
             AddLayout(terrainLayout, true, bySymbol);
+            foreach (HistoricalBuildingPlanPlacement placement in placements ?? new List<HistoricalBuildingPlanPlacement>())
+            {
+                if (placement == null || !bySymbol.TryGetValue(placement.symbol, out HistoricalBuildingPlanSymbol definition))
+                {
+                    Log.Error("[RimHistory] Unknown placement symbol '" + placement?.symbol + "' in " + defName + ".");
+                    continue;
+                }
+                AddSymbolEntry(definition, new IntVec2(placement.x, placement.z), "placement_" + entries.Count, placement.rotation);
+            }
+            foreach (HistoricalBuildingPlanTerrainPatch patch in terrainPatches ?? new List<HistoricalBuildingPlanTerrainPatch>())
+                for (int z = patch.minZ; z <= patch.maxZ; z++)
+                    for (int x = patch.minX; x <= patch.maxX; x++)
+                        entries.Add(new HistoricalBuildingPlanEntry
+                        {
+                            entryId = "terrainPatch_" + x + "_" + z, position = new IntVec2(x, z), terrainDef = patch.terrainDef
+                        });
+            int patchIndex = 0;
+            foreach (HistoricalBuildingPlanThingPatch patch in thingPatches ?? new List<HistoricalBuildingPlanThingPatch>())
+            {
+                for (int z = patch.minZ; z <= patch.maxZ; z++)
+                    for (int x = patch.minX; x <= patch.maxX; x++)
+                    {
+                        Rot4 patchRotation = RotationFor(patch.rotation);
+                        entries.Add(new HistoricalBuildingPlanEntry
+                        {
+                            entryId = "thingPatch_" + patchIndex + "_" + x + "_" + z,
+                            position = new IntVec2(x, z), thingDef = patch.thingDef, rotation = patchRotation,
+                            materialMode = patch.materialMode, requiredStuff = patch.requiredStuff
+                        });
+                    }
+                patchIndex++;
+            }
+            int componentIndex = 0;
+            foreach (HistoricalBuildingPlanComponent component in components ?? new List<HistoricalBuildingPlanComponent>())
+            {
+                if (component?.planDef == null) continue;
+                component.planDef.BuildCharacterLayouts();
+                int sourceWidth = component.planDef.width;
+                int sourceHeight = component.planDef.height;
+                foreach (HistoricalBuildingPlanEntry child in component.planDef.entries)
+                {
+                    int childWidth = sourceWidth;
+                    int childHeight = sourceHeight;
+                    int x = component.mirrorX ? sourceWidth - 1 - child.position.x : child.position.x;
+                    int z = child.position.z;
+                    for (int turn = 0; turn < component.rotation; turn++)
+                    {
+                        int nextX = childHeight - 1 - z;
+                        z = x;
+                        x = nextX;
+                        int oldWidth = childWidth; childWidth = childHeight; childHeight = oldWidth;
+                    }
+                    var position = new IntVec2(component.originX + x, component.originZ + z);
+                    int combinedRotation = (child.rotation.AsInt + component.rotation) % 4;
+                    entries.Add(new HistoricalBuildingPlanEntry
+                    {
+                        entryId = "component_" + componentIndex + "_" + child.entryId,
+                        position = position, thingDef = child.thingDef, terrainDef = child.terrainDef,
+                        rotation = RotationFor(combinedRotation), materialMode = child.materialMode,
+                        requiredStuff = child.requiredStuff, allowedStuff = child.allowedStuff,
+                        hasMinimumQuality = child.hasMinimumQuality, minimumQuality = child.minimumQuality,
+                        required = child.required, roleTag = child.roleTag.NullOrEmpty() ? null : "component_" + componentIndex + "_" + child.roleTag
+                    });
+                }
+                componentIndex++;
+            }
+            entries = entries.GroupBy(entry => entry.terrainDef != null
+                    ? "T:" + entry.position.x + "," + entry.position.z + ":" + entry.terrainDef.defName
+                    : "B:" + entry.position.x + "," + entry.position.z + ":" + entry.thingDef?.defName + ":" + entry.rotation.AsInt)
+                .Select(group => group.First()).ToList();
         }
 
         private void AddLayout(List<string> rows, bool terrain, Dictionary<string, HistoricalBuildingPlanSymbol> bySymbol)
@@ -143,17 +293,38 @@ namespace RimHistory.Core
                         Log.Error("[RimHistory] Layout symbol '" + symbol + "' has the wrong entry type in " + defName + ".");
                         continue;
                     }
-                    entries.Add(new HistoricalBuildingPlanEntry
-                    {
-                        entryId = (terrain ? "terrain" : "building") + "_" + x + "_" + z,
-                        position = new IntVec2(x, z), thingDef = terrain ? null : definition.thingDef,
-                        terrainDef = terrain ? definition.terrainDef : null, rotation = definition.rotation,
-                        materialMode = definition.materialMode, requiredStuff = definition.requiredStuff,
-                        allowedStuff = definition.allowedStuff ?? new List<ThingDef>(), hasMinimumQuality = definition.hasMinimumQuality,
-                        minimumQuality = definition.minimumQuality, required = definition.required, roleTag = definition.roleTag
-                    });
+                    AddSymbolEntry(definition, new IntVec2(x, z), (terrain ? "terrain" : "building") + "_" + x + "_" + z, 0);
                 }
             }
+        }
+
+        private void AddSymbolEntry(HistoricalBuildingPlanSymbol definition, IntVec2 position, string entryId, int rotationOverride)
+        {
+            bool terrain = definition.terrainDef != null;
+            ThingDef resolvedThing = definition.thingDef
+                ?? (definition.thingDefName.NullOrEmpty() ? null : DefDatabase<ThingDef>.GetNamedSilentFail(definition.thingDefName))
+                ?? (definition.fallbackThingDefName.NullOrEmpty() ? null : DefDatabase<ThingDef>.GetNamedSilentFail(definition.fallbackThingDefName));
+            if (!terrain && resolvedThing == null)
+            {
+                Log.Error("[RimHistory] Blueprint symbol '" + definition.symbol + "' has no available ThingDef in " + defName + ".");
+                return;
+            }
+            entries.Add(new HistoricalBuildingPlanEntry
+            {
+                entryId = entryId, position = position, thingDef = terrain ? null : resolvedThing,
+                terrainDef = terrain ? definition.terrainDef : null,
+                rotation = RotationFor((definition.rotation.AsInt + rotationOverride) % 4),
+                materialMode = definition.materialMode, requiredStuff = definition.requiredStuff,
+                allowedStuff = definition.allowedStuff ?? new List<ThingDef>(), hasMinimumQuality = definition.hasMinimumQuality,
+                minimumQuality = definition.minimumQuality, required = definition.required, roleTag = definition.roleTag
+            });
+        }
+
+        private static Rot4 RotationFor(int turns)
+        {
+            Rot4 rotation = Rot4.North;
+            for (int i = 0; i < turns; i++) rotation.Rotate(RotationDirection.Clockwise);
+            return rotation;
         }
     }
 
@@ -207,6 +378,8 @@ namespace RimHistory.Core
         public string planVersion;
         public string markerThingId;
         public List<HistoricalBuildingPlanEntrySnapshot> layout = new List<HistoricalBuildingPlanEntrySnapshot>();
+        public List<IntVec3> requiredRoofCells = new List<IntVec3>();
+        public List<IntVec3> pendingRoofCells = new List<IntVec3>();
 
         public void ExposeData()
         {
@@ -221,7 +394,14 @@ namespace RimHistory.Core
             Scribe_Values.Look(ref requirePlayerOwnership, "requirePlayerOwnership", true);
             Scribe_Values.Look(ref planVersion, "planVersion"); Scribe_Values.Look(ref markerThingId, "markerThingId");
             Scribe_Collections.Look(ref layout, "layout", LookMode.Deep);
-            if (Scribe.mode == LoadSaveMode.PostLoadInit) layout = layout ?? new List<HistoricalBuildingPlanEntrySnapshot>();
+            Scribe_Collections.Look(ref requiredRoofCells, "requiredRoofCells", LookMode.Value);
+            Scribe_Collections.Look(ref pendingRoofCells, "pendingRoofCells", LookMode.Value);
+            if (Scribe.mode == LoadSaveMode.PostLoadInit)
+            {
+                layout = layout ?? new List<HistoricalBuildingPlanEntrySnapshot>();
+                requiredRoofCells = requiredRoofCells ?? new List<IntVec3>();
+                pendingRoofCells = pendingRoofCells ?? new List<IntVec3>();
+            }
         }
     }
 
@@ -260,6 +440,17 @@ namespace RimHistory.Core
 
     public static class HistoricalBuildingPlanService
     {
+        private static readonly string[] FloorCycleDefNames =
+        {
+            "MetalTile",
+            "TileSandstone",
+            "TileSlate",
+            "TileLimestone",
+            "TileMarble",
+            "TileGranite",
+            "WoodPlankFloor"
+        };
+
         public static event Action<HistoricalBuildingPlanInstance> OnHistoricalBuildingPlanCompleted;
         public static event Action<HistoricalBuildingPlanInstance, bool> OnHistoricalBuildingPlanIntegrityChanged;
 
@@ -296,56 +487,242 @@ namespace RimHistory.Core
         {
             HistoricalBuildingPlanInstance instance = Get(instanceId);
             Map map = MapFor(instance);
-            if (instance == null || map == null || instance.state == HistoricalBuildingPlanState.Cancelled
-                || instance.state == HistoricalBuildingPlanState.Completed) return false;
-            HistoricalBuildingPlanDef def = DefDatabase<HistoricalBuildingPlanDef>.GetNamedSilentFail(instance.planDefName);
-            List<Rot4> rotations = def?.allowRotation == false
-                ? new List<Rot4> { Rot4.North } : new List<Rot4> { Rot4.North, Rot4.East, Rot4.South, Rot4.West };
-            Find.WindowStack.Add(new FloatMenu(rotations.Select(rotation => new FloatMenuOption("朝向：" + RotationLabel(rotation),
-                () => BeginPlacementAtRotation(instance, map, rotation))).ToList()));
-            return true;
+            if (instance == null)
+            {
+                Log.Error("[RimHistory] Cannot begin building-plan placement: instance was not found. id=" + instanceId);
+                Messages.Message("蓝图实例未找到，无法开始放置。", MessageTypeDefOf.RejectInput, false);
+                return false;
+            }
+            if (map == null)
+            {
+                Log.Error("[RimHistory] Cannot begin building-plan placement: target map was not found. instance="
+                    + instance.instanceId + ", mapUniqueId=" + instance.mapUniqueId);
+                Messages.Message("郑邑地图已不可用，无法开始放置蓝图。", MessageTypeDefOf.RejectInput, false);
+                return false;
+            }
+            if (instance.state == HistoricalBuildingPlanState.Cancelled || instance.state == HistoricalBuildingPlanState.Completed)
+            {
+                Log.Error("[RimHistory] Cannot begin building-plan placement from state " + instance.state + ". instance=" + instance.instanceId);
+                Messages.Message("这份蓝图已取消或完成，无法再次放置。", MessageTypeDefOf.RejectInput, false);
+                return false;
+            }
+            return BeginPlacementAtRotation(instance, map, Rot4.North);
         }
 
-        private static void BeginPlacementAtRotation(HistoricalBuildingPlanInstance instance, Map map, Rot4 rotation)
+        private static bool BeginPlacementAtRotation(HistoricalBuildingPlanInstance instance, Map map, Rot4 initialRotation)
         {
-            MonumentMarker preview = MakeMarker(instance, rotation);
-            if (preview == null) return;
+            if (map == null || Find.CurrentMap != map)
+            {
+                Log.Error("[RimHistory] Cannot begin building-plan placement: target map is not current. target="
+                    + map?.uniqueID + ", current=" + Find.CurrentMap?.uniqueID);
+                Messages.Message("请先切换到郑邑地图，再开始放置蓝图。", MessageTypeDefOf.RejectInput, false);
+                return false;
+            }
+            HistoricalBuildingPlanDef placementPlan = DefDatabase<HistoricalBuildingPlanDef>.GetNamedSilentFail(instance.planDefName);
+            HashSet<int> requiredMarkerCells = null;
+            if (placementPlan != null && !placementPlan.requiredMarkerId.NullOrEmpty())
+            {
+                EasternZhouLocalTerrainLayoutWorldComponent layouts = Find.World?.GetComponent<EasternZhouLocalTerrainLayoutWorldComponent>();
+                EasternZhouBattleMarker marker = layouts?.GetMarkerById(map, placementPlan.requiredMarkerId);
+                if (marker?.Shape != "Zone")
+                {
+                    Messages.Message("暖居合院无法放置：地图缺少有效的住宅建设区域 Marker（" + placementPlan.requiredMarkerId + "）。",
+                        MessageTypeDefOf.RejectInput, false);
+                    return false;
+                }
+                requiredMarkerCells = new HashSet<int>(layouts.GetZoneCells(map, placementPlan.requiredMarkerId)
+                    .Where(cell => cell.InBounds(map)).Select(cell => map.cellIndices.CellToIndex(cell)));
+                if (requiredMarkerCells.Count == 0)
+                {
+                    Messages.Message("暖居合院无法放置：住宅建设区域 Marker 当前没有可用格子。", MessageTypeDefOf.RejectInput, false);
+                    return false;
+                }
+            }
+            Rot4 rotation = initialRotation;
+            bool rotateKeyHeld = false;
+            bool terrainKeyHeld = false;
+            string terrainOverrideName = null;
+            Sketch preview = BuildSketch(instance, rotation);
+            if (preview == null || preview.Empty)
+            {
+                Log.Error("[RimHistory] Cannot begin building-plan placement: blueprint sketch is empty or invalid. plan="
+                    + instance.planDefName + ", entries=" + instance.layout?.Count);
+                Messages.Message("蓝图内容未能生成，请查看开发者日志中的具体条目错误。", MessageTypeDefOf.RejectInput, false);
+                return false;
+            }
+            // Main-tab windows remain drawn above the map while targeting. Close only
+            // the Quests tab that launched this action so its opaque detail pane cannot
+            // cover the blueprint ghost or intercept the map click.
+            // Escape the currently open main tab instead of comparing OpenTab by Def
+            // reference. The quest UI can be hosted by a compatibility tab wrapper, so
+            // that comparison is not reliable even though the quest pane is visible.
+            Find.MainTabsRoot?.EscapeCurrentTab(false);
+            HistoricalZoneOverlayMapComponent zoneOverlay = map.GetComponent<HistoricalZoneOverlayMapComponent>();
+            if (zoneOverlay != null && placementPlan != null)
+                zoneOverlay.FocusMarkersUntilTargetingEnds(new[] { placementPlan.requiredMarkerId, placementPlan.advisoryMarkerId });
             TargetingParameters targeting = TargetingParameters.ForCell();
             Find.Targeter.BeginTargeting(targeting,
-                target => Place(instance, map, target.Cell, rotation),
-                target => { if (target.IsValid && target.Cell.InBounds(map)) preview.DrawGhost(target.Cell, false, Rot4.North); },
-                target => target.IsValid && PlacementValid(instance, map, target.Cell, rotation),
+                target => Place(instance, map, target.Cell, rotation, terrainOverrideName, requiredMarkerCells),
+                null,
+                target => target.IsValid && PlacementValid(instance, map, target.Cell, rotation, terrainOverrideName, requiredMarkerCells),
                 null, null, null, true,
-                target => { if (target.IsValid && target.Cell.InBounds(map)) preview.DrawGhost(target.Cell, false, Rot4.North); }, null);
+                target =>
+                {
+                    if (Event.current.type == EventType.KeyUp && Event.current.keyCode == KeyCode.R)
+                    {
+                        rotateKeyHeld = false;
+                        Event.current.Use();
+                    }
+                    else if (Event.current.type == EventType.KeyUp && Event.current.keyCode == KeyCode.T)
+                    {
+                        terrainKeyHeld = false;
+                        Event.current.Use();
+                    }
+                    else if (Event.current.type == EventType.KeyDown && Event.current.keyCode == KeyCode.R)
+                    {
+                        if (!rotateKeyHeld)
+                        {
+                            rotateKeyHeld = true;
+                            HistoricalBuildingPlanDef def = DefDatabase<HistoricalBuildingPlanDef>.GetNamedSilentFail(instance.planDefName);
+                            if (def?.allowRotation != false)
+                            {
+                                rotation.Rotate(RotationDirection.Clockwise);
+                                preview = BuildSketch(instance, rotation, terrainOverrideName);
+                                Messages.Message("蓝图朝向：" + RotationLabel(rotation) + "（松开 R 后可再次旋转）", MessageTypeDefOf.NeutralEvent, false);
+                            }
+                        }
+                        Event.current.Use();
+                    }
+                    else if (Event.current.type == EventType.KeyDown && Event.current.keyCode == KeyCode.T)
+                    {
+                        if (!terrainKeyHeld)
+                        {
+                            terrainKeyHeld = true;
+                            string reference = terrainOverrideName ?? instance.layout
+                                .FirstOrDefault(entry => !entry.terrainDefName.NullOrEmpty())?.terrainDefName;
+                            TerrainDef nextTerrain = NextBuildableFloor(reference);
+                            if (nextTerrain == null)
+                                Messages.Message("没有找到可用的人工地板。", MessageTypeDefOf.RejectInput, false);
+                            else
+                            {
+                                terrainOverrideName = nextTerrain.defName;
+                                preview = BuildSketch(instance, rotation, terrainOverrideName);
+                                Messages.Message("整份蓝图的地砖已切换为「" + nextTerrain.LabelCap
+                                    + "」。松开 T 后可再次切换。", MessageTypeDefOf.NeutralEvent, false);
+                            }
+                        }
+                        Event.current.Use();
+                    }
+                    if (target.IsValid && target.Cell.InBounds(map) && Find.CurrentMap == map)
+                        preview?.DrawGhost(target.Cell, Sketch.SpawnPosType.OccupiedCenter, false, null, null);
+                }, null);
+            if (Find.Targeter?.IsTargeting == true)
+                Messages.Message("请在地图上选择蓝图位置；按 R 旋转，按 T 循环切换钢质地砖、砂岩、板岩、石灰岩、大理石、花岗岩地砖和木地板，按 Esc 取消。",
+                    MessageTypeDefOf.NeutralEvent, false);
+            else
+            {
+                Log.Error("[RimHistory] Building-plan Targeter.BeginTargeting returned without an active targeter. plan="
+                    + instance.planDefName + ", map=" + map.uniqueID + ", targeter=" + (Find.Targeter == null ? "null" : Find.Targeter.GetType().FullName));
+                Messages.Message("游戏没有启动地图瞄准模式。蓝图内容已准备好，请查看开发者日志。", MessageTypeDefOf.RejectInput, false);
+            }
+            return Find.Targeter?.IsTargeting == true;
         }
 
-        private static bool Place(HistoricalBuildingPlanInstance instance, Map map, IntVec3 center, Rot4 rotation)
+        private static bool Place(HistoricalBuildingPlanInstance instance, Map map, IntVec3 center, Rot4 rotation,
+            string terrainOverrideName, HashSet<int> requiredMarkerCells = null)
         {
-            if (!PlacementValid(instance, map, center, rotation)) return false;
+            if (!PlacementValid(instance, map, center, rotation, terrainOverrideName, requiredMarkerCells)) return false;
+            Sketch sketch = BuildSketch(instance, rotation, terrainOverrideName);
+            if (sketch == null || sketch.Empty) return false;
+            sketch.Spawn(map, center, Faction.OfPlayer, Sketch.SpawnPosType.OccupiedCenter, Sketch.SpawnMode.Blueprint,
+                false, false, false, null, false, false, null, null, null);
+            HistoricalBuildingPlanDef plan = DefDatabase<HistoricalBuildingPlanDef>.GetNamedSilentFail(instance.planDefName);
+            ScheduleRoofPlans(instance, plan, map, center, rotation);
+            WarnIfStorageOutsideAdvisoryMarker(instance, plan, map, center, rotation);
+            if (!terrainOverrideName.NullOrEmpty())
+                foreach (HistoricalBuildingPlanEntrySnapshot entry in instance.layout.Where(item => !item.terrainDefName.NullOrEmpty()))
+                    entry.terrainDefName = terrainOverrideName;
             MonumentMarker previousMarker = MarkerFor(instance);
-            MonumentMarker marker = MakeMarker(instance, rotation);
-            if (marker == null) return false;
-            GenSpawn.Spawn(marker, center, map, Rot4.North, WipeMode.Vanish);
-            if (previousMarker != null && previousMarker != marker) previousMarker.Destroy(DestroyMode.Vanish);
+            if (previousMarker != null) previousMarker.Destroy(DestroyMode.Vanish);
             instance.anchorCell = center; instance.rotation = rotation; instance.mapUniqueId = map.uniqueID;
-            instance.targetTileId = map.Tile.Valid ? (int)map.Tile : -1; instance.markerThingId = marker.ThingID;
-            instance.state = HistoricalBuildingPlanState.Placed;
+            instance.targetTileId = map.Tile.Valid ? (int)map.Tile : -1; instance.markerThingId = null;
+            instance.state = HistoricalBuildingPlanState.UnderConstruction;
             return true;
         }
 
-        private static MonumentMarker MakeMarker(HistoricalBuildingPlanInstance instance, Rot4 rotation)
+        private static void WarnIfStorageOutsideAdvisoryMarker(HistoricalBuildingPlanInstance instance,
+            HistoricalBuildingPlanDef plan, Map map, IntVec3 center, Rot4 rotation)
         {
-            ThingDef markerDef = DefDatabase<ThingDef>.GetNamedSilentFail("MonumentMarker");
-            if (markerDef == null) { Log.Error("[RimHistory] Royalty MonumentMarker is unavailable. Historical building plans require Royalty."); return null; }
-            Sketch sketch = BuildSketch(instance, rotation);
-            if (sketch == null || sketch.Empty) return null;
-            MonumentMarker marker = ThingMaker.MakeThing(markerDef) as MonumentMarker;
-            if (marker == null) return null;
-            marker.sketch = sketch;
-            return marker;
+            if (instance == null || plan == null || plan.advisoryMarkerId.NullOrEmpty() || map == null) return;
+            List<HistoricalBuildingPlanEntrySnapshot> shelves = (instance.layout ?? new List<HistoricalBuildingPlanEntrySnapshot>())
+                .Where(entry => entry?.thingDefName == "Shelf").ToList();
+            if (shelves.Count == 0) return;
+            EasternZhouLocalTerrainLayoutWorldComponent layouts = Find.World?.GetComponent<EasternZhouLocalTerrainLayoutWorldComponent>();
+            HashSet<int> supplyCells = new HashSet<int>((layouts?.GetZoneCells(map, plan.advisoryMarkerId)
+                ?? new List<IntVec3>()).Where(cell => cell.InBounds(map)).Select(cell => map.cellIndices.CellToIndex(cell)));
+            bool allShelvesInArea = shelves.All(entry =>
+            {
+                IntVec3 position = center + RotateOffset(entry.x, entry.z, rotation);
+                return position.InBounds(map) && supplyCells.Contains(map.cellIndices.CellToIndex(position));
+            });
+            if (!allShelvesInArea)
+                Messages.Message("公共大厅货架尚未位于村民日常食物供应区。村民仍只会从有效供应区领取食物。",
+                    MessageTypeDefOf.NeutralEvent, false);
         }
 
-        private static Sketch BuildSketch(HistoricalBuildingPlanInstance instance, Rot4 rotation)
+        private static void ScheduleRoofPlans(HistoricalBuildingPlanInstance instance, HistoricalBuildingPlanDef plan, Map map, IntVec3 center, Rot4 rotation)
+        {
+            if (instance == null || plan?.roofPatches == null || map == null) return;
+            instance.requiredRoofCells = new List<IntVec3>();
+            instance.pendingRoofCells = new List<IntVec3>();
+            foreach (HistoricalBuildingPlanRoofPatch patch in plan.roofPatches)
+            {
+                if (patch == null) continue;
+                for (int z = patch.minZ; z <= patch.maxZ; z++)
+                for (int x = patch.minX; x <= patch.maxX; x++)
+                {
+                    int dx = x - (plan.width - 1) / 2;
+                    int dz = z - (plan.height - 1) / 2;
+                    for (int turn = 0; turn < rotation.AsInt; turn++)
+                    {
+                        int oldDx = dx;
+                        dx = dz;
+                        dz = -oldDx;
+                    }
+                    IntVec3 cell = center + new IntVec3(dx, 0, dz);
+                    if (cell.InBounds(map) && !instance.requiredRoofCells.Contains(cell))
+                    {
+                        instance.requiredRoofCells.Add(cell);
+                        if (map.roofGrid.RoofAt(cell) == null) instance.pendingRoofCells.Add(cell);
+                    }
+                }
+            }
+            TryApplyPendingRoofPlans(instance, map);
+        }
+
+        private static void TryApplyPendingRoofPlans(HistoricalBuildingPlanInstance instance, Map map)
+        {
+            if (instance?.pendingRoofCells == null || instance.pendingRoofCells.Count == 0 || map == null) return;
+            Area_BuildRoof buildRoofArea = map.areaManager?.BuildRoof;
+            if (buildRoofArea == null) return;
+            for (int i = instance.pendingRoofCells.Count - 1; i >= 0; i--)
+            {
+                IntVec3 cell = instance.pendingRoofCells[i];
+                if (!cell.InBounds(map) || map.roofGrid.RoofAt(cell) != null)
+                {
+                    instance.pendingRoofCells.RemoveAt(i);
+                    continue;
+                }
+                // Wait for the planned walls and columns to become real roof holders.
+                // This preserves vanilla support range and avoids placing an unsupported
+                // roof designation while the building is still only a set of blueprints.
+                if (!RoofCollapseUtility.WithinRangeOfRoofHolder(cell, map)) continue;
+                buildRoofArea[cell] = true;
+                instance.pendingRoofCells.RemoveAt(i);
+            }
+        }
+
+        private static Sketch BuildSketch(HistoricalBuildingPlanInstance instance, Rot4 rotation, string terrainOverrideName = null)
         {
             Sketch sketch = new Sketch();
             foreach (HistoricalBuildingPlanEntrySnapshot entry in instance?.layout ?? new List<HistoricalBuildingPlanEntrySnapshot>())
@@ -353,27 +730,61 @@ namespace RimHistory.Core
                 IntVec3 position = new IntVec3(entry.x, 0, entry.z);
                 if (!entry.terrainDefName.NullOrEmpty())
                 {
-                    TerrainDef terrain = DefDatabase<TerrainDef>.GetNamedSilentFail(entry.terrainDefName);
-                    if (terrain == null || !sketch.AddTerrain(terrain, position)) return null;
+                    string terrainName = terrainOverrideName.NullOrEmpty() ? entry.terrainDefName : terrainOverrideName;
+                    TerrainDef terrain = DefDatabase<TerrainDef>.GetNamedSilentFail(terrainName);
+                    if (terrain == null)
+                    {
+                        Log.Error("[RimHistory] Blueprint entry references missing terrain '" + terrainName
+                            + "' in " + instance.planDefName + ".");
+                        return null;
+                    }
+                    if (!sketch.AddTerrain(terrain, position))
+                    {
+                        Log.Error("[RimHistory] Could not add terrain entry '" + entry.entryId + "' to blueprint sketch in "
+                            + instance.planDefName + ".");
+                        return null;
+                    }
                     continue;
                 }
                 ThingDef thing = DefDatabase<ThingDef>.GetNamedSilentFail(entry.thingDefName);
-                if (thing == null) return null;
+                if (thing == null)
+                {
+                    Log.Error("[RimHistory] Blueprint entry references missing thing '" + entry.thingDefName
+                        + "' in " + instance.planDefName + ".");
+                    return null;
+                }
                 ThingDef stuff = entry.requiredStuffName.NullOrEmpty() ? null : DefDatabase<ThingDef>.GetNamedSilentFail(entry.requiredStuffName);
                 Rot4 entryRot = Rot4.North;
             for (int i = 0; i < entry.rotation; i++) entryRot.Rotate(RotationDirection.Clockwise);
-                if (!sketch.AddThing(thing, position, entryRot, stuff, 1, null, null, false, 0f)) return null;
+                if (!sketch.AddThing(thing, position, entryRot, stuff, 1, null, null, false, 0f))
+                {
+                    Log.Error("[RimHistory] Could not add thing entry '" + entry.entryId + "' (" + thing.defName
+                        + ") at " + position + " to blueprint sketch in " + instance.planDefName + ".");
+                    return null;
+                }
             }
             if (rotation != Rot4.North) sketch.Rotate(rotation);
             return sketch;
         }
 
-        private static bool PlacementValid(HistoricalBuildingPlanInstance instance, Map map, IntVec3 center, Rot4 rotation)
+        private static bool PlacementValid(HistoricalBuildingPlanInstance instance, Map map, IntVec3 center, Rot4 rotation,
+            string terrainOverrideName = null, HashSet<int> requiredMarkerCells = null)
         {
             if (instance == null || map == null || !center.InBounds(map)) return false;
-            Sketch sketch = BuildSketch(instance, rotation);
-            if (sketch == null || sketch.Empty || sketch.AnyThingOutOfBounds(map, center, Sketch.SpawnPosType.OccupiedCenter)) return false;
+            Sketch sketch = BuildSketch(instance, rotation, terrainOverrideName);
+            if (sketch == null || sketch.Empty || sketch.AnyThingOutOfBounds(map, center, Sketch.SpawnPosType.OccupiedCenter)
+                || sketch.IsSpawningBlocked(map, center, Faction.OfPlayer, Sketch.SpawnPosType.OccupiedCenter)) return false;
             HistoricalBuildingPlanDef def = DefDatabase<HistoricalBuildingPlanDef>.GetNamedSilentFail(instance.planDefName);
+            if (def != null && !def.requiredMarkerId.NullOrEmpty())
+            {
+                if (requiredMarkerCells == null) return false;
+                for (int z = 0; z < def.height; z++)
+                    for (int x = 0; x < def.width; x++)
+                    {
+                        IntVec3 cell = center + RotateOffset(x, z, rotation);
+                        if (!cell.InBounds(map) || !requiredMarkerCells.Contains(map.cellIndices.CellToIndex(cell))) return false;
+                    }
+            }
             if (def?.allowExistingBuildings == false)
             {
                 foreach (HistoricalBuildingPlanEntrySnapshot entry in instance.layout.Where(item => !item.thingDefName.NullOrEmpty()))
@@ -398,9 +809,18 @@ namespace RimHistory.Core
         public static bool PlaceMissingBlueprints(string instanceId)
         {
             MonumentMarker marker = MarkerFor(Get(instanceId));
-            if (marker == null) return false;
-            Find.Selector.Select(marker);
-            return true;
+            if (marker != null) { Find.Selector.Select(marker); return true; }
+            HistoricalBuildingPlanInstance instance = Get(instanceId);
+            Map map = MapFor(instance);
+            if (instance == null || map == null) return false;
+            foreach (HistoricalBuildingPlanEntrySnapshot entry in instance.layout.Where(item => !item.thingDefName.NullOrEmpty()))
+            {
+                IntVec3 cell = PositionFor(instance, entry);
+                Thing blueprint = map.thingGrid.ThingsListAt(cell).FirstOrDefault(thing => thing is Blueprint
+                    && thing.def?.entityDefToBuild?.defName == entry.thingDefName);
+                if (blueprint != null) { Find.Selector.Select(blueprint); return true; }
+            }
+            return false;
         }
 
         public static bool IsCurrentlyComplete(string instanceId)
@@ -429,6 +849,14 @@ namespace RimHistory.Core
                     if (complete) progress.optionalComplete++;
                     else progress.optionalEntriesMissing.Add(entry.entryId);
                 }
+            }
+            Map map = MapFor(instance);
+            foreach (IntVec3 roofCell in instance.requiredRoofCells ?? new List<IntVec3>())
+            {
+                bool complete = map != null && roofCell.InBounds(map) && map.roofGrid.RoofAt(roofCell) != null;
+                progress.requiredTotal++;
+                if (complete) progress.requiredComplete++;
+                else progress.missingEntries.Add("屋顶 " + roofCell);
             }
             progress.currentlyComplete = progress.requiredTotal > 0 && progress.requiredComplete == progress.requiredTotal;
             return progress;
@@ -465,8 +893,9 @@ namespace RimHistory.Core
                     || instance.state == HistoricalBuildingPlanState.Unavailable) continue;
                 Map map = MapFor(instance);
                 if (map == null) continue;
+                TryApplyPendingRoofPlans(instance, map);
                 MonumentMarker marker = MarkerFor(instance);
-                if (marker == null)
+                if (marker == null && !instance.markerThingId.NullOrEmpty())
                 {
                     instance.state = HistoricalBuildingPlanState.Unavailable;
                     continue;
@@ -542,6 +971,8 @@ namespace RimHistory.Core
                 }
                 if (!EntryComplete(instance, entry)) return false;
             }
+            foreach (IntVec3 roofCell in instance.requiredRoofCells ?? new List<IntVec3>())
+                if (!roofCell.InBounds(map) || map.roofGrid.RoofAt(roofCell) == null) return false;
             return true;
         }
 
@@ -609,6 +1040,17 @@ namespace RimHistory.Core
                 || entry.position.x < 0 || entry.position.x >= def.width || entry.position.z < 0 || entry.position.z >= def.height))
             { error = "图纸含有无效建筑、地板或越界坐标。"; return false; }
             return true;
+        }
+
+        private static TerrainDef NextBuildableFloor(string currentDefName)
+        {
+            List<TerrainDef> floors = FloorCycleDefNames
+                .Select(defName => DefDatabase<TerrainDef>.GetNamedSilentFail(defName))
+                .Where(terrain => terrain != null && terrain.IsFloor && terrain.BuildableByPlayer)
+                .ToList();
+            if (floors.Count == 0) return null;
+            int currentIndex = floors.FindIndex(terrain => terrain.defName == currentDefName);
+            return floors[(currentIndex + 1 + floors.Count) % floors.Count];
         }
 
         private static string RotationLabel(Rot4 rotation) => rotation == Rot4.North ? "北" : rotation == Rot4.East ? "东"

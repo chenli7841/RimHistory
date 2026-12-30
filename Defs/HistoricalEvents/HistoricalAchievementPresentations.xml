@@ -51,6 +51,14 @@
         <type>Tiered</type><providerId>zw_banquet</providerId><category>礼仪接待</category><displayOrder>50</displayOrder>
         <optional>true</optional><relatedPreparationGroupId>AccessionBanquet</relatedPreparationGroupId>
       </li>
+      <li>
+        <achievementId>ZW_Accession_BuildingPlan</achievementId>
+        <title>礼院落成</title>
+        <shortDescription>完成完整即位礼院蓝图中的全部必需建筑与地砖施工。</shortDescription>
+        <historicalSignificance>以完备的礼院迎接新君即位。</historicalSignificance>
+        <type>Binary</type><providerId>zw_building_plan</providerId><category>仪式筹备</category><displayOrder>60</displayOrder>
+        <optional>true</optional><relatedPreparationGroupId>CeremonyGround</relatedPreparationGroupId>
+      </li>
     </achievements>
   </RimHistory.Core.HistoricalAchievementPresentationDef>
 </Defs>

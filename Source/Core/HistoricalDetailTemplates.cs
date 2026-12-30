@@ -23,6 +23,7 @@ namespace RimHistory.Core
     public sealed class HistoricalDetailActionConfig
     {
         public string actionId;
+        public string planDefName;
         public string markerId;
         public List<string> markerIds = new List<string>();
         public string label;
@@ -330,8 +331,6 @@ namespace RimHistory.Core
                 }
             }
             string phaseText = ResolvePhaseText(phase, def, narrative, instance);
-            if (!isScheduled)
-                countdown = phaseText;
             string witnessText = ResolveWitnessText(instance, narrative);
             bool hasWorldChanges = def.worldStateChanges?.Any(change => change != null) == true;
             string worldChangeText = !def.detailWorldStateChangeNote.NullOrEmpty() ? def.detailWorldStateChangeNote
@@ -450,6 +449,7 @@ namespace RimHistory.Core
         public bool IsVisible = true;
         public bool IsEnabled = true;
         public string DisabledReason;
+        public string Tooltip;
         public Action Execute;
     }
 
@@ -551,13 +551,6 @@ namespace RimHistory.Core
                 float height = 0f;
                 if (!data.CountdownText.NullOrEmpty()) height += Text.CalcHeight(data.CountdownText, width) + 4f;
                 height += RowHeight(width, data.HistoricalDateText);
-                if (data.ShowLocation) height += RowHeight(width, data.LocationText);
-                if (data.CountdownText.NullOrEmpty() || data.CountdownText != data.PhaseText)
-                    height += RowHeight(width, data.PhaseText);
-                if (data.ShowWitnessStatus) height += RowHeight(width, data.WitnessStatusText);
-                if (data.ShowParticipationType) height += Text.CalcHeight(data.ParticipationTypeText, width) + 2f;
-                if (!data.ParticipationHintText.NullOrEmpty()) height += Text.CalcHeight(data.ParticipationHintText, width) + 2f;
-                if (!data.OptionalParticipationText.NullOrEmpty()) height += Text.CalcHeight(data.OptionalParticipationText, width) + 2f;
                 if (!data.WorldStateChangeText.NullOrEmpty()) height += Text.CalcHeight(data.WorldStateChangeText, width) + 2f;
                 if (data.ShowWorldMapAction) height += 34f;
                 return Mathf.Max(24f, height);
@@ -580,13 +573,6 @@ namespace RimHistory.Core
                     y += countdownHeight + 4f;
                 }
                 DrawRow(rect, ref y, "历史日期", data.HistoricalDateText);
-                if (data.ShowLocation) DrawRow(rect, ref y, "事件地点", data.LocationText);
-                if (data.CountdownText.NullOrEmpty() || data.CountdownText != data.PhaseText)
-                    DrawRow(rect, ref y, "当前阶段", data.PhaseText);
-                if (data.ShowWitnessStatus) DrawRow(rect, ref y, "历史见证", data.WitnessStatusText);
-                if (data.ShowParticipationType) DrawParagraph(rect, ref y, data.ParticipationTypeText);
-                if (!data.ParticipationHintText.NullOrEmpty()) DrawParagraph(rect, ref y, data.ParticipationHintText);
-                if (!data.OptionalParticipationText.NullOrEmpty()) DrawParagraph(rect, ref y, data.OptionalParticipationText);
                 if (!data.WorldStateChangeText.NullOrEmpty()) DrawParagraph(rect, ref y, data.WorldStateChangeText);
                 if (data.ShowWorldMapAction && Widgets.ButtonText(new Rect(rect.x, y, rect.width, 30f), "在世界地图上查看"))
                     CameraJumper.TryJump(context.HistoricalTile, CameraJumper.MovementMode.Pan);
@@ -874,6 +860,7 @@ namespace RimHistory.Core
                     GUI.enabled = oldEnabled;
                     if (!resolved.IsEnabled && !resolved.DisabledReason.NullOrEmpty())
                         TooltipHandler.TipRegion(button, resolved.DisabledReason);
+                    else if (!resolved.Tooltip.NullOrEmpty()) TooltipHandler.TipRegion(button, resolved.Tooltip);
                     if (clicked && resolved.IsEnabled) resolved.Execute?.Invoke();
                     y += 34f;
                 }
@@ -938,6 +925,54 @@ namespace RimHistory.Core
                         IsEnabled = valid,
                         DisabledReason = valid ? null : Resolve(config.disabledReason.NullOrEmpty() ? "抵达并载入对应地图后即可查看历史区域。" : config.disabledReason),
                         Execute = valid ? (Action)(() => overlay.FocusMarkers(markerIds)) : null };
+                }
+                if (id == "building_plan")
+                {
+                    HistoricalBuildingPlanDef planDef = DefDatabase<HistoricalBuildingPlanDef>.GetNamedSilentFail(config.planDefName);
+                    Map map = context.HistoricalMap ?? Find.Maps?.FirstOrDefault(candidate => candidate != null
+                        && !candidate.Disposed && context.HistoricalTile.Valid && candidate.Tile == context.HistoricalTile);
+                    string reason = planDef == null ? "蓝图配置不可用。"
+                        : map == null ? "目标地图尚未生成。可以查看任务介绍，抵达郑邑后再放置施工蓝图。"
+                        : null;
+                    string planTooltip = planDef == null ? null : Resolve(planDef.description) + "\n尺寸：" + planDef.width + "×" + planDef.height
+                        + "；建筑条目：" + (planDef.entries?.Count(entry => entry?.thingDef != null) ?? 0)
+                        + "；地板条目：" + (planDef.entries?.Count(entry => entry?.terrainDef != null) ?? 0)
+                        + "。点击后直接进入地图放置，按 R 旋转方向，按 T 循环切换整份蓝图使用的人工地板；确认位置后生成原版施工蓝图。材料由原版施工规则处理，不会自动扣除或生成材料。";
+                    return new HistoricalDetailAction
+                    {
+                        ActionId = id, Label = Resolve(config.label.NullOrEmpty() ? planDef?.label ?? "放置历史建筑蓝图" : config.label),
+                        IsEnabled = reason == null, DisabledReason = reason,
+                        Tooltip = reason.NullOrEmpty() ? planTooltip : reason + (planTooltip.NullOrEmpty() ? string.Empty : "\n\n" + planTooltip),
+                        Execute = reason == null ? (Action)(() =>
+                        {
+                            Log.Message("[RimHistory] Building-plan button clicked: " + planDef.defName
+                                + ", map=" + map.uniqueID + ", currentMap=" + Find.CurrentMap?.uniqueID);
+                            if (Find.CurrentMap != map)
+                            {
+                                CameraJumper.TryJump(new GlobalTargetInfo(map.Center, map), CameraJumper.MovementMode.Pan);
+                                if (Find.CurrentMap != map)
+                                {
+                                    Messages.Message("已定位到郑邑地图，请等地图切换完成后再次点击蓝图按钮。", MessageTypeDefOf.NeutralEvent, false);
+                                    return;
+                                }
+                            }
+                            HistoricalBuildingPlanInstance plan = HistoricalBuildingPlanService.CreatePlan(planDef, map,
+                                context.SelectedSubQuest == null ? null : context.DetailTargetId, context.HistoricalEventDefId);
+                            if (plan == null)
+                            {
+                                Log.Error("[RimHistory] Could not create the selected building-plan instance.");
+                                Messages.Message("蓝图实例创建失败，请查看开发者日志。", MessageTypeDefOf.RejectInput, false);
+                                return;
+                            }
+                            if (!HistoricalBuildingPlanService.BeginPlacement(plan.instanceId))
+                            {
+                                HistoricalBuildingPlanService.CancelPlan(plan.instanceId);
+                                Log.Error("[RimHistory] Building-plan targeting could not begin. map=" + map.uniqueID
+                                    + ", currentMap=" + Find.CurrentMap?.uniqueID);
+                                Messages.Message("无法进入蓝图放置模式。请确认当前已打开郑邑局部地图。", MessageTypeDefOf.RejectInput, false);
+                            }
+                        }) : null
+                    };
                 }
                 LogOnce("action:" + id, "[RimHistory] Unknown historical detail action '" + id + "'.");
                 return null;
@@ -1156,10 +1191,18 @@ namespace RimHistory.Core
                 {
                     HistoricalDetailActionConfig invalidAction = config.actions?.FirstOrDefault(action => action != null
                         && action.actionId != "world_map" && action.actionId != "return_parent"
-                        && action.actionId != "housing_zone" && action.actionId != "historical_zone");
+                        && action.actionId != "housing_zone" && action.actionId != "historical_zone"
+                        && action.actionId != "building_plan");
                     if (invalidAction != null)
                     {
                         reason = "unknown actionId '" + invalidAction.actionId + "'";
+                        return false;
+                    }
+                    HistoricalDetailActionConfig missingPlan = config.actions?.FirstOrDefault(action => action?.actionId == "building_plan"
+                        && DefDatabase<HistoricalBuildingPlanDef>.GetNamedSilentFail(action.planDefName) == null);
+                    if (missingPlan != null)
+                    {
+                        reason = "building plan action references unknown planDefName '" + missingPlan.planDefName + "'";
                         return false;
                     }
                 }

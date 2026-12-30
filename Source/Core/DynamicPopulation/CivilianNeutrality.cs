@@ -1,6 +1,7 @@
 using System;
 using HarmonyLib;
 using RimWorld;
+using RimWorld.Planet;
 using Verse;
 using Verse.AI;
 
@@ -8,13 +9,19 @@ namespace RimHistory.Core.DynamicPopulation
 {
     public static class CivilianFactionService
     {
+        private const string CivilianFactionDefName = "HRW_CivilianPopulation";
+
         public static Faction GetCivilianFaction()
         {
-            FactionDef def = DefDatabase<FactionDef>.GetNamedSilentFail("HRW_CivilianPopulation");
+            FactionDef def = DefDatabase<FactionDef>.GetNamedSilentFail(CivilianFactionDefName);
             FactionManager manager = Find.World?.factionManager;
             if (def == null || manager == null || !CivilianTargetingPolicy.Ready) return null;
             Faction faction = manager.FirstFactionOfDef(def);
-            if (faction != null) return faction;
+            if (faction != null)
+            {
+                EnsureRelationsWithCurrentFactions(faction, manager);
+                return faction;
+            }
 
             faction = new Faction
             {
@@ -26,8 +33,49 @@ namespace RimHistory.Core.DynamicPopulation
                 allowRoyalFavorRewards = false
             };
             manager.Add(faction);
+            EnsureRelationsWithCurrentFactions(faction, manager);
             return faction;
         }
+
+        internal static void EnsureRelationsWithCurrentFactions(Faction civilian, FactionManager manager)
+        {
+            if (civilian == null || manager?.AllFactionsListForReading == null) return;
+            foreach (Faction other in manager.AllFactionsListForReading)
+            {
+                if (other == null || other == civilian) continue;
+                // This API creates the relation records on both factions and leaves any
+                // existing goodwill and relation kind untouched.
+                civilian.TryMakeInitialRelationsWith(other);
+            }
+        }
+
+        internal static void EnsureRelationWhenFactionAdded(FactionManager manager, Faction addedFaction)
+        {
+            if (manager == null || addedFaction == null) return;
+            FactionDef civilianDef = DefDatabase<FactionDef>.GetNamedSilentFail(CivilianFactionDefName);
+            Faction civilian = civilianDef == null ? null : manager.FirstFactionOfDef(civilianDef);
+            if (civilian != null && addedFaction != civilian)
+                civilian.TryMakeInitialRelationsWith(addedFaction);
+        }
+    }
+
+    [HarmonyPatch(typeof(World), "FinalizeInit", new[] { typeof(bool) })]
+    internal static class CivilianFactionWorldRelationsPatch
+    {
+        private static void Postfix(World __instance)
+        {
+            FactionDef def = DefDatabase<FactionDef>.GetNamedSilentFail("HRW_CivilianPopulation");
+            FactionManager manager = __instance?.factionManager;
+            Faction civilian = def == null ? null : manager?.FirstFactionOfDef(def);
+            if (civilian != null) CivilianFactionService.EnsureRelationsWithCurrentFactions(civilian, manager);
+        }
+    }
+
+    [HarmonyPatch(typeof(FactionManager), nameof(FactionManager.Add), new[] { typeof(Faction) })]
+    internal static class CivilianFactionAddedRelationPatch
+    {
+        private static void Postfix(FactionManager __instance, Faction __0) =>
+            CivilianFactionService.EnsureRelationWhenFactionAdded(__instance, __0);
     }
 
     public static class CivilianTargetingPolicy

@@ -102,11 +102,34 @@ namespace RimHistory.Core
         private bool hasApplicableDefinitions;
         private bool debugShowAllZones;
         private bool debugShowAllPoints;
+        private bool restoreFocusAfterTargeting;
+        private HistoricalZoneOverlayMode previousTargetingMode;
+        private string[] previousTargetingMarkers = Array.Empty<string>();
         private Material overlayMaterial;
 
         public HistoricalZoneOverlayMapComponent(Map map) : base(map) { }
 
         public HistoricalZoneOverlayMode Mode => mode;
+        public string[] CaptureFocusedMarkerIds() => focusedMarkerIds.ToArray();
+
+        public void RestoreOverlayState(HistoricalZoneOverlayMode previousMode, IEnumerable<string> previousFocusedMarkerIds)
+        {
+            focusedMarkerIds.Clear();
+            foreach (string id in previousFocusedMarkerIds ?? Enumerable.Empty<string>())
+                if (!id.NullOrEmpty()) focusedMarkerIds.Add(id);
+            mode = Enum.IsDefined(typeof(HistoricalZoneOverlayMode), previousMode)
+                ? previousMode : HistoricalZoneOverlayMode.Off;
+        }
+
+        public bool FocusMarkersUntilTargetingEnds(IEnumerable<string> markerIds)
+        {
+            previousTargetingMode = mode;
+            previousTargetingMarkers = CaptureFocusedMarkerIds();
+            if (!FocusMarkers(markerIds)) return false;
+            restoreFocusAfterTargeting = true;
+            return true;
+        }
+
         public bool HasVisibleZones
         {
             get
@@ -126,6 +149,20 @@ namespace RimHistory.Core
             hasApplicableDefinitions = map != null && !map.Disposed && map.Tile.Valid
                 && DefDatabase<HistoricalZoneOverlayDefinition>.AllDefsListForReading
                     .Any(item => item != null && item.enabled && IsDefinitionForMap(item, map));
+        }
+
+        public override void MapComponentTick()
+        {
+            base.MapComponentTick();
+            RestoreTemporaryFocusIfFinished();
+        }
+
+        private void RestoreTemporaryFocusIfFinished()
+        {
+            if (!restoreFocusAfterTargeting || Find.Targeter?.IsTargeting == true) return;
+            RestoreOverlayState(previousTargetingMode, previousTargetingMarkers);
+            restoreFocusAfterTargeting = false;
+            previousTargetingMarkers = Array.Empty<string>();
         }
 
         public override void ExposeData()
@@ -171,6 +208,7 @@ namespace RimHistory.Core
         public override void MapComponentOnGUI()
         {
             base.MapComponentOnGUI();
+            RestoreTemporaryFocusIfFinished();
             if (map == null || map.Disposed || Find.CurrentMap != map) return;
             Camera camera = Find.Camera;
             if (camera == null) return;

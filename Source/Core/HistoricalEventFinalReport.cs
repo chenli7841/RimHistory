@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using RimWorld;
 using RimWorld.Planet;
@@ -245,6 +246,27 @@ namespace RimHistory.Core
                 Metric("实际消耗精致 / 奢侈食物", banquet == null ? "原始评价数据未保存" : banquet.fineMealsConsumed + " / " + banquet.lavishMealsConsumed + "份"),
                 Metric("剩余精致 / 奢侈食物", banquet == null ? "原始评价数据未保存" : banquet.remainingFineMeals + " / " + banquet.remainingLavishMeals + "份"),
                 Metric("宴席 / 奢侈供应率", banquet == null ? "原始评价数据未保存" : (banquet.mealServiceRatio * 100f).ToString("0.0") + "% / " + (banquet.lavishMealServiceRatio * 100f).ToString("0.0") + "%"));
+
+            List<HistoricalBuildingPlanInstance> fullHallPlans = WorldComponent_HistoricalBuildingPlans.Current?.instances
+                ?.Where(plan => plan != null && plan.planDefName == "HBP_ZW_009_FullAccessionHall"
+                    && plan.targetTileId == instance.targetTileId
+                    && (plan.sourceHistoricalEventId == instance.eventId || plan.sourceHistoricalEventId == "HE_ZhengWuGongAccession"))
+                .OrderByDescending(plan => plan.createdTick).ToList() ?? new List<HistoricalBuildingPlanInstance>();
+            HistoricalBuildingPlanInstance completedHall = fullHallPlans.FirstOrDefault(plan => plan.hasEverCompleted
+                || HistoricalBuildingPlanService.IsCurrentlyComplete(plan.instanceId));
+            report.achievements.Add(new HistoricalAchievementReportResult
+            {
+                achievementId = "ZW_Accession_BuildingPlan",
+                label = "礼院落成",
+                state = completedHall != null ? HistoricalReportEvaluationState.Awarded : HistoricalReportEvaluationState.NotAwarded,
+                evaluationVersion = 1,
+                evaluatedTick = completedHall?.completedTick ?? Find.TickManager?.TicksGame ?? -1,
+                metrics = new List<HistoricalReportMetric>
+                {
+                    Metric("完整即位礼院蓝图", fullHallPlans.Count == 0 ? "未放置" : completedHall != null ? "已完工" : "已放置，尚未全部建成"),
+                    Metric("完工时间", completedHall == null ? "未完工" : completedHall.completedTick.ToString(CultureInfo.InvariantCulture))
+                }
+            });
         }
 
         private static void AddPreparationResult(HistoricalEventFinalReport report, string id, string label,

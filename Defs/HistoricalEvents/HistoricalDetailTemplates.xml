@@ -192,10 +192,14 @@
     <useLegacyFallback>true</useLegacyFallback>
     <sections>
       <li><sectionId>event_overview</sectionId><sectionType>EventOverview</sectionType><dataSourceKey>event_overview</dataSourceKey><layoutRole>Overview</layoutRole><showHeader>false</showHeader><collapsible>false</collapsible></li>
-      <li><sectionId>lifecycle_summary</sectionId><sectionType>HistoricalDetailLifecycleSummary</sectionType><layoutRole>CurrentPhase</layoutRole><showHeader>false</showHeader><collapsible>false</collapsible></li>
-      <li><sectionId>historical_background</sectionId><sectionType>HistoricalBackground</sectionType><layoutRole>Background</layoutRole><titleKey>历史背景</titleKey><showHeader>true</showHeader><collapsible>true</collapsible><defaultExpanded>true</defaultExpanded></li>
-      <li><sectionId>participation_guide</sectionId><sectionType>ParticipationGuide</sectionType><dataSourceKey>participation_guide</dataSourceKey><layoutRole>ParticipationGuide</layoutRole><titleKey>如何亲历历史</titleKey><showHeader>true</showHeader><collapsible>true</collapsible><defaultExpanded>true</defaultExpanded></li>
+      <li><sectionId>historical_background</sectionId><sectionType>HistoricalBackground</sectionType><layoutRole>Background</layoutRole><titleKey>历史背景</titleKey><showHeader>true</showHeader><collapsible>false</collapsible></li>
       <li><sectionId>travel_preparation</sectionId><sectionType>TravelPreparation</sectionType><dataSourceKey>travel_preparation</dataSourceKey><layoutRole>TravelPreparation</layoutRole><titleKey>出发前准备</titleKey><showHeader>true</showHeader><collapsible>true</collapsible><defaultExpanded>true</defaultExpanded></li>
+      <li>
+        <sectionId>accession_building_plans</sectionId><sectionType>ActionButtons</sectionType><layoutRole>Preparation</layoutRole><titleKey>推荐建筑蓝图</titleKey><showHeader>true</showHeader><collapsible>true</collapsible><defaultExpanded>false</defaultExpanded>
+        <actions>
+          <li><actionId>building_plan</actionId><planDefName>HBP_ZW_009_FullAccessionHall</planDefName><label>放置完整即位礼院（41×53；R 旋转，T 切换地砖）</label></li>
+        </actions>
+      </li>
       <li><sectionId>onsite_activity_guide</sectionId><sectionType>OnSiteActivityGuide</sectionType><dataSourceKey>onsite_activity_guide</dataSourceKey><layoutRole>LiveProgress</layoutRole><titleKey>抵达后可以做什么</titleKey><showHeader>true</showHeader><collapsible>true</collapsible><defaultExpanded>false</defaultExpanded></li>
       <li><sectionId>follow_up_tasks</sectionId><sectionType>SubQuestSummary</sectionType><layoutRole>SubQuestSummary</layoutRole><expandWhenFollowUpAvailable>true</expandWhenFollowUpAvailable><titleKey>可选筹备与后续事项</titleKey><showHeader>true</showHeader><collapsible>true</collapsible><defaultExpanded>false</defaultExpanded></li>
       <li><sectionId>ceremony_site</sectionId><sectionType>OnSitePreparation</sectionType><groupId>CeremonyGround</groupId><layoutRole>SitePreparation</layoutRole><showHeader>false</showHeader><collapsible>false</collapsible></li>
@@ -225,6 +229,9 @@
         <sectionId>housing_actions</sectionId><sectionType>ActionButtons</sectionType><showHeader>false</showHeader><collapsible>false</collapsible>
         <actions>
           <li><actionId>housing_zone</actionId><label>定位住宅建设区</label></li>
+          <li><actionId>building_plan</actionId><planDefName>RH_EnclosedCommunalVillage_16</planDefName><label>放置暖居合院（19×23；R旋转，T切换地砖）</label></li>
+          <li><actionId>building_plan</actionId><planDefName>HBP_ZW_006_FourResidentHouse</planDefName><label>放置四人村民住宅（9×9）</label></li>
+          <li><actionId>building_plan</actionId><planDefName>HBP_ZW_007_VillageGranary</planDefName><label>放置村庄粮仓（9×7）</label></li>
           <li><actionId>return_parent</actionId><label>返回郑武公即位</label></li>
         </actions>
       </li>

@@ -175,6 +175,15 @@ namespace RimHistory.Core.DynamicPopulation
                 resident.NextVillageActivityTick = now + (int)((uint)resident.AppearanceSeed % 1100);
             if (now < resident.NextVillageActivityTick)
                 return Near(pawn, CivilianActivity.Resting, 360);
+            if (leisure)
+            {
+                Job chess = TryCreatePublicChessJob(pawn, resident);
+                if (chess != null)
+                {
+                    resident.NextVillageActivityTick = now + 4000 + (int)((uint)resident.AppearanceSeed % 900);
+                    return chess;
+                }
+            }
             if (role == "Child") return AtVillageActivity(pawn, resident, "Public", CivilianActivity.Playing, 540)
                 ?? AtFacility(pawn, CivilianActivity.Playing, SettlementFacilityType.RecreationSpot, 540)
                 ?? Near(pawn, CivilianActivity.Playing, 420);
@@ -222,6 +231,34 @@ namespace RimHistory.Core.DynamicPopulation
             resident.NextVillageActivityTick = now + Rand.RangeInclusive(650, 1800)
                 + (int)((uint)resident.AppearanceSeed % 500);
             return Near(pawn, CivilianActivity.Walking, 420);
+        }
+
+        private static Job TryCreatePublicChessJob(Pawn pawn, CivilianResidentRecord resident)
+        {
+            if (pawn?.Spawned != true || pawn.needs?.joy == null || resident == null) return null;
+            JobDef playChess = DefDatabase<JobDef>.GetNamedSilentFail("Play_Chess");
+            ThingDef chessTableDef = DefDatabase<ThingDef>.GetNamedSilentFail("ChessTable");
+            ThingDef chairDef = DefDatabase<ThingDef>.GetNamedSilentFail("DiningChair");
+            if (playChess == null || chessTableDef == null || chairDef == null) return null;
+            foreach (Building table in pawn.Map.listerThings.ThingsOfDef(chessTableDef).OfType<Building>()
+                .Where(item => !item.Destroyed && item.Spawned)
+                .OrderBy(item => item.Position.DistanceToSquared(pawn.Position)).Take(12))
+            {
+                if (!SettlementRegionService.IsProtectedCell(pawn.Map, table.Position)
+                    || !pawn.CanReserveAndReach(table, PathEndMode.Touch, Danger.Some)) continue;
+                foreach (IntVec3 direction in GenAdj.CardinalDirections)
+                {
+                    IntVec3 seatCell = table.Position + direction;
+                    if (!seatCell.InBounds(pawn.Map) || !SettlementRegionService.IsProtectedCell(pawn.Map, seatCell)) continue;
+                    Building seat = pawn.Map.thingGrid.ThingsListAtFast(seatCell).OfType<Building>()
+                        .FirstOrDefault(item => item.def == chairDef && !item.Destroyed && item.Spawned);
+                    if (seat == null || !pawn.CanReserveAndReach(seat, PathEndMode.InteractionCell, Danger.Some)) continue;
+                    Job job = JobMaker.MakeJob(playChess, table, seat);
+                    job.playerForced = false;
+                    return job;
+                }
+            }
+            return null;
         }
 
         private static Job AtVillageActivity(Pawn pawn, CivilianResidentRecord resident, string type,
@@ -287,9 +324,15 @@ namespace RimHistory.Core.DynamicPopulation
             for (int i = 0; i < 12; i++)
             {
                 IntVec3 cell = center + new IntVec3(Rand.RangeInclusive(-5, 5), 0, Rand.RangeInclusive(-5, 5));
-                if (CivilianResidentIdentity.IsInsideOwnSettlement(pawn, cell) && SafeToUse(pawn, cell))
+                if (CivilianResidentIdentity.IsInsideOwnSettlement(pawn, cell) && SafeToUse(pawn, cell)
+                    && pawn.CanReserve(cell))
                     return Make(activity, cell, duration);
             }
+            // A harmless idle/rest job can stay on the pawn's own cell without a
+            // reservation. Never send two residents to the same fallback cell and
+            // then ask both jobs to reserve it.
+            if (CivilianResidentIdentity.IsInsideOwnSettlement(pawn, pawn.Position) && SafeToUse(pawn, pawn.Position))
+                return Make(activity, pawn.Position, duration);
             return Make(activity, pawn.Position, duration);
         }
 
@@ -303,7 +346,7 @@ namespace RimHistory.Core.DynamicPopulation
             for (int i = 0; i < 24; i++)
             {
                 IntVec3 cell = pawn.Position + new IntVec3(Rand.RangeInclusive(-30, 30), 0, Rand.RangeInclusive(-30, 30));
-                if (SafeToUse(pawn, cell) && DangerAt(pawn.Map, cell) == CivilianDanger.Safe)
+                if (SafeToUse(pawn, cell) && DangerAt(pawn.Map, cell) == CivilianDanger.Safe && pawn.CanReserve(cell))
                     return Make(CivilianActivity.Sheltering, cell, 240);
             }
             return Make(CivilianActivity.Sheltering, pawn.Position, 180);
@@ -330,7 +373,11 @@ namespace RimHistory.Core.DynamicPopulation
         public override bool TryMakePreToilReservations(bool errorOnFailed)
         {
             return (job.targetA.Cell == pawn.Position && !job.targetB.HasThing)
-                || pawn.Reserve(job.targetA, job, 1, -1, null, errorOnFailed);
+                // Residents often pick low-stakes rest/walk cells in the same
+                // tick. A late reservation loss is expected contention, so let
+                // RimWorld fail and retry the job quietly instead of logging an
+                // error every time another resident won the cell first.
+                || pawn.Reserve(job.targetA, job, 1, -1, null, false);
         }
 
         protected override IEnumerable<Toil> MakeNewToils()
@@ -338,7 +385,10 @@ namespace RimHistory.Core.DynamicPopulation
             this.FailOn(() => pawn.Downed || (job.targetB.HasThing
                 && (!job.targetB.Thing.Spawned || job.targetB.Thing.Faction?.IsPlayer == true
                     && !IsAssignedVillageBed(pawn, job.targetB.Thing))));
-            if (pawn.Position != job.targetA.Cell) yield return Toils_Goto.GotoCell(TargetIndex.A, PathEndMode.OnCell);
+            // Keep the toil list shape stable across saves. A conditional yield makes a
+            // saved wait toil become out of range when the pawn is already at its target
+            // during map restoration (the same job then only has one generated toil).
+            yield return Toils_Goto.GotoCell(TargetIndex.A, PathEndMode.OnCell);
             int duration = job.countQueue?.FirstOrDefault() ?? 300;
             var activity = (CivilianActivity)job.count;
             Toil wait = Toils_General.Wait(duration);
