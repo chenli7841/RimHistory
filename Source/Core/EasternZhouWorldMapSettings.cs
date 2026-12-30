@@ -51,6 +51,7 @@ namespace RimHistory.Core
         public double longitude;
         public double latitude;
         public bool renderAsMapOverlay;
+        public int randomSpecialMapElementCount;
         public WorldObjectDef worldObjectDef;
         public FactionDef factionDef;
     }

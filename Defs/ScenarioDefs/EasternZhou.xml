@@ -475,6 +475,7 @@
         <longitude>109.79989</longitude>
         <latitude>34.54508</latitude>
         <renderAsMapOverlay>true</renderAsMapOverlay>
+        <randomSpecialMapElementCount>4</randomSpecialMapElementCount>
         <worldObjectDef>HR_MapMarker_MountainPeak</worldObjectDef>
       </li>
       <li Class="RimHistory.Core.EasternZhouMapLocation">

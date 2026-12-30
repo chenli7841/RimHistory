@@ -23,6 +23,8 @@ namespace RimHistory.Core
     public sealed class HistoricalDetailActionConfig
     {
         public string actionId;
+        public string markerId;
+        public List<string> markerIds = new List<string>();
         public string label;
         public string disabledReason;
     }
@@ -900,8 +902,10 @@ namespace RimHistory.Core
                     VillageConstructionProject project = VillageHousingSubQuestService.ProjectFor(context.HistoricalEventInstance);
                     bool isHousing = context.SelectedSubQuest is VillageHousingSubQuestRuntime
                         || context.SelectedSubQuest is HistoricalVillageHousingSubQuestDef;
-                    bool valid = context.HasHistoricalMap && project != null
-                        && project.MapCells(context.HistoricalMap, project.ConstructionCells).Count > 0;
+                    Map housingMap = context.HistoricalMap ?? Find.Maps?.FirstOrDefault(candidate => candidate != null
+                        && !candidate.Disposed && context.HistoricalTile.Valid && candidate.Tile == context.HistoricalTile);
+                    bool valid = housingMap != null && project != null
+                        && project.MapCells(housingMap, project.ConstructionCells).Count > 0;
                     return new HistoricalDetailAction { ActionId = id,
                         Label = Resolve(config.label.NullOrEmpty() ? "定位住宅建设区" : config.label),
                         IsVisible = isHousing,
@@ -910,8 +914,30 @@ namespace RimHistory.Core
                         Execute = valid ? (Action)(() =>
                         {
                             VillageConstructionService.VillageOverlayVisible = true;
-                            CameraJumper.TryJump(context.HistoricalTile, CameraJumper.MovementMode.Pan);
+                            HistoricalZoneOverlayMapComponent overlay = housingMap.GetComponent<HistoricalZoneOverlayMapComponent>();
+                            bool focused = overlay?.FocusMarkers(new[] { "zw_village_housing_area" }) == true;
+                            List<IntVec3> markerCells = Find.World?.GetComponent<EasternZhouLocalTerrainLayoutWorldComponent>()
+                                ?.GetZoneCells(housingMap, "zw_village_housing_area");
+                            if (focused && markerCells != null && markerCells.Count > 0)
+                            {
+                                IntVec3 center = markerCells[markerCells.Count / 2];
+                                if (Find.CurrentMap == housingMap) Find.CameraDriver.JumpToCurrentMapLoc(center);
+                                else CameraJumper.TryJump(new GlobalTargetInfo(center, housingMap), CameraJumper.MovementMode.Pan);
+                            }
+                            else CameraJumper.TryJump(context.HistoricalTile, CameraJumper.MovementMode.Pan);
                         }) : null };
+                }
+                if (id == "historical_zone")
+                {
+                    List<string> markerIds = (config.markerIds ?? new List<string>()).Where(marker => !marker.NullOrEmpty()).ToList();
+                    if (!config.markerId.NullOrEmpty() && !markerIds.Contains(config.markerId)) markerIds.Insert(0, config.markerId);
+                    HistoricalZoneOverlayMapComponent overlay = context.HistoricalMap?.GetComponent<HistoricalZoneOverlayMapComponent>();
+                    bool valid = context.HasHistoricalMap && overlay != null && markerIds.Count > 0;
+                    return new HistoricalDetailAction { ActionId = id,
+                        Label = Resolve(config.label.NullOrEmpty() ? "显示相关历史区域" : config.label),
+                        IsEnabled = valid,
+                        DisabledReason = valid ? null : Resolve(config.disabledReason.NullOrEmpty() ? "抵达并载入对应地图后即可查看历史区域。" : config.disabledReason),
+                        Execute = valid ? (Action)(() => overlay.FocusMarkers(markerIds)) : null };
                 }
                 LogOnce("action:" + id, "[RimHistory] Unknown historical detail action '" + id + "'.");
                 return null;
@@ -1129,7 +1155,8 @@ namespace RimHistory.Core
                 if (config.sectionType == "ActionButtons")
                 {
                     HistoricalDetailActionConfig invalidAction = config.actions?.FirstOrDefault(action => action != null
-                        && action.actionId != "world_map" && action.actionId != "return_parent" && action.actionId != "housing_zone");
+                        && action.actionId != "world_map" && action.actionId != "return_parent"
+                        && action.actionId != "housing_zone" && action.actionId != "historical_zone");
                     if (invalidAction != null)
                     {
                         reason = "unknown actionId '" + invalidAction.actionId + "'";

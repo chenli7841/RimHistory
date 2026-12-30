@@ -152,7 +152,8 @@ namespace RimHistory.Core.DynamicPopulation
             if (SettlementState != null && SettlementState.RuntimeState == SettlementRuntimeState.NeverGenerated
                 && SettlementState.LifecycleState == SettlementLifecycleState.Generated)
                 SettlementState.RuntimeState = SettlementRuntimeState.ActiveMap;
-            if (SettlementState?.VillageProject != null) VillageConstructionService.ForceCheck(map);
+            // Do not perform a full village housing/reachability scan while a map is being
+            // finalized. MapComponentTick will run the normal throttled scan after loading.
         }
 
         public override void ExposeData()

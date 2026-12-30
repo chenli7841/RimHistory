@@ -92,6 +92,13 @@ namespace RimHistory
         public bool ShowHistoricalMemorialLandmarks = true;
         public bool ShowMemorialLandmarkAge = true;
         public bool EnableLongTermMemorialAchievements = true;
+        public bool EnableHistoricalZoneOverlay = true;
+        public bool ShowHistoricalZoneLabels = true;
+        public bool ShowHistoricalZoneBorders = true;
+        public float HistoricalZoneFillOpacityMultiplier = 1f;
+        public float AbnormalEclipseLightBrightness = 1.5f;
+        public float AbnormalEclipseLightSaturation = 1.4f;
+        public float AbnormalEclipseShadowBrightness = 1.5f;
 
         public override void ExposeData()
         {
@@ -179,6 +186,13 @@ namespace RimHistory
             Scribe_Values.Look(ref ShowHistoricalMemorialLandmarks, "ShowHistoricalMemorialLandmarks", true);
             Scribe_Values.Look(ref ShowMemorialLandmarkAge, "ShowMemorialLandmarkAge", true);
             Scribe_Values.Look(ref EnableLongTermMemorialAchievements, "EnableLongTermMemorialAchievements", true);
+            Scribe_Values.Look(ref EnableHistoricalZoneOverlay, "EnableHistoricalZoneOverlay", true);
+            Scribe_Values.Look(ref ShowHistoricalZoneLabels, "ShowHistoricalZoneLabels", true);
+            Scribe_Values.Look(ref ShowHistoricalZoneBorders, "ShowHistoricalZoneBorders", true);
+            Scribe_Values.Look(ref HistoricalZoneFillOpacityMultiplier, "HistoricalZoneFillOpacityMultiplier", 1f);
+            Scribe_Values.Look(ref AbnormalEclipseLightBrightness, "AbnormalEclipseLightBrightness", 1.5f);
+            Scribe_Values.Look(ref AbnormalEclipseLightSaturation, "AbnormalEclipseLightSaturation", 1.4f);
+            Scribe_Values.Look(ref AbnormalEclipseShadowBrightness, "AbnormalEclipseShadowBrightness", 1.5f);
             if (Scribe.mode == LoadSaveMode.PostLoadInit)
             {
                 SettlementAreaMultiplier = Mathf.Clamp(SettlementAreaMultiplier, 0.25f, 3f);
@@ -191,6 +205,10 @@ namespace RimHistory
                 CinematicMusicVolume = Mathf.Clamp01(CinematicMusicVolume);
                 CinematicSoundVolume = Mathf.Clamp01(CinematicSoundVolume);
                 GratitudeFrequency = Mathf.Clamp(GratitudeFrequency, 0, 2);
+                HistoricalZoneFillOpacityMultiplier = Mathf.Clamp(HistoricalZoneFillOpacityMultiplier, 0.25f, 2f);
+                AbnormalEclipseLightBrightness = Mathf.Clamp(AbnormalEclipseLightBrightness, 0.5f, 3f);
+                AbnormalEclipseLightSaturation = Mathf.Clamp(AbnormalEclipseLightSaturation, 0.25f, 2f);
+                AbnormalEclipseShadowBrightness = Mathf.Clamp(AbnormalEclipseShadowBrightness, 0.5f, 3f);
                 if (!System.Enum.IsDefined(typeof(HistoricalPawnLabelMode), HistoricalPawnLabelMode))
                     HistoricalPawnLabelMode = HistoricalPawnLabelMode.ImportantOnly;
                 DefaultDialogueReadingSpeed = HistoricalDialoguePlayback.NormalizeReadingSpeed(DefaultDialogueReadingSpeed);
@@ -274,6 +292,23 @@ namespace RimHistory
             listing.CheckboxLabeled("回顾对白时重新聚焦镜头", ref RefocusCameraWhenReviewingDialogue);
             listing.GapLine();
             listing.Label("历史战场显示");
+            listing.GapLine();
+            listing.Label("历史场景区域显示（HZO）");
+            listing.CheckboxLabeled("启用历史区域显示", ref EnableHistoricalZoneOverlay);
+            listing.CheckboxLabeled("显示区域名称", ref ShowHistoricalZoneLabels);
+            listing.CheckboxLabeled("显示区域边界", ref ShowHistoricalZoneBorders);
+            listing.Label("区域填充透明度倍率：" + HistoricalZoneFillOpacityMultiplier.ToString("0.00"));
+            HistoricalZoneFillOpacityMultiplier = Mathf.Clamp(listing.Slider(HistoricalZoneFillOpacityMultiplier, 0.25f, 2f), 0.25f, 2f);
+            listing.GapLine();
+            listing.Label("异常月食灯光效果");
+            listing.Label("局部光源亮度倍率：" + AbnormalEclipseLightBrightness.ToString("0.00") + "×");
+            AbnormalEclipseLightBrightness = Mathf.Clamp(listing.Slider(AbnormalEclipseLightBrightness, 0.5f, 3f), 0.5f, 3f);
+            listing.Label("局部光源色彩饱和度：" + AbnormalEclipseLightSaturation.ToString("0.00") + "×");
+            AbnormalEclipseLightSaturation = Mathf.Clamp(listing.Slider(AbnormalEclipseLightSaturation, 0.25f, 2f), 0.25f, 2f);
+            listing.Label("夜间阴影亮度倍率：" + AbnormalEclipseShadowBrightness.ToString("0.00") + "×");
+            AbnormalEclipseShadowBrightness = Mathf.Clamp(listing.Slider(AbnormalEclipseShadowBrightness, 0.5f, 3f), 0.5f, 3f);
+            listing.Label("灯光只增强局部光源；阴影倍率只影响建筑阴影，不会抬亮整片夜空。");
+            listing.GapLine();
             Rect historicalNamesRect = listing.GetRect(30f);
             if (Widgets.ButtonText(historicalNamesRect, "历史人物姓名：" + HistoricalPawnLabelModeLabel(HistoricalPawnLabelMode) + "（点击切换）"))
                 HistoricalPawnLabelMode = (HistoricalPawnLabelMode)(((int)HistoricalPawnLabelMode + 1) % 3);

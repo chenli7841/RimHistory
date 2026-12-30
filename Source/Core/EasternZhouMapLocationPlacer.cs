@@ -83,7 +83,8 @@ namespace RimHistory.Core
             if (location.renderAsMapOverlay)
             {
                 if (randomizedPassTiles.Add(tileId))
-                    EasternZhouPassSpecialMapElementAssigner.Assign(world, tileId, location.defName);
+                    EasternZhouPassSpecialMapElementAssigner.Assign(world, tileId, location.defName,
+                        location.randomSpecialMapElementCount);
                 Log.Message("[RimHistory] Registered tile overlay '" + location.label
                     + "' at tile " + tileId + ".");
                 return true;
@@ -155,7 +156,15 @@ namespace RimHistory.Core
                 new Dictionary<string, EasternZhouMapLocationPresentation>(StringComparer.Ordinal);
             foreach (EasternZhouMapLocation location in settings.locations)
             {
-                if (location == null || location.renderAsMapOverlay) continue;
+                if (location == null) continue;
+                if (location.renderAsMapOverlay)
+                {
+                    int overlayTileId = FindTileForLocation(world, settings, location);
+                    if (overlayTileId >= 0)
+                        EasternZhouPassSpecialMapElementAssigner.Assign(world, overlayTileId,
+                            location.defName, location.randomSpecialMapElementCount);
+                    continue;
+                }
                 int tileId = FindTileForLocation(world, settings, location);
                 if (tileId < 0) continue;
                 WorldObjectDef markerDef = FindMarkerDef(location);
@@ -388,7 +397,14 @@ namespace RimHistory.Core
                 || Find.Scenario.name != "先秦") return;
             EasternZhouWorldMapSettingsDef settings = EasternZhouWorldMapSettings.GetCurrentSettings();
             if (settings != null)
+            {
+                // Map-editor Marker changes must also reach pre-existing saves. Only the
+                // local-layout metadata is refreshed here, never the player's live map.
+                EasternZhouTerrainEditLoader.RefreshLocalTerrainLayouts(__instance, settings);
+                foreach (Map map in Find.Maps ?? new List<Map>())
+                    map?.GetComponent<HistoricalZoneOverlayMapComponent>()?.RebuildCache();
                 EasternZhouMapLocationPlacer.RestoreExisting(__instance, settings);
+            }
         }
     }
 }

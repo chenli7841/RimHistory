@@ -17,6 +17,33 @@ namespace RimHistory.Core
         private const double MaximumTileDistanceDegrees = 5d;
         private static readonly CultureInfo Invariant = CultureInfo.InvariantCulture;
 
+        /// <summary>Refreshes imported local-layout metadata on existing worlds without rewriting their world tiles.</summary>
+        public static void RefreshLocalTerrainLayouts(World world, EasternZhouWorldMapSettingsDef settings)
+        {
+            if (world?.grid?.Surface == null || settings == null) return;
+            string path = Path.Combine(GenFilePaths.ConfigFolderPath,
+                "HistoricalRimWorld", "MapEdits", "HR_Scenario_EasternZhou_770BCE.xml");
+            if (!File.Exists(path)) return;
+            try
+            {
+                XmlDocument document = new XmlDocument { XmlResolver = null };
+                document.Load(path);
+                XmlElement root = document.DocumentElement;
+                if (root == null || root.Name != "HistoricalMapEdits") return;
+                var projection = new AzimuthalEquidistantProjection(settings.centerLatitude, settings.centerLongitude);
+                TileSpatialIndex tileIndex = new TileSpatialIndex(world);
+                int applied = ApplyLocalTerrainLayouts(world, settings, projection, tileIndex,
+                    root.SelectNodes("LocalTerrainLayout"), out int skipped, false);
+                Log.Message("[RimHistory] Refreshed " + applied + " existing-world local terrain layout(s) and Marker data from the map editor export."
+                    + (skipped > 0 ? " Skipped " + skipped + " invalid entry(s)." : string.Empty));
+            }
+            catch (Exception exception)
+            {
+                Log.Warning("[RimHistory] Could not refresh local Marker data on the existing world: "
+                    + exception.GetBaseException().Message);
+            }
+        }
+
         public static void Apply(World world, EasternZhouWorldMapSettingsDef settings)
         {
             if (world?.grid?.Surface == null || settings == null) return;
@@ -123,7 +150,7 @@ namespace RimHistory.Core
 
         private static int ApplyLocalTerrainLayouts(World world, EasternZhouWorldMapSettingsDef settings,
             AzimuthalEquidistantProjection projection, TileSpatialIndex tileIndex,
-            XmlNodeList entries, out int skipped)
+            XmlNodeList entries, out int skipped, bool registerVillageConstructions = true)
         {
             skipped = 0;
             int applied = 0;
@@ -145,11 +172,14 @@ namespace RimHistory.Core
                 XmlElement entry = node as XmlElement;
                 string cells = entry != null && entry.HasAttribute("cells")
                     ? entry.GetAttribute("cells") : null;
+                string soilCells = entry != null && entry.HasAttribute("soilCells")
+                    ? entry.GetAttribute("soilCells") : null;
                 if (entry == null
                     || !int.TryParse(entry.GetAttribute("gridWidth"), NumberStyles.Integer, Invariant, out int width)
                     || !int.TryParse(entry.GetAttribute("gridHeight"), NumberStyles.Integer, Invariant, out int height)
                     || !EasternZhouLocalTerrainLayout.IsValidGrid(width, height)
                     || (cells != null && !EasternZhouLocalTerrainLayout.IsValidData(cells, width, height))
+                    || (soilCells != null && !EasternZhouLocalTerrainLayout.IsValidSoilData(soilCells, width, height))
                     || !double.TryParse(entry.GetAttribute("longitude"), NumberStyles.Float, Invariant, out double longitude)
                     || !double.TryParse(entry.GetAttribute("latitude"), NumberStyles.Float, Invariant, out double latitude)
                     || longitude < -180d || longitude > 180d || latitude < -90d || latitude > 90d)
@@ -183,8 +213,9 @@ namespace RimHistory.Core
                     continue;
                 }
 
-                component.SetLayout(tileId, cells, width, height, markers, geyserCells);
-                foreach (XmlNode villageNode in entry.SelectNodes("VillageConstruction"))
+                component.SetLayout(tileId, cells, width, height, markers, geyserCells, soilCells);
+                foreach (XmlNode villageNode in registerVillageConstructions
+                    ? entry.SelectNodes("VillageConstruction") : new XmlDocument().ChildNodes)
                 {
                     if (!(villageNode is XmlElement villageElement)) continue;
                     VillageConstructionProject project = ParseVillageConstruction(villageElement, width, height);

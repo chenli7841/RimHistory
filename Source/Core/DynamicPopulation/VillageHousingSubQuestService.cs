@@ -55,7 +55,6 @@ namespace RimHistory.Core.DynamicPopulation
         {
             if (map == null || project == null || definition == null || map.Disposed) return;
             HistoricalEventManager manager = HistoricalEventManager.Current;
-            if (manager != null) manager.EventsForCurrentScenario.ToList();
             HistoricalEventInstance parent = manager?.GetEvent(definition.parentEventId);
             VillageHousingSubQuestRuntime task = project.HousingSubQuest;
 
@@ -268,8 +267,22 @@ namespace RimHistory.Core.DynamicPopulation
             foreach (Room room in housing.Select(cell => RegionAndRoomQuery.RoomAt(cell, map, RegionType.Set_Passable))
                 .Where(room => room != null).Distinct())
             {
+                // A map's entire outdoors is represented as one very large Room. Do not
+                // materialize or walk that room while validating a small village footprint.
+                // The previous order copied every outdoor cell, tested every roof, and then
+                // searched every cell for a door, which could stall the first map tick.
+                if (room.PsychologicallyOutdoors)
+                {
+                    AddReason(reasons, "房间未形成完整封闭的室内空间");
+                    continue;
+                }
+                if (room.CellCount > housing.Count)
+                {
+                    AddReason(reasons, "房间有部分格子位于住宅建设区域之外");
+                    continue;
+                }
                 List<IntVec3> roomCells = room.Cells.ToList();
-                if (room.PsychologicallyOutdoors) AddReason(reasons, "房间未形成完整封闭的室内空间");
+                HashSet<IntVec3> roomCellSet = new HashSet<IntVec3>(roomCells);
                 if (room.CellCount < definition.minimumRoomArea) AddReason(reasons, "室内面积小于 " + definition.minimumRoomArea + " 格");
                 if (roomCells.Any(cell => !housing.Contains(cell))) AddReason(reasons, "房间有部分格子位于住宅建设区域之外");
                 float roofCoverage = roomCells.Count(cell => map.roofGrid.Roofed(cell)) / (float)roomCells.Count;
@@ -280,7 +293,7 @@ namespace RimHistory.Core.DynamicPopulation
                 if (definition.requireTemperatureComfort && roomCells.Any(cell =>
                     map.mapTemperature.OutdoorTemp < -10f || map.mapTemperature.OutdoorTemp > 40f))
                     AddReason(reasons, "当前室外温度超出住宅任务要求范围");
-                bool hasDoor = HasDoorToOutside(room, map);
+                bool hasDoor = HasDoorToOutside(room, roomCellSet, map);
                 bool roomReachable = !roomEntrance.InBounds(map) || roomCells.Any(cell => map.reachability.CanReach(roomEntrance, cell,
                     PathEndMode.OnCell, TraverseParms.For(TraverseMode.PassDoors, Danger.Deadly)));
                 if (!hasDoor) AddReason(reasons, "房间缺少通向室外的门");
@@ -364,12 +377,12 @@ namespace RimHistory.Core.DynamicPopulation
             return bed.def?.building?.bed_humanlike == true;
         }
 
-        private static bool HasDoorToOutside(Room room, Map map)
+        private static bool HasDoorToOutside(Room room, HashSet<IntVec3> roomCellSet, Map map)
         {
             foreach (IntVec3 cell in room.Cells)
             foreach (IntVec3 adjacent in GenAdj.CardinalDirections.Select(direction => cell + direction))
             {
-                if (!adjacent.InBounds(map) || room.Cells.Contains(adjacent)) continue;
+                if (!adjacent.InBounds(map) || roomCellSet.Contains(adjacent)) continue;
                 Building_Door door = adjacent.GetEdifice(map) as Building_Door;
                 if (door == null) continue;
                 if (GenAdj.CardinalDirections.Any(direction =>

@@ -33,17 +33,21 @@ namespace RimHistory.Core
             "MechRelic"
         };
 
-        public static void Assign(World world, int tileId, string locationId)
+        public static void Assign(World world, int tileId, string locationId, int requestedCount = 0)
         {
             EasternZhouLocalTerrainLayoutWorldComponent component =
                 world?.GetComponent<EasternZhouLocalTerrainLayoutWorldComponent>();
             if (component == null || tileId < 0) return;
 
-            List<string> remaining = ElementIds.ToList();
+            List<string> remaining = ElementIds.Where(elementId => !HasElement(component, tileId, elementId)).ToList();
+            int alreadyAssigned = ElementIds.Length - remaining.Count;
             System.Random random = new System.Random(StableSeed(world.info?.seedString, tileId, locationId));
-            int elementCount = random.Next(2, 5);
-            List<string> selected = new List<string>(elementCount);
-            for (int index = 0; index < elementCount; index++)
+            int targetCount = requestedCount > 0
+                ? System.Math.Min(requestedCount, ElementIds.Length)
+                : random.Next(2, 5);
+            int additionsNeeded = System.Math.Max(0, targetCount - alreadyAssigned);
+            List<string> selected = new List<string>(additionsNeeded);
+            for (int index = 0; index < additionsNeeded && remaining.Count > 0; index++)
             {
                 int selectedIndex = random.Next(remaining.Count);
                 string elementId = remaining[selectedIndex];
@@ -52,8 +56,39 @@ namespace RimHistory.Core
                 selected.Add(elementId);
             }
 
-            Log.Message("[RimHistory] Randomly assigned " + string.Join(", ", selected)
-                + " to mountain pass Tile " + tileId + ".");
+            if (selected.Count > 0)
+                Log.Message("[RimHistory] Randomly assigned " + string.Join(", ", selected)
+                    + " to overlay Tile " + tileId + " (" + (alreadyAssigned + selected.Count)
+                    + " special map element(s) total).");
+        }
+
+        private static bool HasElement(EasternZhouLocalTerrainLayoutWorldComponent component,
+            int tileId, string elementId)
+        {
+            switch (elementId)
+            {
+                case "PsychicSerenity": return component.IsPsychicSerenityTile(tileId);
+                case "RestfulSanctuary": return component.IsRestfulSanctuaryTile(tileId);
+                case "WildlifeSanctuary": return component.IsWildlifeSanctuaryTile(tileId);
+                case "MineralizedForest": return component.IsMineralizedForestTile(tileId);
+                case "RareFaunaHabitat": return component.IsRareFaunaHabitatTile(tileId);
+                case "PerpetualShield": return component.IsPerpetualShieldTile(tileId);
+                case "EternalTornado": return component.IsEternalTornadoTile(tileId);
+                case "MeteorConvergence": return component.IsMeteorConvergenceTile(tileId);
+                case "PsychicSanctuary": return component.IsPsychicSanctuaryTile(tileId);
+                case "AbnormalLunarEclipse": return component.IsAbnormalLunarEclipseTile(tileId);
+                case "EnlightenedLand": return component.IsEnlightenedLandTile(tileId);
+                case "PeriodicWildlifeRage": return component.IsPeriodicWildlifeRageTile(tileId);
+                case "LandOfDevotion": return component.IsLandOfDevotionTile(tileId);
+                case "EnduringKnowledge": return component.IsEnduringKnowledgeTile(tileId);
+                case "WindDriedLand": return component.IsWindDriedLandTile(tileId);
+                case "ExplosiveLand": return component.IsExplosiveLandTile(tileId);
+                case "ChargeResonance": return component.IsChargeResonanceTile(tileId);
+                case "BeastResponse": return component.IsBeastResponseTile(tileId);
+                case "PlagueLand": return component.IsPlagueLandTile(tileId);
+                case "MechRelic": return component.IsMechRelicTile(tileId);
+                default: return false;
+            }
         }
 
         private static void AddElement(EasternZhouLocalTerrainLayoutWorldComponent component,

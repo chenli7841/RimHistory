@@ -71,6 +71,15 @@ namespace RimHistory.Core
         internal void NotifyWildlifeKilled(Pawn killer, Pawn victim)
         {
             if (!IsRaging(killer) || !IsWildAnimal(victim) || victim == killer || victim.MapHeld != map) return;
+            Corpse corpse = victim.Corpse;
+            if (corpse != null)
+            {
+                // Wildlife killed by this event is fresh at the moment of death.
+                // Explicitly preserve that timestamp and make the carcass
+                // available for normal hauling, butchering and consumption.
+                if (Find.TickManager != null) corpse.timeOfDeath = Find.TickManager.TicksGame;
+                ForbidUtility.SetForbidden(corpse, false, false);
+            }
             killer.mindState.mentalStateHandler.CurState?.RecoverFromState();
             ragingAnimals.RemoveAll(item => item == null || item.Pawn == killer);
             Log.Message("[RimHistory] Periodic Wildlife Rage ended after " + killer.LabelShort

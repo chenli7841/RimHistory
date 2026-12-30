@@ -201,10 +201,17 @@ namespace RimHistory.Core
             result.ArtificialFloorCellCount = 0;
             foreach (IntVec3 cell in cells)
             {
-                TerrainDef terrain = cell.GetTerrain(map);
+                TerrainDef terrain = map.terrainGrid.TerrainAt(cell);
                 if (terrain == null) continue;
                 result.EligibleFloorCellCount++;
-                if (terrain.IsFloor && !terrain.natural) result.ArtificialFloorCellCount++;
+                // TerrainGrid keeps the visible terrain and the terrain below a
+                // layerable floor separately. The natural flag alone can be
+                // misleading for layered floors, so count a floor as artificial
+                // when it either declares itself non-natural or overlays a
+                // different underlying terrain.
+                TerrainDef underlyingTerrain = map.terrainGrid.UnderTerrainAt(cell);
+                if (terrain.IsFloor && (!terrain.natural || underlyingTerrain != terrain))
+                    result.ArtificialFloorCellCount++;
             }
             result.ArtificialFloorCoverage = result.EligibleFloorCellCount == 0 ? 0f
                 : (float)result.ArtificialFloorCellCount / result.EligibleFloorCellCount;
@@ -336,8 +343,7 @@ namespace RimHistory.Core
                     continue;
                 }
                 if (runtime.lifecycle == HistoricalPreparationLifecycle.SnapshotCaptured
-                    || runtime.lifecycle == HistoricalPreparationLifecycle.Finalized
-                    || runtime.lifecycle == HistoricalPreparationLifecycle.Unavailable) continue;
+                    || runtime.lifecycle == HistoricalPreparationLifecycle.Finalized) continue;
                 if (instance.state == HistoricalEventState.Completed)
                 {
                     SetUnavailable(instance, "此历史事件已完成，但存档中没有正式仪式评价快照。");
@@ -487,7 +493,7 @@ namespace RimHistory.Core
                 return false;
             }
             List<IntVec3> fixedCells = markerCells.Where(cell => cell.InBounds(map)
-                && IsEligibleEvaluationCell(cell.GetTerrain(map))).Distinct().ToList();
+                && IsEligibleEvaluationCell(map.terrainGrid.TerrainAt(cell))).Distinct().ToList();
             if (fixedCells.Count == 0)
             {
                 SetUnavailable(instance, "仪式场地没有可评价的地格。");

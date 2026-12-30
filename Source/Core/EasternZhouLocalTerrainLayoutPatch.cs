@@ -405,6 +405,8 @@ namespace RimHistory.Core
                 foreach (IntVec3 bank in riverBankCells)
                     map.terrainGrid.SetTerrain(bank, riverBank);
 
+            int paintedSoilCells = ApplySoilOverrides(map, layout);
+
             if (blockedCells > 0)
                 Log.Warning("[RimHistory] Local mountain layout preserved " + blockedCells
                     + " cells occupied by non-destroyable objects or pawns without a safe relocation cell on Tile "
@@ -420,8 +422,50 @@ namespace RimHistory.Core
             Log.Message("[RimHistory] Applied local mountain layout to Tile " + (int)map.Tile
                 + ": mountain cells=" + mountainCells + ", cleared cells=" + clearedCells
                 + ", deep-water cells=" + deepWaterCells + ", river cells=" + riverCells
-                + ", riverbank cells=" + riverBankCells.Count + ", removed natural rocks/mines="
+                + ", riverbank cells=" + riverBankCells.Count + ", painted soil cells=" + paintedSoilCells
+                + ", removed natural rocks/mines="
                 + removedNaturalRocks + ".");
+        }
+
+        private static int ApplySoilOverrides(Map map, EasternZhouLocalTerrainLayout layout)
+        {
+            if (map == null || layout?.HasSoilOverrides != true) return 0;
+            TerrainDef[] soilDefs =
+            {
+                DefDatabase<TerrainDef>.GetNamedSilentFail("Soil"),
+                DefDatabase<TerrainDef>.GetNamedSilentFail("Gravel"),
+                DefDatabase<TerrainDef>.GetNamedSilentFail("SoilRich")
+            };
+            if (soilDefs.Any(def => def == null))
+            {
+                Log.ErrorOnce("[RimHistory] Could not apply local soil overrides because Soil, Gravel, or SoilRich is missing.",
+                    59384712);
+                return 0;
+            }
+
+            int applied = 0;
+            RoofDef thickRockRoof = DefDatabase<RoofDef>.GetNamedSilentFail("RoofRockThick");
+            foreach (IntVec3 cell in map.AllCells)
+            {
+                int templateX = Mathf.Clamp(Mathf.FloorToInt((cell.x + 0.5f) * layout.GridWidth / map.Size.x),
+                    0, layout.GridWidth - 1);
+                int templateZFromSouth = Mathf.Clamp(Mathf.FloorToInt((cell.z + 0.5f) * layout.GridHeight / map.Size.z),
+                    0, layout.GridHeight - 1);
+                int templateZ = layout.GridHeight - 1 - templateZFromSouth;
+                char soilMode = layout.GetSoilCell(templateX, templateZ);
+                if (soilMode == '0') continue;
+
+                char terrainMode = EasternZhouLocalTerrainNoise.GetMode(layout, cell, map);
+                if (terrainMode == '1' || terrainMode == '3' || terrainMode == '4'
+                    || cell.GetEdifice(map)?.def?.IsNonResourceNaturalRock == true
+                    || thickRockRoof != null && map.roofGrid.RoofAt(cell) == thickRockRoof
+                    || map.terrainGrid.TerrainAt(cell)?.passability == Traversability.Impassable) continue;
+
+                // Export codes follow the editor: 1=soil, 2=stony soil (gravel), 3=fertile soil.
+                map.terrainGrid.SetTerrain(cell, soilDefs[soilMode - '1']);
+                applied++;
+            }
+            return applied;
         }
 
         private static void MovePlayerStartSpotToClearArea(Map map,

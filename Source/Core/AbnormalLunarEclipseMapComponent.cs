@@ -1,3 +1,9 @@
+using System.Runtime.CompilerServices;
+using HarmonyLib;
+using System.Reflection;
+using System.Collections.Generic;
+using System.Linq;
+using UnityEngine;
 using RimWorld;
 using Verse;
 
@@ -18,12 +24,17 @@ namespace RimHistory.Core
         private bool announcedForTonight;
         private bool eventActive;
         private WeatherDef weatherBeforeEvent;
+        private static readonly ConditionalWeakTable<Map, ActiveEclipseMarker> activeMaps =
+            new ConditionalWeakTable<Map, ActiveEclipseMarker>();
+
+        private sealed class ActiveEclipseMarker { }
 
         public AbnormalLunarEclipseMapComponent(Map map) : base(map) { }
 
         public override void FinalizeInit()
         {
             base.FinalizeInit();
+            SetActive(map, eventActive);
             if (IsMarked() && !eventActive) ClearStaleDarkness();
             if (IsMarked() && nextMorningCheckTick <= 0)
                 nextMorningCheckTick = FindMorningTick(Find.TickManager?.TicksAbs ?? 0);
@@ -114,6 +125,7 @@ namespace RimHistory.Core
                     + (int)map.Tile + ".");
             }
             eventActive = true;
+            SetActive(map, true);
             Log.Message("[RimHistory] Began an abnormal lunar eclipse on Tile " + (int)map.Tile
                 + " with weather " + darknessDef.weatherDef?.defName + ".");
         }
@@ -136,6 +148,7 @@ namespace RimHistory.Core
             }
 
             eventActive = false;
+            SetActive(map, false);
             announcedForTonight = false;
             eventStartTick = 0;
             eventEndTick = 0;
@@ -148,6 +161,20 @@ namespace RimHistory.Core
 
         private static bool IsAbnormalLunarEclipseWeather(WeatherDef weather) =>
             weather != null && weather.defName == "HR_AbnormalLunarEclipseWeather";
+
+        internal static bool IsActiveOn(Map targetMap) =>
+            targetMap != null && activeMaps.TryGetValue(targetMap, out _);
+
+        private static void SetActive(Map targetMap, bool active)
+        {
+            if (targetMap == null) return;
+            if (active)
+            {
+                if (!activeMaps.TryGetValue(targetMap, out _))
+                    activeMaps.Add(targetMap, new ActiveEclipseMarker());
+            }
+            else activeMaps.Remove(targetMap);
+        }
 
         private void ClearStaleDarkness()
         {
@@ -168,6 +195,7 @@ namespace RimHistory.Core
             }
             if (changed)
             {
+                SetActive(map, false);
                 map.weatherManager?.ResetSkyTargetLerpCache();
                 weatherBeforeEvent = null;
                 Log.Warning("[RimHistory] Removed stale abnormal lunar eclipse condition/weather on Tile "
@@ -182,6 +210,51 @@ namespace RimHistory.Core
             int untilMorning = (morningTick - dayTick + TicksPerDay) % TicksPerDay;
             if (untilMorning == 0) untilMorning = TicksPerDay;
             return fromTick + untilMorning;
+        }
+    }
+
+    /// <summary>Boosts only local light contributions during an abnormal lunar eclipse.</summary>
+    [HarmonyPatch]
+    internal static class AbnormalLunarEclipseLocalLightPatch
+    {
+        private static IEnumerable<MethodBase> TargetMethods()
+        {
+            return typeof(GlowGrid).GetMethods(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance)
+                .Where(method => method.Name == "GetAccumulatedGlowAt");
+        }
+
+        private static void Postfix(Map ___map, ref Color32 __result)
+        {
+            if (!AbnormalLunarEclipseMapComponent.IsActiveOn(___map)) return;
+            RimHistorySettings settings = RimHistoryMod.CurrentSettings;
+            if (settings == null) return;
+            Color light = __result;
+            if (light.maxColorComponent <= 0f) return;
+            Color.RGBToHSV(light, out float hue, out float saturation, out float value);
+            saturation = Mathf.Clamp01(saturation * settings.AbnormalEclipseLightSaturation);
+            value = Mathf.Clamp01(value * settings.AbnormalEclipseLightBrightness);
+            Color adjusted = Color.HSVToRGB(hue, saturation, value);
+            adjusted.a = light.a;
+            __result = adjusted;
+        }
+    }
+
+    /// <summary>Lets eclipse shadows stay readable without brightening unlit terrain.</summary>
+    [HarmonyPatch(typeof(SkyManager), "CurrentSkyTarget")]
+    internal static class AbnormalLunarEclipseShadowPatch
+    {
+        private static void Postfix(Map ___map, ref SkyTarget __result)
+        {
+            if (!AbnormalLunarEclipseMapComponent.IsActiveOn(___map)) return;
+            RimHistorySettings settings = RimHistoryMod.CurrentSettings;
+            if (settings == null) return;
+            SkyColorSet colors = __result.colors;
+            Color shadow = colors.shadow;
+            float alpha = shadow.a;
+            shadow *= settings.AbnormalEclipseShadowBrightness;
+            shadow.a = alpha;
+            colors.shadow = shadow;
+            __result.colors = colors;
         }
     }
 }

@@ -335,7 +335,7 @@ namespace RimHistory.Core
                     string label = canLocate ? (entry.markerActionLabel.NullOrEmpty() ? "定位相关区域" : entry.markerActionLabel)
                         : "抵达并载入地图后可定位";
                     if (Widgets.ButtonText(new Rect(rect.x, y, markerButtonWidth, 27f), label) && canLocate)
-                        JumpToArea(context, map, cells);
+                        JumpToArea(context, map, cells, entry.markerId);
                 }
                 if (secondaryMarker)
                 {
@@ -345,7 +345,7 @@ namespace RimHistory.Core
                         : "抵达并载入地图后可定位";
                     float x = primaryMarker ? rect.x + markerButtonWidth + gap : rect.x;
                     if (Widgets.ButtonText(new Rect(x, y, markerButtonWidth, 27f), label) && canLocate)
-                        JumpToArea(context, map, cells);
+                        JumpToArea(context, map, cells, entry.secondaryMarkerId);
                 }
                 GUI.enabled = previousEnabled;
                 y += 31f;
@@ -423,10 +423,17 @@ namespace RimHistory.Core
             }
             return TryResolveMarkerCells(map, entry.markerId, out cells);
         }
-        private static void JumpToArea(HistoricalDetailContext context, Map map, List<IntVec3> cells)
+        private static void JumpToArea(HistoricalDetailContext context, Map map, List<IntVec3> cells, string markerId = null)
         {
             if (map == null || cells == null || cells.Count == 0) return;
-            map.GetComponent<MapComponent_HistoricalCeremonyPreparationOverlay>()?.Show(cells);
+            HistoricalZoneOverlayMapComponent zoneOverlay = map.GetComponent<HistoricalZoneOverlayMapComponent>();
+            bool focusedByHzo = false;
+            if (zoneOverlay != null)
+            {
+                if (!markerId.NullOrEmpty()) focusedByHzo = zoneOverlay.FocusMarkers(new[] { markerId });
+                else focusedByHzo = zoneOverlay.FocusMatchingCells(cells);
+            }
+            if (!focusedByHzo) map.GetComponent<MapComponent_HistoricalCeremonyPreparationOverlay>()?.Show(cells);
             IntVec3 center = cells[cells.Count / 2];
             if (Find.CurrentMap == map) Find.CameraDriver.JumpToCurrentMapLoc(center);
             else CameraJumper.TryJump(new GlobalTargetInfo(center, map), CameraJumper.MovementMode.Pan);

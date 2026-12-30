@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using HarmonyLib;
 using RimWorld;
 using RimWorld.Planet;
@@ -293,6 +294,51 @@ namespace RimHistory.Core.DynamicPopulation
         private static readonly Color ConstructionColor = new Color(0.95f, 0.72f, 0.2f, 0.9f);
         private static readonly Color PublicColor = new Color(0.25f, 0.85f, 0.45f, 0.9f);
         private static readonly Color ReservedColor = new Color(0.35f, 0.65f, 1f, 0.9f);
+        private static readonly ConditionalWeakTable<Map, VillageOverlayCache> overlayCaches =
+            new ConditionalWeakTable<Map, VillageOverlayCache>();
+
+        private sealed class VillageOverlayCache
+        {
+            public VillageConstructionProject Project;
+            public List<int> ConstructionSource;
+            public List<int> PublicSource;
+            public List<int> ReservedSource;
+            public List<VillageActivityArea> ActivitySource;
+            public int MapWidth;
+            public int MapHeight;
+            public List<IntVec3> ConstructionCells;
+            public List<IntVec3> PublicCells;
+            public List<IntVec3> ReservedCells;
+            public List<(List<IntVec3> Cells, Color Color)> ActivityCells;
+            public IntVec3 Entrance;
+
+            public void Rebuild(Map map, VillageConstructionProject project)
+            {
+                Project = project;
+                ConstructionSource = project.ConstructionCells;
+                PublicSource = project.PublicSpaceCells;
+                ReservedSource = project.ReservedCells;
+                ActivitySource = project.ActivityAreas;
+                MapWidth = map.Size.x;
+                MapHeight = map.Size.z;
+                ConstructionCells = project.MapCells(map, ConstructionSource);
+                PublicCells = project.MapCells(map, PublicSource);
+                ReservedCells = project.MapCells(map, ReservedSource);
+                ActivityCells = new List<(List<IntVec3>, Color)>();
+                foreach (VillageActivityArea area in ActivitySource ?? new List<VillageActivityArea>())
+                    if (area?.Enabled == true && area.Cells?.Count > 0)
+                        ActivityCells.Add((project.MapCells(map, area.Cells), ActivityAreaColor(area.Type)));
+                Entrance = project.MapCell(map, project.EntranceCell);
+            }
+
+            public bool Matches(Map map, VillageConstructionProject project) =>
+                ReferenceEquals(Project, project)
+                && ReferenceEquals(ConstructionSource, project.ConstructionCells)
+                && ReferenceEquals(PublicSource, project.PublicSpaceCells)
+                && ReferenceEquals(ReservedSource, project.ReservedCells)
+                && ReferenceEquals(ActivitySource, project.ActivityAreas)
+                && MapWidth == map.Size.x && MapHeight == map.Size.z;
+        }
 
         public static bool Register(World world, int tileId, VillageConstructionProject project)
         {
@@ -717,14 +763,15 @@ namespace RimHistory.Core.DynamicPopulation
         public static void DrawOverlay(Map map, VillageConstructionProject project)
         {
             if (map == null || project == null || !VillageOverlayVisible) return;
-            GenDraw.DrawFieldEdges(project.MapCells(map, project.ConstructionCells), ConstructionColor, null, null, 1);
-            if (project.PublicSpaceCells.Count > 0) GenDraw.DrawFieldEdges(project.MapCells(map, project.PublicSpaceCells), PublicColor, null, null, 1);
-            if (project.ReservedCells.Count > 0) GenDraw.DrawFieldEdges(project.MapCells(map, project.ReservedCells), ReservedColor, null, null, 1);
-            foreach (VillageActivityArea area in project.ActivityAreas ?? new List<VillageActivityArea>())
-                if (area?.Enabled == true && area.Cells?.Count > 0)
-                    GenDraw.DrawFieldEdges(project.MapCells(map, area.Cells), ActivityAreaColor(area.Type), null, null, 1);
-            IntVec3 entrance = project.MapCell(map, project.EntranceCell);
-            if (entrance.InBounds(map)) GenDraw.DrawTargetHighlight(entrance);
+            VillageOverlayCache cache = overlayCaches.GetValue(map, _ => new VillageOverlayCache());
+            if (!cache.Matches(map, project)) cache.Rebuild(map, project);
+            if (cache.ConstructionCells.Count > 0)
+                GenDraw.DrawFieldEdges(cache.ConstructionCells, ConstructionColor, null, null, 1);
+            if (cache.PublicCells.Count > 0) GenDraw.DrawFieldEdges(cache.PublicCells, PublicColor, null, null, 1);
+            if (cache.ReservedCells.Count > 0) GenDraw.DrawFieldEdges(cache.ReservedCells, ReservedColor, null, null, 1);
+            foreach (var activity in cache.ActivityCells)
+                if (activity.Cells.Count > 0) GenDraw.DrawFieldEdges(activity.Cells, activity.Color, null, null, 1);
+            if (cache.Entrance.InBounds(map)) GenDraw.DrawTargetHighlight(cache.Entrance);
         }
 
         private static Color ActivityAreaColor(string type)
@@ -739,7 +786,10 @@ namespace RimHistory.Core.DynamicPopulation
             }
         }
 
-        public static bool VillageOverlayVisible = true;
+        // HZO renders the same saved village regions through cached meshes. Keep the
+        // legacy per-frame field-edge overlay opt-in to avoid drawing thousands of
+        // duplicate cell edges while designators are active on large maps.
+        public static bool VillageOverlayVisible = false;
         public static void ForceCheck(Map map) => Scan(map, true);
     }
 

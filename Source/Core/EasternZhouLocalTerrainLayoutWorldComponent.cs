@@ -469,25 +469,30 @@ namespace RimHistory.Core
         }
 
         public void SetLayout(int tileId, string cells, int gridWidth, int gridHeight,
-            List<EasternZhouBattleMarker> markers = null, List<IntVec3> steamGeyserCells = null)
+            List<EasternZhouBattleMarker> markers = null, List<IntVec3> steamGeyserCells = null,
+            string soilCells = null)
         {
             if (tileId < 0 || !EasternZhouLocalTerrainLayout.IsValidGrid(gridWidth, gridHeight)
-                || (cells != null && !EasternZhouLocalTerrainLayout.IsValidData(cells, gridWidth, gridHeight))) return;
+                || (cells != null && !EasternZhouLocalTerrainLayout.IsValidData(cells, gridWidth, gridHeight))
+                || (soilCells != null && !EasternZhouLocalTerrainLayout.IsValidSoilData(soilCells, gridWidth, gridHeight))) return;
             if (layouts == null) layouts = new List<EasternZhouLocalTerrainLayout>();
             layouts.RemoveAll(layout => layout == null || layout.TileId == tileId);
             string terrainCells = cells ?? new string('0', gridWidth * gridHeight);
+            string terrainSoilCells = soilCells ?? new string('0', gridWidth * gridHeight);
             List<EasternZhouBattleMarker> validMarkers = (markers ?? new List<EasternZhouBattleMarker>())
                 .Where(marker => marker != null && marker.IsValid(gridWidth, gridHeight)).ToList();
             List<IntVec3> validGeyserCells = (steamGeyserCells ?? new List<IntVec3>())
                 .Where(cell => cell.x >= 0 && cell.x < gridWidth && cell.z >= 0 && cell.z < gridHeight)
                 .Distinct().ToList();
-            if (terrainCells.Any(cell => cell != '0') || validMarkers.Count > 0 || validGeyserCells.Count > 0)
+            if (terrainCells.Any(cell => cell != '0') || terrainSoilCells.Any(cell => cell != '0')
+                || validMarkers.Count > 0 || validGeyserCells.Count > 0)
                 layouts.Add(new EasternZhouLocalTerrainLayout
                 {
                     TileId = tileId,
                     GridWidth = gridWidth,
                     GridHeight = gridHeight,
                     Cells = terrainCells,
+                    SoilCells = terrainSoilCells,
                     Markers = validMarkers,
                     SteamGeyserCells = validGeyserCells
                 });
@@ -654,18 +659,28 @@ namespace RimHistory.Core
         public int GridWidth = CurrentGridWidth;
         public int GridHeight = CurrentGridHeight;
         public string Cells = new string('0', CurrentGridWidth * CurrentGridHeight);
+        public string SoilCells = new string('0', CurrentGridWidth * CurrentGridHeight);
         public List<EasternZhouBattleMarker> Markers = new List<EasternZhouBattleMarker>();
         public List<IntVec3> SteamGeyserCells = new List<IntVec3>();
 
         public bool HasOverrides => IsValid && Cells.Any(cell => cell != '0');
+        public bool HasSoilOverrides => IsValidSoilData(SoilCells, GridWidth, GridHeight)
+            && SoilCells.Any(cell => cell != '0');
 
         public char GetCell(int x, int z) => Cells[z * GridWidth + x];
+        public char GetSoilCell(int x, int z) => SoilCells[z * GridWidth + x];
 
         public static bool IsValidData(string cells, int width, int height) =>
             (width == 32 && height == 32 || width == CurrentGridWidth && height == CurrentGridHeight)
             && cells != null
             && cells.Length == width * height
             && cells.All(cell => cell == '0' || cell == '1' || cell == '2' || cell == '3' || cell == '4');
+
+        public static bool IsValidSoilData(string cells, int width, int height) =>
+            (width == 32 && height == 32 || width == CurrentGridWidth && height == CurrentGridHeight)
+            && cells != null
+            && cells.Length == width * height
+            && cells.All(cell => cell == '0' || cell == '1' || cell == '2' || cell == '3');
 
         public bool IsValid => IsValidData(Cells, GridWidth, GridHeight);
 
@@ -675,6 +690,7 @@ namespace RimHistory.Core
             Scribe_Values.Look(ref GridWidth, "gridWidth", CurrentGridWidth);
             Scribe_Values.Look(ref GridHeight, "gridHeight", CurrentGridHeight);
             Scribe_Values.Look(ref Cells, "cells");
+            Scribe_Values.Look(ref SoilCells, "soilCells");
             Scribe_Collections.Look(ref Markers, "battleMarkers", LookMode.Deep);
             Scribe_Collections.Look(ref SteamGeyserCells, "steamGeyserCells", LookMode.Value);
             if (Scribe.mode == LoadSaveMode.PostLoadInit)
@@ -687,6 +703,8 @@ namespace RimHistory.Core
                     GridHeight = 32;
                 }
                 if (Cells == null) Cells = new string('0', GridWidth * GridHeight);
+                if (!IsValidSoilData(SoilCells, GridWidth, GridHeight))
+                    SoilCells = new string('0', GridWidth * GridHeight);
                 Markers = Markers ?? new List<EasternZhouBattleMarker>();
                 Markers.RemoveAll(marker => marker == null || !marker.IsValid(GridWidth, GridHeight));
                 SteamGeyserCells = SteamGeyserCells ?? new List<IntVec3>();

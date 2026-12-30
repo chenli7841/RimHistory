@@ -336,7 +336,8 @@ namespace RimHistory.Core.DynamicPopulation
         protected override IEnumerable<Toil> MakeNewToils()
         {
             this.FailOn(() => pawn.Downed || (job.targetB.HasThing
-                && (!job.targetB.Thing.Spawned || job.targetB.Thing.Faction?.IsPlayer == true)));
+                && (!job.targetB.Thing.Spawned || job.targetB.Thing.Faction?.IsPlayer == true
+                    && !IsAssignedVillageBed(pawn, job.targetB.Thing))));
             if (pawn.Position != job.targetA.Cell) yield return Toils_Goto.GotoCell(TargetIndex.A, PathEndMode.OnCell);
             int duration = job.countQueue?.FirstOrDefault() ?? 300;
             var activity = (CivilianActivity)job.count;
@@ -365,6 +366,16 @@ namespace RimHistory.Core.DynamicPopulation
                 else if (activity == CivilianActivity.Resting) rest.CurLevel += 0.00014f;
             };
             yield return wait;
+        }
+
+        private static bool IsAssignedVillageBed(Pawn pawn, Thing thing)
+        {
+            if (!(thing is Building_Bed bed) || pawn?.Map == null || bed.Map != pawn.Map
+                || !CivilianResidentIdentity.TryGetResidentRecord(pawn, out CivilianResidentRecord resident)) return false;
+            SettlementFacilityRecord assigned = CivilianResidentGenerator.GetAssignedBed(pawn);
+            return assigned != null && assigned.FacilityType == SettlementFacilityType.Bed
+                && assigned.CellIndex == pawn.Map.cellIndices.CellToIndex(bed.Position)
+                && string.Equals(assigned.FacilityId, resident.BedFacilityId, StringComparison.Ordinal);
         }
     }
 

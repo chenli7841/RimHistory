@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+  <RimHistory.Core.HistoricalZoneOverlayDefinition>
+    <defName>HZO_Zheng_Housing</defName><label>住宅建设区</label><markerId>zw_village_housing_area</markerId><villageProjectArea>Construction</villageProjectArea><visualCategory>ResidentialConstruction</visualCategory><showInOverview>true</showInOverview><showOnFirstVisit>true</showOnFirstVisit><displayPriority>40</displayPriority><relatedHistoricalEventId>HE_ZhengWuGongAccession</relatedHistoricalEventId>
+  </RimHistory.Core.HistoricalZoneOverlayDefinition>
+  <RimHistory.Core.HistoricalZoneOverlayDefinition>
+    <defName>HZO_Zheng_VillageFood</defName><label>村民日常食物供应区</label><markerId>zw_village_food_supply_area</markerId><visualCategory>VillageFoodSupply</visualCategory><showInOverview>true</showInOverview><showOnFirstVisit>true</showOnFirstVisit><displayPriority>45</displayPriority><relatedHistoricalEventId>HE_ZhengWuGongAccession</relatedHistoricalEventId>
+  </RimHistory.Core.HistoricalZoneOverlayDefinition>
+  <RimHistory.Core.HistoricalZoneOverlayDefinition>
+    <defName>HZO_Zheng_Ceremony</defName><label>即位仪式场地</label><markerId>zw_accession_event_area</markerId><visualCategory>CeremonyGround</visualCategory><showInOverview>true</showInOverview><showOnFirstVisit>true</showOnFirstVisit><displayPriority>20</displayPriority><relatedHistoricalEventId>HE_ZhengWuGongAccession</relatedHistoricalEventId>
+  </RimHistory.Core.HistoricalZoneOverlayDefinition>
+  <RimHistory.Core.HistoricalZoneOverlayDefinition>
+    <defName>HZO_Zheng_Officials</defName><label>官员观礼区</label><markerId>zw_accession_official_positions</markerId><visualCategory>OfficialPosition</visualCategory><showInOverview>false</showInOverview><showOnFirstVisit>false</showOnFirstVisit><displayPriority>50</displayPriority><relatedHistoricalEventId>HE_ZhengWuGongAccession</relatedHistoricalEventId>
+  </RimHistory.Core.HistoricalZoneOverlayDefinition>
+  <RimHistory.Core.HistoricalZoneOverlayDefinition>
+    <defName>HZO_Zheng_Crowd</defName><label>普通宾客观礼区</label><markerId>zw_accession_crowd_area</markerId><visualCategory>CrowdPosition</visualCategory><showInOverview>false</showInOverview><showOnFirstVisit>false</showOnFirstVisit><displayPriority>30</displayPriority><relatedHistoricalEventId>HE_ZhengWuGongAccession</relatedHistoricalEventId>
+  </RimHistory.Core.HistoricalZoneOverlayDefinition>
+  <RimHistory.Core.HistoricalZoneOverlayDefinition>
+    <defName>HZO_Zheng_Guards</defName><label>卫兵活动区</label><markerId>zw_accession_guard_positions</markerId><visualCategory>GuardPosition</visualCategory><showInOverview>false</showInOverview><showOnFirstVisit>false</showOnFirstVisit><displayPriority>60</displayPriority><relatedHistoricalEventId>HE_ZhengWuGongAccession</relatedHistoricalEventId>
+  </RimHistory.Core.HistoricalZoneOverlayDefinition>
+  <RimHistory.Core.HistoricalZoneOverlayDefinition>
+    <defName>HZO_Zheng_Observation</defName><label>玩家观礼区</label><markerId>zw_accession_observation_area</markerId><visualCategory>PlayerObservation</visualCategory><showInOverview>true</showInOverview><showOnFirstVisit>true</showOnFirstVisit><displayPriority>70</displayPriority><relatedHistoricalEventId>HE_ZhengWuGongAccession</relatedHistoricalEventId>
+  </RimHistory.Core.HistoricalZoneOverlayDefinition>
+  <RimHistory.Core.HistoricalZoneOverlayDefinition>
+    <defName>HZO_Zheng_Banquet</defName><label>即位宴席区</label><markerId>zw_accession_feast_area</markerId><visualCategory>BanquetGround</visualCategory><showInOverview>true</showInOverview><showOnFirstVisit>true</showOnFirstVisit><displayPriority>35</displayPriority><relatedHistoricalEventId>HE_ZhengWuGongAccession</relatedHistoricalEventId>
+  </RimHistory.Core.HistoricalZoneOverlayDefinition>
+  <RimHistory.Core.HistoricalZoneOverlayDefinition>
+    <defName>HZO_Zheng_BanquetFood</defName><label>宴席食物供应区</label><markerId>zw_accession_feast_food_area</markerId><visualCategory>BanquetFoodSupply</visualCategory><showInOverview>true</showInOverview><showOnFirstVisit>true</showOnFirstVisit><displayPriority>55</displayPriority><relatedHistoricalEventId>HE_ZhengWuGongAccession</relatedHistoricalEventId>
+  </RimHistory.Core.HistoricalZoneOverlayDefinition>
+</Defs>

@@ -782,8 +782,19 @@ namespace RimHistory.Core
             instances = instances ?? new List<HistoricalEventInstance>();
             foreach (HistoricalEventInstance saved in instances)
             {
-                if (saved.targetTileId >= 0) continue;
                 HistoricalEventDef savedDef = saved.Definition;
+                // Scheduled historical dates are configuration-owned. Migrate an
+                // upcoming event in an existing save when its Def date changes,
+                // while leaving events already in progress or completed untouched.
+                if (saved.state == HistoricalEventState.Scheduled && savedDef != null
+                    && savedDef.scenarioName == scenarioName)
+                {
+                    long configuredTick = HistoricalCalendar.TicksAt(savedDef.historicalYear,
+                        savedDef.dayOfYear, savedDef.hourOfDay);
+                    if (saved.scheduledTick != configuredTick)
+                        saved.scheduledTick = configuredTick;
+                }
+                if (saved.targetTileId >= 0) continue;
                 if (savedDef != null && savedDef.scenarioName == scenarioName)
                     saved.targetTileId = ResolveTargetTile(savedDef);
             }
