@@ -213,7 +213,11 @@ namespace RimHistory.Core.DynamicPopulation
             string disease = CivilianResidentIdentity.TryGetResidentRecord(pawn, out CivilianResidentRecord record)
                 && record.CivilianDiseaseDefName != null
                     ? "\n健康状态：" + (DefDatabase<HediffDef>.GetNamedSilentFail(record.CivilianDiseaseDefName)?.label ?? "身体不适") : "";
-            return disease + (job?.GetCachedDriver(pawn) is JobDriver_CivilianActivity
+            string meal = record != null && record.CurrentMealState != VillageMealActivityState.None
+                ? "\n用餐状态：" + (record.CurrentMealSource == VillageMealSource.PlayerProvidedRealFood ? "领取村庄供应食物" : "自备简餐")
+                    + " · " + record.CurrentMealState
+                : string.Empty;
+            return disease + meal + (job?.GetCachedDriver(pawn) is JobDriver_CivilianActivity
                 && job.count >= 0 && job.count < ActivityLabels.Length
                 ? "\n当前活动：" + ActivityLabels[job.count] : "");
         }
@@ -293,13 +297,12 @@ namespace RimHistory.Core.DynamicPopulation
 
             if (HealthAIUtility.ShouldSeekMedicalRest(pawn)) return AtBed(pawn, CivilianActivity.SickRest, 1200);
             if (resident.CivilianDiseaseDefName != null) return AtBed(pawn, CivilianActivity.SickRest, 1200);
-            Job foodJob = VillageFoodSupplyService.TryCreateIngestJob(pawn, resident);
-            if (foodJob != null) return foodJob;
             if (!resident.HasEverCompletedArrival) return Make(CivilianActivity.Resting, pawn.Position, 300);
             if (project != null && !project.Enabled) return Make(CivilianActivity.Resting, pawn.Position, 300);
-            if (pawn.needs?.rest?.CurLevelPercentage < 0.18f) return AtBed(pawn, CivilianActivity.Sleeping, 1500);
             if (settings?.EnableCivilianDailyLife == false)
-                return Make(CivilianActivity.Resting, pawn.Position, 300);
+                return pawn.needs?.rest?.CurLevelPercentage < 0.18f
+                    ? AtBed(pawn, CivilianActivity.Sleeping, 1500)
+                    : Make(CivilianActivity.Resting, pawn.Position, 300);
 
             var schedule = Schedule;
             if (schedule == null) return Make(CivilianActivity.Resting, pawn.Position, 300);
@@ -340,6 +343,12 @@ namespace RimHistory.Core.DynamicPopulation
                     || HistoricalCeremonySeatingService.IsControlled(pawn),
                 CurrentActivity = CurrentActivityState(pawn, resident) };
             if (VillageLifeBehaviorRegistry.TryCreateJob(context, out Job providerJob)) return providerJob;
+
+            Job mealJob = VillageMealService.TryCreateJob(context);
+            if (mealJob != null && IsInsideActivityArea(pawn, project, mealJob.targetA.Cell)) return mealJob;
+
+            if (pawn.needs?.rest?.CurLevelPercentage < 0.18f)
+                return AtBed(pawn, CivilianActivity.Sleeping, 1500);
 
             if (phase == VillageLifePhase.NightSleep)
             {
@@ -811,6 +820,7 @@ namespace RimHistory.Core.DynamicPopulation
             if (!CivilianResidentIdentity.TryGetResidentRecord(___pawn, out CivilianResidentRecord record)
                 || !___pawn.Spawned || ___pawn.Downed || ___pawn.Dead || ___pawn.InMentalState) return true;
             VillageFoodSupplyService.ClearStaleClaim(___pawn, record);
+            VillageMealService.ClearStaleSession(___pawn, record);
             if (HistoricalCinematicManager.IsControlled(___pawn)
                 || HistoricalCeremonySeatingService.IsControlled(___pawn)) return true;
             if (record.ArrivalInProgress && VillageHousingSubQuestService.IsManagedHousingArrival(___pawn, record))

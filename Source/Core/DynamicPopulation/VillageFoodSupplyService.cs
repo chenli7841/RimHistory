@@ -134,11 +134,17 @@ namespace RimHistory.Core.DynamicPopulation
 
         public static Job TryCreateIngestJob(Pawn pawn, CivilianResidentRecord resident)
         {
+            VillageFoodSupplyDef definition = resident == null ? null : ConfigurationFor(resident.SettlementId);
+            return TryCreateIngestJob(pawn, resident, definition?.foodSearchThresholdPercent ?? 30);
+        }
+
+        public static Job TryCreateIngestJob(Pawn pawn, CivilianResidentRecord resident, int thresholdPercent)
+        {
             if (pawn?.Map == null || pawn.needs?.food == null || resident == null
                 || HistoricalCinematicManager.IsControlled(pawn)) return null;
             VillageFoodSupplyDef definition = ConfigurationFor(resident.SettlementId);
             if (definition == null) return null;
-            if (pawn.needs.food.CurLevelPercentage > definition.foodSearchThresholdPercent / 100f) return null;
+            if (pawn.needs.food.CurLevelPercentage > Math.Max(0, Math.Min(100, thresholdPercent)) / 100f) return null;
             int now = Find.TickManager?.TicksGame ?? 0;
             if (now < resident.NextAllowedFoodSearchTick) return null;
             VillageCache cache = EnsureCache(pawn.Map, resident.SettlementId, definition, now);
@@ -240,6 +246,8 @@ namespace RimHistory.Core.DynamicPopulation
             int countAfter = food.Destroyed ? 0 : Math.Max(0, food.stackCount);
             int consumedUnits = Math.Max(0, state.CountBefore - countAfter);
             if (consumedUnits <= 0) return;
+            VillageMealService.OnRealFoodConsumed(state.Eater, state.Resident, state.FoodDefName,
+                consumedUnits, nutritionConsumed);
             VillageFoodConsumptionStats stats = state.Settlement.FoodConsumption
                 ?? (state.Settlement.FoodConsumption = new VillageFoodConsumptionStats());
             stats.TotalFoodConsumptionEvents++;
@@ -289,7 +297,7 @@ namespace RimHistory.Core.DynamicPopulation
             CivilianSettlementState state = Find.World?.GetComponent<WorldComponent_DynamicPopulation>()?.GetBySettlementId(villageId);
             VillageFoodConsumptionStats stats = state?.FoodConsumption;
             if (cache.AreaIds.Count == 0)
-                return "当前地图没有有效的村民食物供应区。\n村民依靠自备干粮正常生活。";
+                return "当前地图没有有效的村民食物供应区。\n无供应食物时，居民会使用不会生成物品的自备简餐。\n傍晚18:00—21:00安排集体用餐，夜间仅在饥饿较明显时进食。";
             return "当前可用食物单位：" + cache.AvailableUnits
                 + "\n当前可用营养值：" + cache.AvailableNutrition.ToString("0.0")
                 + "\n需要进食的村民：" + cache.HungryResidents
@@ -301,7 +309,7 @@ namespace RimHistory.Core.DynamicPopulation
                     : string.Join("、", stats.ConsumedFoodUnitsByDef.Where(item => item != null && item.Units > 0)
                         .OrderByDescending(item => item.Units).Take(3).Select(item =>
                             (DefDatabase<ThingDef>.GetNamedSilentFail(item.DefName)?.LabelCap.ToString() ?? item.DefName) + " " + item.Units)))
-                + (cache.AvailableUnits == 0 ? "\n当前没有额外食物供应。村民依靠自备干粮正常生活。" : string.Empty);
+                + (cache.AvailableUnits == 0 ? "\n当前没有额外食物供应。居民可使用不会生成物品的自备简餐，傍晚安排集体用餐。" : string.Empty);
         }
 
         public static List<IntVec3> GetLocatedCells(Map map, string villageId)
@@ -403,10 +411,10 @@ namespace RimHistory.Core.DynamicPopulation
 
         private static int FoodRank(Thing food)
         {
-            FoodTypeFlags type = food.def.ingestible.foodType;
-            if ((type & FoodTypeFlags.Meal) != 0) return 3;
-            if (food.def.IsProcessedFood || food.def.ingestible.preferability >= FoodPreferability.MealSimple) return 2;
-            return 1;
+            if (food?.def?.ingestible == null) return 0;
+            // FoodPreferability is ordered from raw/simple through fine and lavish meals.
+            // Using its actual enum value avoids label matching and keeps DLC food compatible.
+            return (int)food.def.ingestible.preferability;
         }
 
         private static bool IsAuthorizedNow(Map map, Thing thing, VillageFoodSupplyDef definition, out string areaId)
@@ -547,6 +555,16 @@ namespace RimHistory.Core.DynamicPopulation
                 __3 = banquetCell;
                 __result = true;
                 return;
+            }
+            if (VillageMealService.IsActiveMealSession(__2)
+                && VillageMealService.TryFindDiningCell(__2, out IntVec3 diningCell))
+            {
+                if (__2.Reserve(diningCell, __2.CurJob, 1, -1, null, false))
+                {
+                    __3 = diningCell;
+                    __result = true;
+                    return;
+                }
             }
             if (!VillageFoodSupplyService.HasActiveFoodClaim(__2) || !__result) return;
             if (!__3.InBounds(__2.Map) || !CivilianResidentIdentity.IsInsideOwnSettlement(__2, __3))

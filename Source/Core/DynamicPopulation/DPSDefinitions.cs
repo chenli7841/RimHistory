@@ -151,6 +151,12 @@ namespace RimHistory.Core.DynamicPopulation
         public int failedSearchCooldownTicks = 600;
         public int searchCooldownJitterTicks = 300;
         public int cacheRefreshIntervalTicks = 600;
+        public int daytimeVirtualMealThresholdPercent = 30;
+        public int nighttimeVirtualMealThresholdPercent = 15;
+        public int eveningRealFoodThresholdPercent = 85;
+        public float smallEveningMealNutritionFraction = 0.15f;
+        public int virtualMealDurationTicks = 1200;
+        public int mealSearchCooldownTicks = 600;
         public bool allowRawPlantFood = true;
         public bool allowRawMeat;
         public bool allowCorpseFood;
@@ -167,6 +173,12 @@ namespace RimHistory.Core.DynamicPopulation
                 yield return "At least one foodSupplyMarkerId is required.";
             if (foodSearchThresholdPercent < 0 || foodSearchThresholdPercent > 100)
                 yield return "foodSearchThresholdPercent must be between 0 and 100.";
+            if (daytimeVirtualMealThresholdPercent < 0 || daytimeVirtualMealThresholdPercent > 100
+                || nighttimeVirtualMealThresholdPercent < 0 || nighttimeVirtualMealThresholdPercent > daytimeVirtualMealThresholdPercent
+                || eveningRealFoodThresholdPercent < 0 || eveningRealFoodThresholdPercent > 100
+                || smallEveningMealNutritionFraction < 0f || smallEveningMealNutritionFraction > 1f
+                || virtualMealDurationTicks < 60 || mealSearchCooldownTicks < 60)
+                yield return "Village meal thresholds, nutrition fraction, or intervals are invalid.";
             if (failedSearchCooldownTicks < 1 || searchCooldownJitterTicks < 0 || cacheRefreshIntervalTicks < 60)
                 yield return "Food search cooldowns must be non-negative and cache refresh must be at least 60 ticks.";
         }
@@ -561,6 +573,14 @@ namespace RimHistory.Core.DynamicPopulation
         public bool VillageScheduleOffsetsInitialized;
         public int WeatherShelterUntilTick;
         public int NextVillageBoundaryCheckTick;
+        // VLS-002 meal session and daily dinner state. A meal has no spawned Thing.
+        public int LastCompletedEveningMealDay = -1;
+        public string CurrentMealSessionId;
+        public VillageMealActivityState CurrentMealState;
+        public VillageMealSource CurrentMealSource;
+        public VillageMealContext CurrentMealContext;
+        public bool CurrentMealNutritionApplied;
+        public int CurrentMealDiningCellIndex = -1;
 
         public void ExposeData()
         {
@@ -604,11 +624,25 @@ namespace RimHistory.Core.DynamicPopulation
             Scribe_Values.Look(ref VillageScheduleOffsetsInitialized, "vlsScheduleOffsetsInitialized", false);
             Scribe_Values.Look(ref WeatherShelterUntilTick, "vlsWeatherShelterUntilTick", 0);
             Scribe_Values.Look(ref NextVillageBoundaryCheckTick, "vlsNextBoundaryCheckTick", 0);
+            Scribe_Values.Look(ref LastCompletedEveningMealDay, "vlsLastCompletedEveningMealDay", -1);
+            Scribe_Values.Look(ref CurrentMealSessionId, "vlsCurrentMealSessionId");
+            Scribe_Values.Look(ref CurrentMealState, "vlsCurrentMealState", VillageMealActivityState.None);
+            Scribe_Values.Look(ref CurrentMealSource, "vlsCurrentMealSource", VillageMealSource.SelfProvidedVirtualMeal);
+            Scribe_Values.Look(ref CurrentMealContext, "vlsCurrentMealContext", VillageMealContext.None);
+            Scribe_Values.Look(ref CurrentMealNutritionApplied, "vlsCurrentMealNutritionApplied", false);
+            Scribe_Values.Look(ref CurrentMealDiningCellIndex, "vlsCurrentMealDiningCellIndex", -1);
             Scribe_Values.Look(ref BiologicalAge, "biologicalAge", 0f);
             if (Scribe.mode == LoadSaveMode.PostLoadInit && HasEverCompletedArrival)
             {
                 if (ArrivalState == HistoricalResidentArrivalState.Pending) ArrivalState = HistoricalResidentArrivalState.Arrived;
                 if (!string.IsNullOrEmpty(BedFacilityId)) HousingState = HistoricalResidentHousingState.Housed;
+            }
+            if (Scribe.mode == LoadSaveMode.PostLoadInit && string.IsNullOrEmpty(CurrentMealSessionId))
+            {
+                CurrentMealState = VillageMealActivityState.None;
+                CurrentMealContext = VillageMealContext.None;
+                CurrentMealDiningCellIndex = -1;
+                CurrentMealNutritionApplied = false;
             }
         }
     }

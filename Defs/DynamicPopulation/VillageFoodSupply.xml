@@ -8,6 +8,12 @@
       <li>zw_village_food_supply_area</li>
     </foodSupplyMarkerIds>
     <foodSearchThresholdPercent>30</foodSearchThresholdPercent>
+    <daytimeVirtualMealThresholdPercent>30</daytimeVirtualMealThresholdPercent>
+    <nighttimeVirtualMealThresholdPercent>15</nighttimeVirtualMealThresholdPercent>
+    <eveningRealFoodThresholdPercent>85</eveningRealFoodThresholdPercent>
+    <smallEveningMealNutritionFraction>0.15</smallEveningMealNutritionFraction>
+    <virtualMealDurationTicks>1200</virtualMealDurationTicks>
+    <mealSearchCooldownTicks>600</mealSearchCooldownTicks>
     <failedSearchCooldownTicks>600</failedSearchCooldownTicks>
     <searchCooldownJitterTicks>300</searchCooldownJitterTicks>
     <cacheRefreshIntervalTicks>600</cacheRefreshIntervalTicks>

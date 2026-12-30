@@ -5,6 +5,12 @@
     <reportString>进行日常活动。</reportString>
     <casualInterruptible>true</casualInterruptible>
   </JobDef>
+  <JobDef>
+    <defName>HRW_VillageVirtualMeal</defName>
+    <driverClass>RimHistory.Core.DynamicPopulation.JobDriver_VillageVirtualMeal</driverClass>
+    <reportString>享用自备饭食。</reportString>
+    <casualInterruptible>true</casualInterruptible>
+  </JobDef>
   <RimHistory.Core.DynamicPopulation.CivilianScheduleDef>
     <defName>HRW_CivilianDailySchedule</defName>
     <label>民间居民日程</label>
