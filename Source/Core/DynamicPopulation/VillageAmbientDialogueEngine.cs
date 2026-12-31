@@ -60,8 +60,11 @@ namespace RimHistory.Core.DynamicPopulation
         public List<VillageLifeWeatherState> allowedWeatherStates = new List<VillageLifeWeatherState>();
         public int minimumParticipants = 1;
         public int maximumParticipants = 1;
+        public int minimumActualFacilityParticipants;
         public string requiredRelationship;
         public int requiredFacilityQuality = -1;
+        public int maximumFacilityQuality = -1;
+        public List<string> requiredFacilityStuff = new List<string>();
         public List<string> requiredMealTypes = new List<string>();
         public List<string> requiredHistoricalEventIds = new List<string>();
         public List<string> requiredHistoricalKnowledge = new List<string>();
@@ -69,6 +72,8 @@ namespace RimHistory.Core.DynamicPopulation
         public bool requireCurrentFacilityOperation;
         public bool requireFirstUseByResident;
         public bool requireFirstUseByVillage;
+        public bool requireFirstBehaviorUseByResident;
+        public bool requireFirstBehaviorUseByVillage;
         public bool requireSameHousehold;
         public bool requireSpouse;
         public float baseWeight = 1f;
@@ -95,6 +100,8 @@ namespace RimHistory.Core.DynamicPopulation
             if (lines == null || lines.Count == 0) yield return "At least one dialogue line is required.";
             if (minimumParticipants < 1 || maximumParticipants < minimumParticipants || maximumParticipants > 3)
                 yield return "Dialogue participant limits must be between one and three.";
+            if (minimumActualFacilityParticipants < 0 || minimumActualFacilityParticipants > 3)
+                yield return "minimumActualFacilityParticipants must be between zero and three.";
             if (baseWeight < 0f || triggerProbability < 0f || triggerProbability > 1f
                 || residentCooldownTicks < 0 || dialogueCooldownTicks < 0 || villageCooldownTicks < 0
                 || categoryCooldownTicks < 0 || eventExpirationTicks < 1)
@@ -127,6 +134,7 @@ namespace RimHistory.Core.DynamicPopulation
         public int FacilityThingId = -1;
         public string FacilityDefName;
         public int FacilityQuality = -1;
+        public string FacilityStuff;
         public string MealDefName;
         public FoodPreferability? MealQuality;
         public string FunctionalAreaId;
@@ -136,6 +144,8 @@ namespace RimHistory.Core.DynamicPopulation
         public List<string> ParticipantResidentIds = new List<string>();
         public bool IsFirstUseByResident;
         public bool IsFirstUseByVillage;
+        public bool IsFirstBehaviorUseByResident;
+        public bool IsFirstBehaviorUseByVillage;
         public bool ActualUse;
     }
 
@@ -373,6 +383,12 @@ namespace RimHistory.Core.DynamicPopulation
                     && pawn.CurJob.count == (int)CivilianActivity.Walking) contextTags.Add("activity:walking");
                 if (pawn.CurJob?.def?.defName.NullOrEmpty() == false) contextTags.Add("job:" + pawn.CurJob.def.defName);
                 if (map.roofGrid.Roofed(pawn.Position)) contextTags.Add("place:indoors"); else contextTags.Add("place:outdoors");
+                TerrainDef standingTerrain = map.terrainGrid.TerrainAt(pawn.Position);
+                if (standingTerrain?.tags?.Contains("FineFloor") == true)
+                {
+                    contextTags.Add("fine-floor");
+                    if (!standingTerrain.defName.NullOrEmpty()) contextTags.Add("fine-floor:" + standingTerrain.defName);
+                }
                 if (pawn.needs?.rest?.CurLevelPercentage < 0.35f) contextTags.Add("need:rest-low");
                 if (pawn.health?.hediffSet?.hediffs?.Any(hediff => hediff is Hediff_Injury && !hediff.IsPermanent()) == true)
                     contextTags.Add("health:injured");
@@ -397,13 +413,50 @@ namespace RimHistory.Core.DynamicPopulation
                     .Count(other => other != pawn && IsLegalSpeaker(other) && CurrentAreaId(other) == functionalAreaId
                         && other.Position.DistanceTo(pawn.Position) <= 8 && SameVisibleSpace(pawn, other)) >= 2)
                     contextTags.Add("gathering:three-or-more");
-                Enqueue(new VillageDialogueTriggerEvent { EventId = Guid.NewGuid().ToString("N"), VillageId = project.VillageId,
+                Pawn musician;
+                Thing liveInstrument = FindNearbyLiveInstrument(pawn, project.VillageId, out musician);
+                if (liveInstrument != null) contextTags.Add("music-listening");
+                var ambientTrigger = new VillageDialogueTriggerEvent { EventId = Guid.NewGuid().ToString("N"), VillageId = project.VillageId,
                     ResidentId = resident?.ResidentId, TriggerType = VillageDialogueTriggerType.Ambient,
                     SourceSystem = "Ambient", CreatedTick = now, ExpirationTick = now + 600,
                     Priority = 10, ContextTags = contextTags,
                     SchedulePhase = CivilianLife.CurrentPhase(pawn, resident), WeatherState = AmbientWeather(pawn),
-                    FunctionalAreaId = functionalAreaId });
+                    FunctionalAreaId = functionalAreaId };
+                if (liveInstrument != null && musician != null
+                    && HistoricalVillageSocialPolicyService.IsRegisteredHistoricalVillager(musician, out CivilianResidentRecord performerRecord))
+                {
+                    ambientTrigger.ActivityType = VillageFacilityActivityType.MusicListening.ToString();
+                    ambientTrigger.BehaviorDefName = "HRW_VFB_MusicalInstrument";
+                    ambientTrigger.FacilityThingId = liveInstrument.thingIDNumber;
+                    ambientTrigger.FacilityDefName = liveInstrument.def.defName;
+                    ambientTrigger.ParticipantResidentIds = new List<string> { resident?.ResidentId, performerRecord.ResidentId }
+                        .Where(id => !id.NullOrEmpty()).Distinct().ToList();
+                    ambientTrigger.ActualUse = true;
+                }
+                Enqueue(ambientTrigger);
             }
+        }
+
+        private Thing FindNearbyLiveInstrument(Pawn listener, string villageId, out Pawn musician)
+        {
+            musician = null;
+            if (listener?.Spawned != true) return null;
+            foreach (Pawn candidate in CivilianResidentGenerator.GetSpawnedResidents(map, villageId))
+            {
+                if (candidate == listener || !IsLegalSpeaker(candidate) || candidate.CurJob?.def?.defName != "Play_MusicalInstrument"
+                    || candidate.Position.DistanceTo(listener.Position) > 8 || !SameVisibleSpace(listener, candidate)) continue;
+                Thing instrument = candidate.CurJob.targetA.Thing;
+                if (instrument?.Spawned != true || instrument.Destroyed || instrument.Map != map
+                    || !new[] { "Harp", "Harpsichord", "Piano" }.Contains(instrument.def?.defName)) continue;
+                MapComponent_VillageFacilityBehaviorIndex facilityIndex = map.GetComponent<MapComponent_VillageFacilityBehaviorIndex>();
+                facilityIndex?.EnsureFresh();
+                if (facilityIndex?.Facilities.Any(record => record != null && record.VillageId == villageId
+                    && record.FacilityThingId == instrument.thingIDNumber
+                    && record.SupportedBehaviorDefs.Any(behavior => behavior?.defName == "HRW_VFB_MusicalInstrument")) != true) continue;
+                musician = candidate;
+                return instrument;
+            }
+            return null;
         }
 
         private void ProcessPending(int now)
@@ -446,12 +499,18 @@ namespace RimHistory.Core.DynamicPopulation
                 || def.requireActualFacilityUsage && !trigger.ActualUse
                 || def.requireFirstUseByResident && !trigger.IsFirstUseByResident
                 || def.requireFirstUseByVillage && !trigger.IsFirstUseByVillage
+                || def.requireFirstBehaviorUseByResident && !trigger.IsFirstBehaviorUseByResident
+                || def.requireFirstBehaviorUseByVillage && !trigger.IsFirstBehaviorUseByVillage
+                || def.minimumActualFacilityParticipants > 0
+                    && (trigger.ParticipantResidentIds?.Distinct().Count() ?? 0) < def.minimumActualFacilityParticipants
                 || def.requiredActivityTypes.Count > 0 && !def.requiredActivityTypes.Any(type => trigger.ActivityType == type.ToString())
                 || def.requiredBehaviorDefs.Count > 0 && !def.requiredBehaviorDefs.Contains(trigger.BehaviorDefName)
                 || def.requiredFacilityDefs.Count > 0 && !def.requiredFacilityDefs.Contains(trigger.FacilityDefName)
                 || def.allowedFunctionalAreas.Count > 0 && !def.allowedFunctionalAreas.Contains(
                     trigger.FunctionalAreaId.NullOrEmpty() ? context.CurrentFunctionalAreaId : trigger.FunctionalAreaId)
                 || def.requiredFacilityQuality >= 0 && trigger.FacilityQuality < def.requiredFacilityQuality
+                || def.maximumFacilityQuality >= 0 && trigger.FacilityQuality > def.maximumFacilityQuality
+                || def.requiredFacilityStuff.Count > 0 && !def.requiredFacilityStuff.Contains(trigger.FacilityStuff)
                 || def.requiredMealTypes.Count > 0 && !def.requiredMealTypes.Contains(trigger.MealDefName)
                 || trigger.CreatedTick > 0 && Find.TickManager.TicksGame - trigger.CreatedTick > def.eventExpirationTicks
                 || def.requiredHistoricalKnowledge.Any(id => !HasHistoricalKnowledge(trigger.VillageId, id))
@@ -464,6 +523,10 @@ namespace RimHistory.Core.DynamicPopulation
                 VillageFacilityBehaviorDef behavior = DefDatabase<VillageFacilityBehaviorDef>.GetNamedSilentFail(trigger.BehaviorDefName);
                 if (behavior?.requiresPower == true && facility.TryGetComp<CompPowerTrader>()?.PowerOn != true) return false;
                 if (behavior?.requiresFuel == true && facility.TryGetComp<CompRefuelable>()?.HasFuel != true) return false;
+                if (trigger.ActivityType == VillageFacilityActivityType.MusicListening.ToString()
+                    && !map.mapPawns.AllPawnsSpawned.Any(pawn => IsLegalSpeaker(pawn)
+                        && pawn.CurJob?.def?.defName == "Play_MusicalInstrument"
+                        && pawn.CurJob.targetA.Thing == facility)) return false;
             }
             if (def.requireSameHousehold && !context.SameHousehold) return false;
             if (def.requireSpouse || string.Equals(def.requiredRelationship, "Spouse", StringComparison.OrdinalIgnoreCase))
@@ -826,34 +889,40 @@ namespace RimHistory.Core.DynamicPopulation
         {
             if (map == null || args == null) return;
             bool completed = string.Equals(args.EndReason, "Completed", StringComparison.OrdinalIgnoreCase);
+            bool firstBehaviorUse = args.IsFirstUseOfBehaviorByResident || args.IsFirstUseOfBehaviorByVillage;
             var tags = new List<string>(args.ContextTags ?? new List<string>())
             { "facility", "activity:" + args.ActivityType, completed ? "activity-completed" : "activity-interrupted" };
-            if (args.IsFirstUseByResident) tags.Add("first-use-resident");
-            if (args.IsFirstUseByVillage) tags.Add("first-use-village");
+            if (args.IsFirstUseByResident) tags.Add("first-use-facility-resident");
+            if (args.IsFirstUseByVillage) tags.Add("first-use-facility-village");
+            if (args.IsFirstUseOfBehaviorByResident) tags.Add("first-use-behavior-resident");
+            if (args.IsFirstUseOfBehaviorByVillage) tags.Add("first-use-behavior-village");
             var trigger = new VillageDialogueTriggerEvent { EventId = Guid.NewGuid().ToString("N"), VillageId = args.VillageId,
-                ResidentId = args.ResidentId, TriggerType = args.IsFirstUseByResident || args.IsFirstUseByVillage
+                ResidentId = args.ResidentId, TriggerType = firstBehaviorUse
                     ? VillageDialogueTriggerType.ActivityMeaningfulUse : completed ? VillageDialogueTriggerType.ActivityCompleted
                     : VillageDialogueTriggerType.ActivityInterrupted,
                 SourceSystem = "VLS-006", SourceEventId = args.EventId, CreatedTick = args.EventTick,
-                ExpirationTick = args.EventTick + (args.IsFirstUseByResident || args.IsFirstUseByVillage ? 3600 : 1800),
-                Priority = args.IsFirstUseByVillage ? 30 : args.IsFirstUseByResident ? 25 : 20,
+                ExpirationTick = args.EventTick + (firstBehaviorUse ? 3600 : 1800),
+                Priority = args.IsFirstUseOfBehaviorByVillage ? 30 : args.IsFirstUseOfBehaviorByResident ? 25 : 20,
                 ContextTags = tags, ActivityType = args.ActivityType.ToString(), BehaviorDefName = args.BehaviorDefName,
                 ParticipantResidentIds = new List<string>(args.ParticipantResidentIds ?? new List<string>()),
                 FacilityThingId = args.FacilityThingId, FacilityDefName = args.FacilityDefName,
-                FacilityQuality = args.FacilityQuality, FunctionalAreaId = args.FunctionalAreaId,
-                IsFirstUseByResident = args.IsFirstUseByResident, IsFirstUseByVillage = args.IsFirstUseByVillage, ActualUse = true };
+                FacilityQuality = args.FacilityQuality, FacilityStuff = args.FacilityStuff, FunctionalAreaId = args.FunctionalAreaId,
+                IsFirstUseByResident = args.IsFirstUseByResident, IsFirstUseByVillage = args.IsFirstUseByVillage,
+                IsFirstBehaviorUseByResident = args.IsFirstUseOfBehaviorByResident,
+                IsFirstBehaviorUseByVillage = args.IsFirstUseOfBehaviorByVillage, ActualUse = true };
             MapComponent_VillageAmbientDialogueScheduler.QueueFor(map, trigger);
-            if (args.IsFirstUseByResident || args.IsFirstUseByVillage)
+            if (firstBehaviorUse)
             {
                 var firstUse = new VillageDialogueTriggerEvent { EventId = Guid.NewGuid().ToString("N"), VillageId = args.VillageId,
                     ResidentId = args.ResidentId, TriggerType = VillageDialogueTriggerType.FacilityFirstUsed,
                     SourceSystem = "VLS-006", SourceEventId = args.EventId + ":first", CreatedTick = args.EventTick,
-                    ExpirationTick = args.EventTick + 3600, Priority = args.IsFirstUseByVillage ? 30 : 25,
+                    ExpirationTick = args.EventTick + 3600, Priority = args.IsFirstUseOfBehaviorByVillage ? 30 : 25,
                     ContextTags = tags, ActivityType = args.ActivityType.ToString(), BehaviorDefName = args.BehaviorDefName,
                     ParticipantResidentIds = new List<string>(args.ParticipantResidentIds ?? new List<string>()),
                     FacilityThingId = args.FacilityThingId, FacilityDefName = args.FacilityDefName,
-                    FacilityQuality = args.FacilityQuality, FunctionalAreaId = args.FunctionalAreaId,
-                    IsFirstUseByResident = args.IsFirstUseByResident, IsFirstUseByVillage = args.IsFirstUseByVillage, ActualUse = true };
+                    FacilityQuality = args.FacilityQuality, FacilityStuff = args.FacilityStuff, FunctionalAreaId = args.FunctionalAreaId,
+                    IsFirstBehaviorUseByResident = args.IsFirstUseOfBehaviorByResident,
+                    IsFirstBehaviorUseByVillage = args.IsFirstUseOfBehaviorByVillage, ActualUse = true };
                 MapComponent_VillageAmbientDialogueScheduler.QueueFor(map, firstUse);
             }
         }
@@ -989,7 +1058,19 @@ namespace RimHistory.Core.DynamicPopulation
                     : category == "Weather" ? 1 : category == "Housing" ? 1 : category == "Recreation" ? 1
                     : category == "Maintenance" ? 3 : category == "Health" ? 1 : 0;
                 Log.Message("[RimHistory][VLS-008] " + category + "=" + count + ".");
-            }Log.Message("[RimHistory][VLS-007] Validated " + DefDatabase<VillageDialogueDef>.AllDefsListForReading.Count
+            }
+            string[] migratedExtendedNames = { "RH_VillageDialogue_Plant_001", "RH_VillageDialogue_Art_001",
+                "RH_VillageDialogue_Reading_001", "RH_VillageDialogue_FirstTelevision_001",
+                "RH_VillageDialogue_Television_001", "RH_VillageDialogue_Music_001" };
+            List<VillageDialogueDef> extendedDefs = DefDatabase<VillageDialogueDef>.AllDefsListForReading
+                .Where(def => def.defName.StartsWith("RH_VLS009_", StringComparison.Ordinal)
+                    || migratedExtendedNames.Contains(def.defName)).ToList();
+            int extendedDuplicates = extendedDefs.SelectMany(def => def.lines ?? new List<VillageDialogueLine>())
+                .Select(line => line.fallbackText?.Trim()).Where(text => !text.NullOrEmpty())
+                .GroupBy(text => text, StringComparer.OrdinalIgnoreCase).Count(group => group.Count() > 1);
+            Log.Message("[RimHistory][VLS-009] Extended facility dialogue Defs=" + extendedDefs.Count
+                + " (target 280), duplicate fallback lines=" + extendedDuplicates + ".");
+            Log.Message("[RimHistory][VLS-007] Validated " + DefDatabase<VillageDialogueDef>.AllDefsListForReading.Count
                 + " dialogue Defs. Errors=" + errors + ".");
         }
 

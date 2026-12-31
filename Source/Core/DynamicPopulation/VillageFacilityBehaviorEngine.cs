@@ -15,7 +15,7 @@ namespace RimHistory.Core.DynamicPopulation
     {
         Resting, BoardGame, GroupGame, PhysicalRecreation, Reading, ArtAppreciation,
         PlantAppreciation, ToyAppreciation, NatureObservation, Stargazing,
-        MusicPerformance, MusicListening, TelevisionWatching, FiresideRest, Sleeping
+        MusicPerformance, MusicListening, TelevisionWatching, FiresideRest, Sleeping, InteriorAppreciation
     }
 
     public enum VillageFacilityExecutionMode
@@ -358,11 +358,23 @@ namespace RimHistory.Core.DynamicPopulation
                 IsFirstUseByVillage = villageFacility, IsFirstUseOfBehaviorByResident = residentBehavior,
                 IsFirstUseOfBehaviorByVillage = villageBehavior, IsGroupActivity = participantPawns.Count > 1,
                 IsSpouseActivity = spouseActivity, EndReason = endReason,
-                ContextTags = new List<string>(behavior.dialogueContextTags ?? new List<string>())
+                ContextTags = BuildUsageContextTags(pawn, behavior)
             };
             recentEvents.Add(args);
             if (recentEvents.Count > 128) recentEvents.RemoveAt(0);
             VillageFacilityBehaviorService.PublishUsage(map, args);
+        }
+
+        private static List<string> BuildUsageContextTags(Pawn pawn, VillageFacilityBehaviorDef behavior)
+        {
+            var tags = new List<string>(behavior?.dialogueContextTags ?? new List<string>());
+            if (behavior?.activityType == VillageFacilityActivityType.Sleeping)
+            {
+                float rest = pawn?.needs?.rest?.CurLevelPercentage ?? 0f;
+                if (rest >= 0.65f) tags.Add("sleep-rested");
+                else if (rest < 0.35f) tags.Add("sleep-poor");
+            }
+            return tags;
         }
     }
 

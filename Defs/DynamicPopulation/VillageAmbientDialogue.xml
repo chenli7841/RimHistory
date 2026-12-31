@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version='1.0' encoding='utf-8'?>
 <Defs>
   <RimHistory.Core.DynamicPopulation.VillageDialogueDef>
     <defName>RH_VillageDialogue_HallRest_001</defName>
@@ -319,7 +319,6 @@
       <li>HRW_VFB_Television</li>
     </requiredBehaviorDefs>
     <requireActualFacilityUsage>true</requireActualFacilityUsage>
-    <requireFirstUseByResident>true</requireFirstUseByResident>
     <requireCurrentFacilityOperation>true</requireCurrentFacilityOperation>
     <oncePerResident>true</oncePerResident>
     <baseWeight>1.5</baseWeight>
@@ -334,6 +333,7 @@
         <fallbackText>此物竟能显出活动的影像，实在奇妙。</fallbackText>
       </li>
     </lines>
+    <requireFirstBehaviorUseByResident>true</requireFirstBehaviorUseByResident>
   </RimHistory.Core.DynamicPopulation.VillageDialogueDef>
   <RimHistory.Core.DynamicPopulation.VillageDialogueDef>
     <defName>RH_VillageDialogue_Television_001</defName>

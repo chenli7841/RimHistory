@@ -104,12 +104,25 @@
     <defName>HRW_VFB_SeatRest</defName><label>村庄座椅休息</label><description>村民预留实际座椅、抵达旁边并面向座椅短暂休息。</description>
     <supportedThingDefNames><li>DiningChair</li><li>Armchair</li></supportedThingDefNames>
     <activityType>Resting</activityType><executionMode>SitAndRest</executionMode>
+    <accessMode>PublicOrAssignedResidentsOnly</accessMode>
     <allowedFunctionalAreas><li>CommunalHall</li><li>RecreationArea</li><li>ResidentialRoom</li></allowedFunctionalAreas>
     <allowedSchedulePhases><li>MiddayRest</li><li>MorningActivity</li><li>AfternoonActivity</li></allowedSchedulePhases>
     <minimumDurationTicks>300</minimumDurationTicks><maximumDurationTicks>900</maximumDurationTicks><minimumMeaningfulUseTicks>240</minimumMeaningfulUseTicks>
     <baseSelectionWeight>0.9</baseSelectionWeight><personalCooldownTicks>2500</personalCooldownTicks><facilityCooldownTicks>300</facilityCooldownTicks>
     <activityCategoryCooldownTicks>1200</activityCategoryCooldownTicks><maximumApproachDistance>25</maximumApproachDistance>
     <dialogueContextTags><li>chair-rest</li></dialogueContextTags>
+  </RimHistory.Core.DynamicPopulation.VillageFacilityBehaviorDef>
+
+  <RimHistory.Core.DynamicPopulation.VillageFacilityBehaviorDef>
+    <defName>HRW_VFB_DresserAppreciation</defName><label>村庄家具观赏</label><description>村民在可进入的住宅或公共区域中，实际到达梳妆台旁短暂停留。</description>
+    <supportedThingDefNames><li>Dresser</li></supportedThingDefNames>
+    <activityType>InteriorAppreciation</activityType><executionMode>ObserveNearby</executionMode>
+    <allowedFunctionalAreas><li>CommunalHall</li><li>RecreationArea</li><li>ResidentialRoom</li></allowedFunctionalAreas>
+    <accessMode>PublicOrAssignedResidentsOnly</accessMode>
+    <minimumDurationTicks>300</minimumDurationTicks><maximumDurationTicks>900</maximumDurationTicks><minimumMeaningfulUseTicks>240</minimumMeaningfulUseTicks>
+    <baseSelectionWeight>0.45</baseSelectionWeight><personalCooldownTicks>4000</personalCooldownTicks><facilityCooldownTicks>600</facilityCooldownTicks>
+    <activityCategoryCooldownTicks>2400</activityCategoryCooldownTicks><maximumApproachDistance>25</maximumApproachDistance>
+    <dialogueContextTags><li>dresser</li><li>furniture</li></dialogueContextTags>
   </RimHistory.Core.DynamicPopulation.VillageFacilityBehaviorDef>
 
   <RimHistory.Core.DynamicPopulation.VillageFacilityBehaviorDef>
@@ -166,13 +179,24 @@
 
   <RimHistory.Core.DynamicPopulation.VillageFacilityBehaviorDef>
     <defName>HRW_VFB_BedSleepObservation</defName><label>村庄床铺睡眠观察</label><description>只记录村民正常使用已分配床铺的真实睡眠，不创建额外睡眠Job。</description>
-    <supportedThingDefNames><li>Bed</li><li>DoubleBed</li><li>RoyalBed</li></supportedThingDefNames>
+    <supportedThingDefNames><li>Bed</li><li>DoubleBed</li></supportedThingDefNames>
     <activityType>Sleeping</activityType><executionMode>ObserveExistingActivity</executionMode>
     <allowedFunctionalAreas><li>ResidentialRoom</li></allowedFunctionalAreas><accessMode>AssignedBedOwnerOnly</accessMode>
     <minimumDurationTicks>3000</minimumDurationTicks><maximumDurationTicks>30000</maximumDurationTicks><minimumMeaningfulUseTicks>3000</minimumMeaningfulUseTicks>
     <baseSelectionWeight>0</baseSelectionWeight><personalCooldownTicks>0</personalCooldownTicks><facilityCooldownTicks>0</facilityCooldownTicks>
     <activityCategoryCooldownTicks>0</activityCategoryCooldownTicks><maximumApproachDistance>30</maximumApproachDistance>
     <dialogueContextTags><li>sleeping</li><li>assigned-bed</li></dialogueContextTags>
+  </RimHistory.Core.DynamicPopulation.VillageFacilityBehaviorDef>
+
+  <RimHistory.Core.DynamicPopulation.VillageFacilityBehaviorDef>
+    <defName>HRW_VFB_RoyalBedSleepObservation</defName><label>村庄豪华双人床睡眠观察</label><description>只记录村民在本人获分配的豪华双人床上的真实睡眠，不创建额外睡眠Job。</description>
+    <supportedThingDefNames><li>RoyalBed</li></supportedThingDefNames>
+    <activityType>Sleeping</activityType><executionMode>ObserveExistingActivity</executionMode>
+    <allowedFunctionalAreas><li>ResidentialRoom</li></allowedFunctionalAreas><accessMode>AssignedBedOwnerOnly</accessMode>
+    <minimumDurationTicks>3000</minimumDurationTicks><maximumDurationTicks>30000</maximumDurationTicks><minimumMeaningfulUseTicks>3000</minimumMeaningfulUseTicks>
+    <baseSelectionWeight>0</baseSelectionWeight><personalCooldownTicks>0</personalCooldownTicks><facilityCooldownTicks>0</facilityCooldownTicks>
+    <activityCategoryCooldownTicks>0</activityCategoryCooldownTicks><maximumApproachDistance>30</maximumApproachDistance>
+    <dialogueContextTags><li>sleeping</li><li>assigned-bed</li><li>royal-bed</li></dialogueContextTags>
   </RimHistory.Core.DynamicPopulation.VillageFacilityBehaviorDef>
 
   <RimHistory.Core.DynamicPopulation.VillageFacilityBehaviorDef>
