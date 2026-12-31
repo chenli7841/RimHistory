@@ -292,12 +292,15 @@ namespace RimHistory.Core.DynamicPopulation
         public static string Describe(Map map, string villageId)
         {
             VillageFoodSupplyDef definition = ConfigurationFor(villageId);
-            if (map == null || definition == null) return "当前没有配置村民食物供应区。\n村民依靠自备干粮正常生活。";
+            if (map == null || definition == null)
+                return "当前没有配置村民食物供应区。\n村民依靠自备干粮正常生活。\n\n"
+                    + VillageFuelMaintenanceService.Describe(map, villageId);
             VillageCache cache = EnsureCache(map, villageId, definition, Find.TickManager?.TicksGame ?? 0);
             CivilianSettlementState state = Find.World?.GetComponent<WorldComponent_DynamicPopulation>()?.GetBySettlementId(villageId);
             VillageFoodConsumptionStats stats = state?.FoodConsumption;
             if (cache.AreaIds.Count == 0)
-                return "当前地图没有有效的村民食物供应区。\n无供应食物时，居民会使用不会生成物品的自备简餐。\n傍晚18:00—21:00安排集体用餐，夜间仅在饥饿较明显时进食。";
+                return "当前地图没有有效的村民食物供应区。\n无供应食物时，居民会使用不会生成物品的自备简餐。\n傍晚18:00—21:00安排集体用餐，夜间仅在饥饿较明显时进食。\n\n"
+                    + VillageFuelMaintenanceService.Describe(map, villageId);
             return "当前可用食物单位：" + cache.AvailableUnits
                 + "\n当前可用营养值：" + cache.AvailableNutrition.ToString("0.0")
                 + "\n需要进食的村民：" + cache.HungryResidents
@@ -309,7 +312,8 @@ namespace RimHistory.Core.DynamicPopulation
                     : string.Join("、", stats.ConsumedFoodUnitsByDef.Where(item => item != null && item.Units > 0)
                         .OrderByDescending(item => item.Units).Take(3).Select(item =>
                             (DefDatabase<ThingDef>.GetNamedSilentFail(item.DefName)?.LabelCap.ToString() ?? item.DefName) + " " + item.Units)))
-                + (cache.AvailableUnits == 0 ? "\n当前没有额外食物供应。居民可使用不会生成物品的自备简餐，傍晚安排集体用餐。" : string.Empty);
+                + (cache.AvailableUnits == 0 ? "\n当前没有额外食物供应。居民可使用不会生成物品的自备简餐，傍晚安排集体用餐。" : string.Empty)
+                + "\n\n" + VillageFuelMaintenanceService.Describe(map, villageId);
         }
 
         public static List<IntVec3> GetLocatedCells(Map map, string villageId)

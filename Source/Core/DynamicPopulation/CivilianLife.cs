@@ -182,6 +182,11 @@ namespace RimHistory.Core.DynamicPopulation
 
     internal static class CivilianLife
     {
+        static CivilianLife()
+        {
+            VillageLifeBehaviorRegistry.Register(new VillageRefuelBehaviorProvider());
+        }
+
         private static readonly ConditionalWeakTable<Map, DangerCache> cache = new ConditionalWeakTable<Map, DangerCache>();
         private static readonly ConditionalWeakTable<Map, ActivityBoundaryCache> boundaryCaches = new ConditionalWeakTable<Map, ActivityBoundaryCache>();
         private static CivilianScheduleDef Schedule =>

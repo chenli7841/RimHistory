@@ -184,6 +184,42 @@ namespace RimHistory.Core.DynamicPopulation
         }
     }
 
+    /// <summary>Strictly limits abstract resident refuelling to village lighting facilities.</summary>
+    public sealed class HistoricalVillageFuelPolicyDef : Def
+    {
+        public bool enabled = true;
+        public string villageId;
+        public List<string> supportedFacilityDefs = new List<string>();
+        public List<string> supportedFuelDefs = new List<string> { "WoodLog" };
+        public List<string> excludedMarkerIds = new List<string>();
+        public float normalRefuelThreshold = 0.25f;
+        public float eveningRefuelThreshold = 0.50f;
+        public float nighttimeRefuelThreshold = 0.05f;
+        public float targetFuelPercentage = 1f;
+        public int facilityScanIntervalTicks = 1250;
+        public int residentEvaluationIntervalTicks = 300;
+        public int refuelDurationTicks = 250;
+        public int failedTargetCooldownTicks = 1250;
+        public bool enableNightEmergencyRefuel = true;
+        public bool allowOutdoorFacilities = true;
+        public bool suppressVanillaAutoRefuel = true;
+
+        public override IEnumerable<string> ConfigErrors()
+        {
+            foreach (string error in base.ConfigErrors()) yield return error;
+            if (string.IsNullOrWhiteSpace(villageId)) yield return "villageId is required.";
+            if (supportedFacilityDefs == null || supportedFacilityDefs.Count == 0)
+                yield return "At least one supportedFacilityDef is required.";
+            if (normalRefuelThreshold < 0f || normalRefuelThreshold > 1f
+                || eveningRefuelThreshold < normalRefuelThreshold || eveningRefuelThreshold > 1f
+                || nighttimeRefuelThreshold < 0f || nighttimeRefuelThreshold > normalRefuelThreshold
+                || targetFuelPercentage <= 0f || targetFuelPercentage > 1f
+                || facilityScanIntervalTicks < 60 || residentEvaluationIntervalTicks < 60
+                || refuelDurationTicks < 60 || failedTargetCooldownTicks < 60)
+                yield return "Village fuel policy percentages and intervals are invalid.";
+        }
+    }
+
     public sealed class VillageFoodConsumedDefCount : IExposable
     {
         public string DefName;
@@ -581,6 +617,11 @@ namespace RimHistory.Core.DynamicPopulation
         public VillageMealContext CurrentMealContext;
         public bool CurrentMealNutritionApplied;
         public int CurrentMealDiningCellIndex = -1;
+        public string CurrentRefuelSessionId;
+        public int CurrentRefuelFacilityThingId = -1;
+        public bool CurrentRefuelFuelApplied;
+        public int NextVillageFuelEvaluationTick;
+        public int VillageFuelFailureUntilTick;
 
         public void ExposeData()
         {
@@ -631,6 +672,11 @@ namespace RimHistory.Core.DynamicPopulation
             Scribe_Values.Look(ref CurrentMealContext, "vlsCurrentMealContext", VillageMealContext.None);
             Scribe_Values.Look(ref CurrentMealNutritionApplied, "vlsCurrentMealNutritionApplied", false);
             Scribe_Values.Look(ref CurrentMealDiningCellIndex, "vlsCurrentMealDiningCellIndex", -1);
+            Scribe_Values.Look(ref CurrentRefuelSessionId, "vlsCurrentRefuelSessionId");
+            Scribe_Values.Look(ref CurrentRefuelFacilityThingId, "vlsCurrentRefuelFacilityThingId", -1);
+            Scribe_Values.Look(ref CurrentRefuelFuelApplied, "vlsCurrentRefuelFuelApplied", false);
+            Scribe_Values.Look(ref NextVillageFuelEvaluationTick, "vlsNextVillageFuelEvaluationTick", 0);
+            Scribe_Values.Look(ref VillageFuelFailureUntilTick, "vlsVillageFuelFailureUntilTick", 0);
             Scribe_Values.Look(ref BiologicalAge, "biologicalAge", 0f);
             if (Scribe.mode == LoadSaveMode.PostLoadInit && HasEverCompletedArrival)
             {

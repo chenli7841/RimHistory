@@ -11,6 +11,12 @@
     <reportString>享用自备饭食。</reportString>
     <casualInterruptible>true</casualInterruptible>
   </JobDef>
+  <JobDef>
+    <defName>HRW_VillageRefuelFacility</defName>
+    <driverClass>RimHistory.Core.DynamicPopulation.JobDriver_VillageRefuelFacility</driverClass>
+    <reportString>为村庄灯火添柴。</reportString>
+    <casualInterruptible>true</casualInterruptible>
+  </JobDef>
   <RimHistory.Core.DynamicPopulation.CivilianScheduleDef>
     <defName>HRW_CivilianDailySchedule</defName>
     <label>民间居民日程</label>

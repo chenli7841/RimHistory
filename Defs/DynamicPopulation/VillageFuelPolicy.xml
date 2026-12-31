@@ -1,0 +1,32 @@
+<Defs>
+  <RimHistory.Core.DynamicPopulation.HistoricalVillageFuelPolicyDef>
+    <defName>ZW_VillageFuelPolicy</defName>
+    <label>郑邑村庄灯火维护</label>
+    <description>已入住的村民会以抽象燃料维护村庄白名单中的火把及火盆。</description>
+    <enabled>true</enabled>
+    <villageId>zhengyivillage</villageId>
+    <supportedFacilityDefs>
+      <li>TorchLamp</li>
+      <li>TorchWallLamp</li>
+      <li>Brazier</li>
+    </supportedFacilityDefs>
+    <supportedFuelDefs>
+      <li>WoodLog</li>
+    </supportedFuelDefs>
+    <excludedMarkerIds>
+      <li>zw_accession_event_area</li>
+      <li>zw_accession_feast_area</li>
+    </excludedMarkerIds>
+    <normalRefuelThreshold>0.25</normalRefuelThreshold>
+    <eveningRefuelThreshold>0.50</eveningRefuelThreshold>
+    <nighttimeRefuelThreshold>0.05</nighttimeRefuelThreshold>
+    <targetFuelPercentage>1.0</targetFuelPercentage>
+    <facilityScanIntervalTicks>1250</facilityScanIntervalTicks>
+    <residentEvaluationIntervalTicks>300</residentEvaluationIntervalTicks>
+    <refuelDurationTicks>250</refuelDurationTicks>
+    <failedTargetCooldownTicks>1250</failedTargetCooldownTicks>
+    <enableNightEmergencyRefuel>true</enableNightEmergencyRefuel>
+    <allowOutdoorFacilities>true</allowOutdoorFacilities>
+    <suppressVanillaAutoRefuel>true</suppressVanillaAutoRefuel>
+  </RimHistory.Core.DynamicPopulation.HistoricalVillageFuelPolicyDef>
+</Defs>
