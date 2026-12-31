@@ -295,14 +295,14 @@ namespace RimHistory.Core.DynamicPopulation
             if (map == null || definition == null)
                 return "当前没有配置村民食物供应区。\n村民依靠自备干粮正常生活。\n\n"
                     + VillageFuelMaintenanceService.Describe(map, villageId) + "\n\n"
-                    + VillageMaintenanceService.Describe(map, villageId);
+                    + VillageMaintenanceService.Describe(map, villageId) + "\n\n" + SocialIsolationNote;
             VillageCache cache = EnsureCache(map, villageId, definition, Find.TickManager?.TicksGame ?? 0);
             CivilianSettlementState state = Find.World?.GetComponent<WorldComponent_DynamicPopulation>()?.GetBySettlementId(villageId);
             VillageFoodConsumptionStats stats = state?.FoodConsumption;
             if (cache.AreaIds.Count == 0)
                 return "当前地图没有有效的村民食物供应区。\n无供应食物时，居民会使用不会生成物品的自备简餐。\n傍晚18:00—21:00安排集体用餐，夜间仅在饥饿较明显时进食。\n\n"
                     + VillageFuelMaintenanceService.Describe(map, villageId) + "\n\n"
-                    + VillageMaintenanceService.Describe(map, villageId);
+                    + VillageMaintenanceService.Describe(map, villageId) + "\n\n" + SocialIsolationNote;
             return "当前可用食物单位：" + cache.AvailableUnits
                 + "\n当前可用营养值：" + cache.AvailableNutrition.ToString("0.0")
                 + "\n需要进食的村民：" + cache.HungryResidents
@@ -316,8 +316,11 @@ namespace RimHistory.Core.DynamicPopulation
                             (DefDatabase<ThingDef>.GetNamedSilentFail(item.DefName)?.LabelCap.ToString() ?? item.DefName) + " " + item.Units)))
                 + (cache.AvailableUnits == 0 ? "\n当前没有额外食物供应。居民可使用不会生成物品的自备简餐，傍晚安排集体用餐。" : string.Empty)
                 + "\n\n" + VillageFuelMaintenanceService.Describe(map, villageId)
-                + "\n\n" + VillageMaintenanceService.Describe(map, villageId);
+                + "\n\n" + VillageMaintenanceService.Describe(map, villageId)
+                + "\n\n" + SocialIsolationNote;
         }
+
+        private const string SocialIsolationNote = "当地居民会自行生活并使用村庄设施。殖民者可以改善他们的生活条件，但不参与居民的日常社交。";
 
         public static List<IntVec3> GetLocatedCells(Map map, string villageId)
         {

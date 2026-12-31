@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<Defs>
+  <RimHistory.Core.DynamicPopulation.HistoricalVillageSocialPolicyDef>
+    <defName>HRW_ZhengVillageSocialPolicy</defName>
+    <label>郑邑村庄社交隔离策略</label>
+    <villageId>zhengyivillage</villageId>
+    <enabled>true</enabled>
+    <isolateColonistSocialInteractions>true</isolateColonistSocialInteractions>
+    <isolateColonistSocialMemories>true</isolateColonistSocialMemories>
+    <isolateColonistRelationshipGeneration>true</isolateColonistRelationshipGeneration>
+    <isolateColonistRecreationInvitations>true</isolateColonistRecreationInvitations>
+    <isolateColonistGroupActivities>true</isolateColonistGroupActivities>
+    <allowPlayerMedicalAssistance>true</allowPlayerMedicalAssistance>
+    <allowPlayerRescue>true</allowPlayerRescue>
+    <allowPlayerFacilityUsage>true</allowPlayerFacilityUsage>
+    <allowPlayerProvidedFood>true</allowPlayerProvidedFood>
+    <allowScriptedHistoricalInteractions>true</allowScriptedHistoricalInteractions>
+    <allowCrossVillageSocialInteractions>false</allowCrossVillageSocialInteractions>
+    <allowOtherHistoricalPawnInteractions>false</allowOtherHistoricalPawnInteractions>
+  </RimHistory.Core.DynamicPopulation.HistoricalVillageSocialPolicyDef>
+</Defs>

@@ -270,6 +270,31 @@ namespace RimHistory.Core.DynamicPopulation
         }
     }
 
+    /// <summary>Controls ordinary social boundaries for registered residents of one village.</summary>
+    public sealed class HistoricalVillageSocialPolicyDef : Def
+    {
+        public bool enabled = true;
+        public string villageId;
+        public bool isolateColonistSocialInteractions = true;
+        public bool isolateColonistSocialMemories = true;
+        public bool isolateColonistRelationshipGeneration = true;
+        public bool isolateColonistRecreationInvitations = true;
+        public bool isolateColonistGroupActivities = true;
+        public bool allowPlayerMedicalAssistance = true;
+        public bool allowPlayerRescue = true;
+        public bool allowPlayerFacilityUsage = true;
+        public bool allowPlayerProvidedFood = true;
+        public bool allowScriptedHistoricalInteractions = true;
+        public bool allowCrossVillageSocialInteractions;
+        public bool allowOtherHistoricalPawnInteractions;
+
+        public override IEnumerable<string> ConfigErrors()
+        {
+            foreach (string error in base.ConfigErrors()) yield return error;
+            if (string.IsNullOrWhiteSpace(villageId)) yield return "villageId is required.";
+        }
+    }
+
     public sealed class VillageFoodConsumedDefCount : IExposable
     {
         public string DefName;

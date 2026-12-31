@@ -18,6 +18,7 @@ namespace RimHistory
             Harmony harmony = new Harmony("LiChen.RimHistory");
             harmony.PatchAllUncategorized(typeof(RimHistoryMod).Assembly);
             Core.DynamicPopulation.CivilianTargetingPolicy.Install(harmony);
+            Core.DynamicPopulation.VillageSocialIsolationPatchInstaller.Install(harmony);
             Log.Message("[RimHistory] Mod initialized.");
         }
 
