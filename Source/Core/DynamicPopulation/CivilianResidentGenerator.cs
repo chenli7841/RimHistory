@@ -167,6 +167,7 @@ namespace RimHistory.Core.DynamicPopulation
             if (!CivilianResidentIdentity.TryGetResidentRecord(__instance, out CivilianResidentRecord record)) return;
             string role = CivilianResidentGenerator.GetResidentRole(__instance)?.LabelCap.ToString() ?? "居民";
             string identity = "民间居民 · " + role + "\n所属聚落：" + record.SettlementId
+                + "\n" + VillageLifestylePreferenceService.Describe(record)
                 + CivilianLife.Describe(__instance);
             __result = string.IsNullOrEmpty(__result) ? identity : __result + "\n" + identity;
         }

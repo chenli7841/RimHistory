@@ -17,6 +17,7 @@ namespace RimHistory.Core.DynamicPopulation
         public Pawn Pawn { get; internal set; }
         public string ResidentId { get; internal set; }
         public string VillageId { get; internal set; }
+        public string HouseholdId { get; internal set; }
         public string SessionId { get; internal set; }
         public VillageMealSource Source { get; internal set; }
         public VillageMealContext Context { get; internal set; }
@@ -25,6 +26,7 @@ namespace RimHistory.Core.DynamicPopulation
         public float Nutrition { get; internal set; }
         public FoodPreferability? Quality { get; internal set; }
         public int Tick { get; internal set; }
+        public int DiningCellIndex { get; internal set; }
     }
 
     /// <summary>
@@ -190,9 +192,37 @@ namespace RimHistory.Core.DynamicPopulation
                 IntVec3 saved = pawn.Map.cellIndices.IndexToCell(savedIndex);
                 if (candidates.Contains(saved)) { cell = saved; return true; }
             }
+            if (HistoricalVillageSocialPolicyService.IsRegisteredHistoricalVillager(pawn, out CivilianResidentRecord residentRecord))
+            {
+                Pawn spouse = CivilianResidentGenerator.GetSpawnedResidents(pawn.Map, residentRecord.SettlementId).FirstOrDefault(other =>
+                    other != pawn && VillageLifestylePreferenceService.IsActualRegisteredSpouse(pawn, other, out _, out _)
+                    && HistoricalVillageSocialPolicyService.IsRegisteredHistoricalVillager(other, out CivilianResidentRecord partnerRecord)
+                    && partnerRecord.CurrentMealDiningCellIndex >= 0
+                    && partnerRecord.CurrentMealState != VillageMealActivityState.None);
+                if (spouse != null && HistoricalVillageSocialPolicyService.IsRegisteredHistoricalVillager(spouse, out CivilianResidentRecord spouseRecord))
+                {
+                    IntVec3 spouseSeat = pawn.Map.cellIndices.IndexToCell(spouseRecord.CurrentMealDiningCellIndex);
+                    IntVec3 nearbySeat = candidates.Where(candidate => candidate.DistanceTo(spouseSeat) <= 2
+                            && ShareDiningTable(pawn.Map, candidate, spouseSeat))
+                        .OrderBy(candidate => candidate.DistanceToSquared(spouseSeat)).FirstOrDefault();
+                    if (nearbySeat.IsValid && candidates.Contains(nearbySeat)) { cell = nearbySeat; return true; }
+                }
+            }
             cell = candidates.OrderBy(candidate => candidate.DistanceToSquared(pawn.Position))
                 .ThenBy(candidate => pawn.Map.cellIndices.CellToIndex(candidate)).First();
             return true;
+        }
+
+        internal static bool ShareDiningTable(Map map, IntVec3 firstSeat, IntVec3 secondSeat)
+        {
+            if (map == null || !firstSeat.InBounds(map) || !secondSeat.InBounds(map)) return false;
+            Building firstChair = firstSeat.GetEdifice(map);
+            Building secondChair = secondSeat.GetEdifice(map);
+            if (firstChair?.def?.building?.isSittable != true || secondChair?.def?.building?.isSittable != true) return false;
+            List<Building> firstTables = GenAdj.CellsAdjacent8Way(firstChair).Where(cell => cell.InBounds(map))
+                .Select(cell => cell.GetEdifice(map)).Where(thing => thing?.def?.building?.isMealSource == true).ToList();
+            return GenAdj.CellsAdjacent8Way(secondChair).Where(cell => cell.InBounds(map))
+                .Select(cell => cell.GetEdifice(map)).Any(table => table?.def?.building?.isMealSource == true && firstTables.Contains(table));
         }
 
         public static bool IsActiveMealSession(Pawn pawn) =>
@@ -286,9 +316,10 @@ namespace RimHistory.Core.DynamicPopulation
         {
             ThingDef foodDef = DefDatabase<ThingDef>.GetNamedSilentFail(food);
             return new VillageMealEventArgs { Pawn = pawn, ResidentId = resident.ResidentId,
-                VillageId = resident.SettlementId, SessionId = session, Source = source,
+                VillageId = resident.SettlementId, HouseholdId = resident.HouseholdId, SessionId = session, Source = source,
                 Context = context, FoodDefName = food, ConsumedUnits = units, Nutrition = nutrition,
-                Quality = foodDef?.ingestible?.preferability, Tick = Find.TickManager?.TicksGame ?? 0 };
+                Quality = foodDef?.ingestible?.preferability, Tick = Find.TickManager?.TicksGame ?? 0,
+                DiningCellIndex = resident.CurrentMealDiningCellIndex };
         }
 
         private static void Raise(VillageMealEventArgs args)

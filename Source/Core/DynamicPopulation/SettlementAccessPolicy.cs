@@ -110,6 +110,7 @@ namespace RimHistory.Core.DynamicPopulation
         public static void Register(Pawn pawn, CivilianResidentRecord record)
         {
             if (pawn == null || record == null || string.IsNullOrWhiteSpace(record.SettlementId)) return;
+            VillageLifestylePreferenceService.EnsurePreferences(record, pawn);
             identities.Remove(pawn);
             identities.Add(pawn, new ResidentIdentityBox(record));
         }

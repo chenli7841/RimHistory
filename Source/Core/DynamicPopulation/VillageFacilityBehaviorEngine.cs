@@ -14,7 +14,7 @@ namespace RimHistory.Core.DynamicPopulation
     public enum VillageFacilityActivityType
     {
         Resting, BoardGame, GroupGame, PhysicalRecreation, Reading, ArtAppreciation,
-        PlantAppreciation, ToyAppreciation, NatureObservation, Stargazing,
+        PlantAppreciation, ToyAppreciation, NatureObservation, OutdoorWalk, Stargazing,
         MusicPerformance, MusicListening, TelevisionWatching, FiresideRest, Sleeping, InteriorAppreciation
     }
 
@@ -545,7 +545,13 @@ namespace RimHistory.Core.DynamicPopulation
                     float variety = resident.LastVillageFacilityBehaviorDef == behavior.defName ? 0.35f : 1f;
                     if (resident.LastVillageFacilityId == record.FacilityThingId) variety *= 0.5f;
                     bool newDiscovery = now - resident.FirstArrivalGameTick < 2500;
-                    float weight = behavior.baseSelectionWeight * distance * variety * (newDiscovery ? 1.2f : 1f);
+                    // Lifestyle preferences may only reweight candidates that already passed every
+                    // access, schedule, weather, power, capacity and reservation check above.
+                    float weight = behavior.baseSelectionWeight * distance * variety * (newDiscovery ? 1.2f : 1f)
+                        * VillageLifestylePreferenceService.FacilityMultiplier(resident, behavior)
+                        * VillageLifestylePreferenceService.HouseholdOpportunityMultiplier(pawn, resident, record.Facility, behavior);
+                    if (VillageLifestylePreferenceService.HasPreference(resident, "HRW_Lifestyle_Curious")
+                        && !index.HasFirstUse(resident.ResidentId, record.FacilityThingId, behavior.defName)) weight *= 1.5f;
                     if (weight > 0f) candidates.Add(new FacilityCandidate(record, behavior, adapter, area, weight));
                 }
             }

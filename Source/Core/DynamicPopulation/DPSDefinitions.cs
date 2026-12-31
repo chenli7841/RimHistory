@@ -454,6 +454,14 @@ namespace RimHistory.Core.DynamicPopulation
         public int CreatedGameTick;
         public int ArrivalCompletedGameTick;
         public int EstablishedHistoricalDate;
+        public int SharedMealCount;
+        public int SharedWalkCount;
+        public int SharedRecreationCount;
+        public int SharedRestCount;
+        public int ReturningHomeTogetherCount;
+        public int SpouseVisitCount;
+        public int SpouseCareCount;
+        public int LastSharedActivityTick;
 
         public void ExposeData()
         {
@@ -467,6 +475,14 @@ namespace RimHistory.Core.DynamicPopulation
             Scribe_Values.Look(ref CreatedGameTick, "createdGameTick", 0);
             Scribe_Values.Look(ref ArrivalCompletedGameTick, "arrivalCompletedGameTick", 0);
             Scribe_Values.Look(ref EstablishedHistoricalDate, "establishedHistoricalDate", 0);
+            Scribe_Values.Look(ref SharedMealCount, "vls10SharedMealCount", 0);
+            Scribe_Values.Look(ref SharedWalkCount, "vls10SharedWalkCount", 0);
+            Scribe_Values.Look(ref SharedRecreationCount, "vls10SharedRecreationCount", 0);
+            Scribe_Values.Look(ref SharedRestCount, "vls10SharedRestCount", 0);
+            Scribe_Values.Look(ref ReturningHomeTogetherCount, "vls10ReturningHomeTogetherCount", 0);
+            Scribe_Values.Look(ref SpouseVisitCount, "vls10SpouseVisitCount", 0);
+            Scribe_Values.Look(ref SpouseCareCount, "vls10SpouseCareCount", 0);
+            Scribe_Values.Look(ref LastSharedActivityTick, "vls10LastSharedActivityTick", 0);
             if (Scribe.mode == LoadSaveMode.PostLoadInit)
                 MemberResidentIds = MemberResidentIds ?? new List<string>();
         }
@@ -715,6 +731,16 @@ namespace RimHistory.Core.DynamicPopulation
         public int LastVillageFacilityId = -1;
         public string LastVillageFacilityBehaviorDef;
         public int LastVillageFacilityUseTick = -60000;
+        public List<VillageLifestylePreferenceRecord> LifestylePreferences = new List<VillageLifestylePreferenceRecord>();
+        public int PreferenceGenerationVersion;
+        public int LastVlsMealCompletedTick = -60000;
+        public int LastVlsMealDiningCellIndex = -1;
+        public string LastVlsSharedMealPartnerId;
+        public int LastVlsSharedMealTick = -60000;
+        public string LastVlsCompletedLifeActivity;
+        public int LastVlsCompletedLifeActivityTick = -60000;
+        public int LastVlsCompletedLifeActivityCellIndex = -1;
+        public int LastVlsSharedLifeActivityTick = -60000;
 
         public void ExposeData()
         {
@@ -781,6 +807,16 @@ namespace RimHistory.Core.DynamicPopulation
             Scribe_Values.Look(ref LastVillageFacilityId, "vlsLastVillageFacilityId", -1);
             Scribe_Values.Look(ref LastVillageFacilityBehaviorDef, "vlsLastVillageFacilityBehaviorDef");
             Scribe_Values.Look(ref LastVillageFacilityUseTick, "vlsLastVillageFacilityUseTick", -60000);
+            Scribe_Collections.Look(ref LifestylePreferences, "vls10LifestylePreferences", LookMode.Deep);
+            Scribe_Values.Look(ref PreferenceGenerationVersion, "vls10PreferenceGenerationVersion", 0);
+            Scribe_Values.Look(ref LastVlsMealCompletedTick, "vls10LastMealCompletedTick", -60000);
+            Scribe_Values.Look(ref LastVlsMealDiningCellIndex, "vls10LastMealDiningCellIndex", -1);
+            Scribe_Values.Look(ref LastVlsSharedMealPartnerId, "vls10LastSharedMealPartnerId");
+            Scribe_Values.Look(ref LastVlsSharedMealTick, "vls10LastSharedMealTick", -60000);
+            Scribe_Values.Look(ref LastVlsCompletedLifeActivity, "vls10LastCompletedLifeActivity");
+            Scribe_Values.Look(ref LastVlsCompletedLifeActivityTick, "vls10LastCompletedLifeActivityTick", -60000);
+            Scribe_Values.Look(ref LastVlsCompletedLifeActivityCellIndex, "vls10LastCompletedLifeActivityCellIndex", -1);
+            Scribe_Values.Look(ref LastVlsSharedLifeActivityTick, "vls10LastSharedLifeActivityTick", -60000);
             Scribe_Values.Look(ref BiologicalAge, "biologicalAge", 0f);
             if (Scribe.mode == LoadSaveMode.PostLoadInit && HasEverCompletedArrival)
             {
@@ -800,6 +836,8 @@ namespace RimHistory.Core.DynamicPopulation
                 CurrentMealDiningCellIndex = -1;
                 CurrentMealNutritionApplied = false;
             }
+            if (Scribe.mode == LoadSaveMode.PostLoadInit)
+                LifestylePreferences = LifestylePreferences ?? new List<VillageLifestylePreferenceRecord>();
         }
     }
 }

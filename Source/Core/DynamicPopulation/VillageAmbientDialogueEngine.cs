@@ -62,6 +62,7 @@ namespace RimHistory.Core.DynamicPopulation
         public int maximumParticipants = 1;
         public int minimumActualFacilityParticipants;
         public string requiredRelationship;
+        public string requiredLifestylePreference;
         public int requiredFacilityQuality = -1;
         public int maximumFacilityQuality = -1;
         public List<string> requiredFacilityStuff = new List<string>();
@@ -76,6 +77,7 @@ namespace RimHistory.Core.DynamicPopulation
         public bool requireFirstBehaviorUseByVillage;
         public bool requireSameHousehold;
         public bool requireSpouse;
+        public bool requireDifferentSpousePreference;
         public float baseWeight = 1f;
         public float triggerProbability = 1f;
         public int residentCooldownTicks = 6000;
@@ -110,6 +112,9 @@ namespace RimHistory.Core.DynamicPopulation
                 yield return "TwoPersonConversation requires maximumParticipants of at least two.";
             if (presentationType == VillageDialoguePresentationType.SmallGroupConversation && maximumParticipants < 3)
                 yield return "SmallGroupConversation requires maximumParticipants of at least three.";
+            if (!requiredLifestylePreference.NullOrEmpty()
+                && DefDatabase<VillageLifestylePreferenceDef>.GetNamedSilentFail(requiredLifestylePreference) == null)
+                yield return "Unknown required lifestyle preference " + requiredLifestylePreference + ".";
             if (DlcAvailable && lines != null)
                 foreach (VillageDialogueLine line in lines)
                     if (line == null || (line.fallbackText.NullOrEmpty() && line.textKey.NullOrEmpty()))
@@ -122,6 +127,7 @@ namespace RimHistory.Core.DynamicPopulation
         public string EventId;
         public string VillageId;
         public string ResidentId;
+        public string HouseholdId;
         public VillageDialogueTriggerType TriggerType;
         public string SourceSystem;
         public string SourceEventId;
@@ -474,7 +480,10 @@ namespace RimHistory.Core.DynamicPopulation
                 VillageDialogueContext context = BuildContext(initiator, trigger, now);
                 List<(VillageDialogueDef Def, float Weight)> candidates = VillageDialogueDialogueIndex.ForTrigger(trigger.TriggerType)
                     .Where(def => Matches(def, context, trigger, initiator))
-                    .Select(def => (Def: def, Weight: def.baseWeight * Math.Max(0.01f, def.priority / 20f)))
+                    .Select(def => (Def: def, Weight: def.baseWeight * Math.Max(0.01f, def.priority / 20f)
+                        * VillageLifestylePreferenceService.DialogueMultiplier(
+                            HistoricalVillageSocialPolicyService.IsRegisteredHistoricalVillager(initiator, out CivilianResidentRecord preferenceRecord)
+                                ? preferenceRecord : null, trigger)))
                     .Where(candidate => candidate.Weight > 0f && Rand.Chance(candidate.Def.triggerProbability * FrequencyMultiplier()))
                     .ToList();
                 VillageDialogueDef selected = WeightedPick(candidates);
@@ -515,6 +524,9 @@ namespace RimHistory.Core.DynamicPopulation
                 || trigger.CreatedTick > 0 && Find.TickManager.TicksGame - trigger.CreatedTick > def.eventExpirationTicks
                 || def.requiredHistoricalKnowledge.Any(id => !HasHistoricalKnowledge(trigger.VillageId, id))
                 || def.requiredHistoricalEventIds.Any(id => !HasHistoricalKnowledge(trigger.VillageId, id))) return false;
+            if (!def.requiredLifestylePreference.NullOrEmpty()
+                && (!HistoricalVillageSocialPolicyService.IsRegisteredHistoricalVillager(initiator, out CivilianResidentRecord preferenceResident)
+                    || !VillageLifestylePreferenceService.HasPreference(preferenceResident, def.requiredLifestylePreference))) return false;
             if (HasPlaybackCooldown(def, trigger, context.CurrentGameTick)) return false;
             if (def.requireCurrentFacilityOperation && trigger.FacilityThingId >= 0)
             {
@@ -529,6 +541,8 @@ namespace RimHistory.Core.DynamicPopulation
                         && pawn.CurJob.targetA.Thing == facility)) return false;
             }
             if (def.requireSameHousehold && !context.SameHousehold) return false;
+            if (def.requireDifferentSpousePreference
+                && !VillageLifestylePreferenceService.HasDifferentActualSpousePreferences(initiator, trigger)) return false;
             if (def.requireSpouse || string.Equals(def.requiredRelationship, "Spouse", StringComparison.OrdinalIgnoreCase))
                 return context.HasSpouseNearby;
             return true;
@@ -889,15 +903,30 @@ namespace RimHistory.Core.DynamicPopulation
         {
             if (map == null || args == null) return;
             bool completed = string.Equals(args.EndReason, "Completed", StringComparison.OrdinalIgnoreCase);
+            List<Pawn> participants = (args.ParticipantResidentIds ?? new List<string>())
+                .Select(id => CivilianResidentGenerator.GetSpawnedResidents(map, args.VillageId)
+                    .FirstOrDefault(pawn => HistoricalVillageSocialPolicyService.IsRegisteredHistoricalVillager(pawn, out CivilianResidentRecord record)
+                        && record.ResidentId == id)).Where(pawn => pawn != null).Distinct().ToList();
+            bool actualSpousePair = participants.Any(first => participants.Any(second => first != second
+                && VillageLifestylePreferenceService.IsActualRegisteredSpouse(first, second, out _, out _)));
+            bool shared = completed && args.ActualUseTicks > 0 && actualSpousePair
+                && args.ActivityType != VillageFacilityActivityType.Sleeping;
+            if (shared)
+            {
+                string sharedKind = args.ActivityType == VillageFacilityActivityType.Resting
+                    || args.ActivityType == VillageFacilityActivityType.FiresideRest ? "SharedRest" : "SharedRecreation";
+                VillageLifestylePreferenceService.RecordHouseholdActivity(args.VillageId, args.HouseholdId, sharedKind, args.EventTick);
+            }
             bool firstBehaviorUse = args.IsFirstUseOfBehaviorByResident || args.IsFirstUseOfBehaviorByVillage;
             var tags = new List<string>(args.ContextTags ?? new List<string>())
             { "facility", "activity:" + args.ActivityType, completed ? "activity-completed" : "activity-interrupted" };
+            if (shared) tags.Add("spouse-shared-activity");
             if (args.IsFirstUseByResident) tags.Add("first-use-facility-resident");
             if (args.IsFirstUseByVillage) tags.Add("first-use-facility-village");
             if (args.IsFirstUseOfBehaviorByResident) tags.Add("first-use-behavior-resident");
             if (args.IsFirstUseOfBehaviorByVillage) tags.Add("first-use-behavior-village");
             var trigger = new VillageDialogueTriggerEvent { EventId = Guid.NewGuid().ToString("N"), VillageId = args.VillageId,
-                ResidentId = args.ResidentId, TriggerType = firstBehaviorUse
+                ResidentId = args.ResidentId, HouseholdId = args.HouseholdId, TriggerType = firstBehaviorUse
                     ? VillageDialogueTriggerType.ActivityMeaningfulUse : completed ? VillageDialogueTriggerType.ActivityCompleted
                     : VillageDialogueTriggerType.ActivityInterrupted,
                 SourceSystem = "VLS-006", SourceEventId = args.EventId, CreatedTick = args.EventTick,
@@ -930,6 +959,7 @@ namespace RimHistory.Core.DynamicPopulation
         public static void OnMealCompleted(Map map, VillageMealEventArgs args)
         {
             if (map == null || args?.Pawn == null) return;
+            bool sharedMeal = TryRecordSharedMeal(map, args, out List<string> spouseParticipants, out string householdId);
             FoodPreferability quality = args.Quality ?? FoodPreferability.MealAwful;
             string qualityTag = quality >= FoodPreferability.MealLavish ? "meal-lavish"
                 : quality >= FoodPreferability.MealFine ? "meal-fine" : "meal-simple";
@@ -938,20 +968,90 @@ namespace RimHistory.Core.DynamicPopulation
                 EventId = Guid.NewGuid().ToString("N"), VillageId = args.VillageId, ResidentId = args.ResidentId,
                 TriggerType = VillageDialogueTriggerType.MealConsumed, SourceSystem = "VLS-002", SourceEventId = args.SessionId,
                 CreatedTick = args.Tick, ExpirationTick = args.Tick + 1800, Priority = 20,
-                ContextTags = new List<string> { "meal", qualityTag, "meal-source:" + args.Source },
+                ContextTags = sharedMeal
+                    ? new List<string> { "meal", qualityTag, "meal-source:" + args.Source, "spouse-shared-meal" }
+                    : new List<string> { "meal", qualityTag, "meal-source:" + args.Source },
+                ParticipantResidentIds = spouseParticipants ?? new List<string>(),
+                HouseholdId = householdId,
                 MealDefName = args.FoodDefName, MealQuality = args.Quality
             });
         }
 
+        private static bool TryRecordSharedMeal(Map map, VillageMealEventArgs args, out List<string> participants, out string householdId)
+        {
+            participants = new List<string>();
+            householdId = null;
+            if (!HistoricalVillageSocialPolicyService.IsRegisteredHistoricalVillager(args.Pawn, out CivilianResidentRecord resident)
+                || args.DiningCellIndex < 0) return false;
+            resident.LastVlsMealCompletedTick = args.Tick;
+            resident.LastVlsMealDiningCellIndex = args.DiningCellIndex;
+            Pawn spouse = CivilianResidentGenerator.GetSpawnedResidents(map, args.VillageId).FirstOrDefault(candidate => candidate != args.Pawn
+                && VillageLifestylePreferenceService.IsActualRegisteredSpouse(args.Pawn, candidate, out _, out _));
+            if (spouse == null || !HistoricalVillageSocialPolicyService.IsRegisteredHistoricalVillager(spouse, out CivilianResidentRecord spouseRecord)
+                || args.Tick - spouseRecord.LastVlsMealCompletedTick < 0 || args.Tick - spouseRecord.LastVlsMealCompletedTick > 2500
+                || spouseRecord.LastVlsMealDiningCellIndex < 0) return false;
+            IntVec3 firstCell = map.cellIndices.IndexToCell(args.DiningCellIndex);
+            IntVec3 secondCell = map.cellIndices.IndexToCell(spouseRecord.LastVlsMealDiningCellIndex);
+            if (!firstCell.InBounds(map) || !secondCell.InBounds(map)
+                || !VillageMealService.ShareDiningTable(map, firstCell, secondCell)) return false;
+            if (resident.LastVlsSharedMealPartnerId == spouseRecord.ResidentId
+                && spouseRecord.LastVlsSharedMealPartnerId == resident.ResidentId
+                && Math.Abs(args.Tick - resident.LastVlsSharedMealTick) < 2500) return false;
+            resident.LastVlsSharedMealPartnerId = spouseRecord.ResidentId;
+            spouseRecord.LastVlsSharedMealPartnerId = resident.ResidentId;
+            resident.LastVlsSharedMealTick = spouseRecord.LastVlsSharedMealTick = args.Tick;
+            householdId = resident.HouseholdId;
+            participants.Add(resident.ResidentId);
+            participants.Add(spouseRecord.ResidentId);
+            VillageLifestylePreferenceService.RecordHouseholdActivity(args.VillageId, householdId, "SharedMeal", args.Tick);
+            return true;
+        }
+
         public static void OnLifeEvent(Map map, VillageLifeEventArgs args)
         {
-            if (map == null || args?.Resident == null || args.Kind != VillageLifeEventKind.WeatherShelterEntered) return;
+            if (map == null || args?.Resident == null) return;
+            if (args.Kind == VillageLifeEventKind.WeatherShelterEntered)
+            {
+                MapComponent_VillageAmbientDialogueScheduler.QueueFor(map, new VillageDialogueTriggerEvent
+                { EventId = Guid.NewGuid().ToString("N"), VillageId = args.Resident.SettlementId, ResidentId = args.Resident.ResidentId,
+                    TriggerType = VillageDialogueTriggerType.ShelterEntered, SourceSystem = "VLS-001",
+                    CreatedTick = args.Tick, ExpirationTick = args.Tick + 600, Priority = 15,
+                    ContextTags = new List<string> { "shelter", "weather" }, SchedulePhase = args.Phase,
+                    WeatherState = VillageLifeWeatherState.SeekIndoorShelter });
+                return;
+            }
+            if (args.Kind != VillageLifeEventKind.ActivityCompleted || args.ActivityType == null
+                || (args.ActivityType != "Walking" && args.ActivityType != "Resting" && args.ActivityType != "ReturningHome")
+                || args.Pawn?.Spawned != true || !CivilianResidentIdentity.IsInsideOwnSettlement(args.Pawn, args.Pawn.Position)) return;
+            CivilianResidentRecord resident = args.Resident;
+            resident.LastVlsCompletedLifeActivity = args.ActivityType;
+            resident.LastVlsCompletedLifeActivityTick = args.Tick;
+            resident.LastVlsCompletedLifeActivityCellIndex = map.cellIndices.CellToIndex(args.Pawn.Position);
+            Pawn spouse = CivilianResidentGenerator.GetSpawnedResidents(map, resident.SettlementId).FirstOrDefault(candidate =>
+                candidate != args.Pawn && VillageLifestylePreferenceService.IsActualRegisteredSpouse(args.Pawn, candidate, out _, out _)
+                && HistoricalVillageSocialPolicyService.IsRegisteredHistoricalVillager(candidate, out CivilianResidentRecord partner)
+                && partner.LastVlsCompletedLifeActivity == args.ActivityType
+                && args.Tick - partner.LastVlsCompletedLifeActivityTick >= 0
+                && args.Tick - partner.LastVlsCompletedLifeActivityTick <= (args.ActivityType == "Walking" ? 2500 : 1200)
+                && candidate.Position.DistanceTo(args.Pawn.Position) <= 5
+                && (args.ActivityType != "Walking" || CivilianLife.IsInsideActivityArea(candidate,
+                    VillageConstructionService.GetProject(map), candidate.Position))
+                && (args.ActivityType != "ReturningHome" || partner.AssignedResidentialAreaId == resident.AssignedResidentialAreaId));
+            if (spouse == null || !HistoricalVillageSocialPolicyService.IsRegisteredHistoricalVillager(spouse, out CivilianResidentRecord spouseRecord)
+                || args.Tick - resident.LastVlsSharedLifeActivityTick < 1200
+                || args.Tick - spouseRecord.LastVlsSharedLifeActivityTick < 1200) return;
+            resident.LastVlsSharedLifeActivityTick = spouseRecord.LastVlsSharedLifeActivityTick = args.Tick;
+            string sharedKind = args.ActivityType == "Walking" ? "SharedWalk"
+                : args.ActivityType == "ReturningHome" ? "ReturningHomeTogether" : "SharedRest";
+            string tag = args.ActivityType == "Walking" ? "spouse-shared-walk"
+                : args.ActivityType == "ReturningHome" ? "spouse-returned-home" : "spouse-shared-rest";
+            VillageLifestylePreferenceService.RecordHouseholdActivity(resident.SettlementId, resident.HouseholdId, sharedKind, args.Tick);
             MapComponent_VillageAmbientDialogueScheduler.QueueFor(map, new VillageDialogueTriggerEvent
-            { EventId = Guid.NewGuid().ToString("N"), VillageId = args.Resident.SettlementId, ResidentId = args.Resident.ResidentId,
-                TriggerType = VillageDialogueTriggerType.ShelterEntered, SourceSystem = "VLS-001",
-                CreatedTick = args.Tick, ExpirationTick = args.Tick + 600, Priority = 15,
-                ContextTags = new List<string> { "shelter", "weather" }, SchedulePhase = args.Phase,
-                WeatherState = VillageLifeWeatherState.SeekIndoorShelter });
+            { EventId = Guid.NewGuid().ToString("N"), VillageId = resident.SettlementId, ResidentId = resident.ResidentId,
+                HouseholdId = resident.HouseholdId, TriggerType = VillageDialogueTriggerType.HouseholdInteraction,
+                SourceSystem = "VLS-010", SourceEventId = args.ActivityType + ":" + args.Tick, CreatedTick = args.Tick,
+                ExpirationTick = args.Tick + 1500, Priority = 22, ContextTags = new List<string> { "spouse-shared-activity", tag },
+                ActivityType = args.ActivityType, ParticipantResidentIds = new List<string> { resident.ResidentId, spouseRecord.ResidentId }, ActualUse = true });
         }
 
         public static void OnFuelEvent(Map map, VillageFuelEventArgs args)
@@ -971,22 +1071,56 @@ namespace RimHistory.Core.DynamicPopulation
         {
             if (map == null || args == null) return;
             bool care = args.Kind == VillageMaintenanceEventKind.VillageResidentCompletedNursing;
+            bool visit = args.Kind == VillageMaintenanceEventKind.VillageResidentVisitedPatient;
             bool recovered = args.Kind == VillageMaintenanceEventKind.VillageResidentRecovered;
-            bool completed = care || recovered || args.Kind == VillageMaintenanceEventKind.VillageResidentCompletedCleaning
+            bool completed = care || visit || recovered || args.Kind == VillageMaintenanceEventKind.VillageResidentCompletedCleaning
                 || args.Kind == VillageMaintenanceEventKind.VillageResidentCompletedRepair;
             string residentId = care ? args.CaregiverResidentId : recovered ? args.PatientResidentId : args.ResidentId;
             if (!completed || residentId.NullOrEmpty()) return;
             var contextTags = new List<string> { care || recovered ? "medical" : "maintenance",
                 recovered ? "recovered" : care ? "care-completed" : args.Kind.ToString() };
             if (care && args.IsSpouseCare) contextTags.Add("spouse-care");
+            bool spouseVisit = false;
+            if (visit && !args.PatientResidentId.NullOrEmpty())
+            {
+                Pawn visitor = CivilianResidentGenerator.GetSpawnedResidents(map, args.VillageId).FirstOrDefault(pawn =>
+                    HistoricalVillageSocialPolicyService.IsRegisteredHistoricalVillager(pawn, out CivilianResidentRecord record)
+                    && record.ResidentId == args.ResidentId);
+                Pawn patient = CivilianResidentGenerator.GetSpawnedResidents(map, args.VillageId).FirstOrDefault(pawn =>
+                    HistoricalVillageSocialPolicyService.IsRegisteredHistoricalVillager(pawn, out CivilianResidentRecord record)
+                    && record.ResidentId == args.PatientResidentId);
+                if (VillageLifestylePreferenceService.IsActualRegisteredSpouse(visitor, patient,
+                    out CivilianResidentRecord visitorRecord, out _))
+                {
+                    spouseVisit = true;
+                    contextTags.Add("spouse-visit");
+                    VillageLifestylePreferenceService.RecordHouseholdActivity(args.VillageId, visitorRecord.HouseholdId,
+                        "SpouseVisit", args.EventTick);
+                }
+            }
+            if (care && args.IsSpouseCare)
+            {
+                Pawn caregiver = CivilianResidentGenerator.GetSpawnedResidents(map, args.VillageId).FirstOrDefault(pawn =>
+                    HistoricalVillageSocialPolicyService.IsRegisteredHistoricalVillager(pawn, out CivilianResidentRecord record)
+                    && record.ResidentId == args.CaregiverResidentId);
+                Pawn patient = CivilianResidentGenerator.GetSpawnedResidents(map, args.VillageId).FirstOrDefault(pawn =>
+                    HistoricalVillageSocialPolicyService.IsRegisteredHistoricalVillager(pawn, out CivilianResidentRecord record)
+                    && record.ResidentId == args.PatientResidentId);
+                if (VillageLifestylePreferenceService.IsActualRegisteredSpouse(caregiver, patient,
+                    out CivilianResidentRecord caregiverRecord, out _))
+                    VillageLifestylePreferenceService.RecordHouseholdActivity(args.VillageId, caregiverRecord.HouseholdId, "SpouseCare", args.EventTick);
+            }
             MapComponent_VillageAmbientDialogueScheduler.QueueFor(map, new VillageDialogueTriggerEvent
             { EventId = Guid.NewGuid().ToString("N"), VillageId = args.VillageId, ResidentId = residentId,
-                TriggerType = care || recovered ? VillageDialogueTriggerType.MedicalCareCompleted : VillageDialogueTriggerType.MaintenanceCompleted,
+                TriggerType = care || recovered ? VillageDialogueTriggerType.MedicalCareCompleted
+                    : spouseVisit ? VillageDialogueTriggerType.HouseholdInteraction : VillageDialogueTriggerType.MaintenanceCompleted,
                 SourceSystem = "VLS-004", SourceEventId = args.EventTick + ":" + args.Kind, CreatedTick = args.EventTick,
                 ExpirationTick = args.EventTick + 1200, Priority = care ? 25 : 15,
                 ContextTags = contextTags,
                 ParticipantResidentIds = care ? new List<string> { args.CaregiverResidentId, args.PatientResidentId }
-                    .Where(id => !id.NullOrEmpty()).Distinct().ToList() : new List<string>(),
+                    .Where(id => !id.NullOrEmpty()).Distinct().ToList()
+                    : spouseVisit ? new List<string> { args.ResidentId, args.PatientResidentId }
+                        .Where(id => !id.NullOrEmpty()).Distinct().ToList() : new List<string>(),
                 FacilityThingId = args.FacilityThingId, FacilityDefName = args.FacilityDefName,
                 FunctionalAreaId = args.FunctionalAreaId, ActualUse = true });
         }

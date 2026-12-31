@@ -112,6 +112,7 @@ namespace RimHistory.Core.DynamicPopulation
         public VillageLifeEventKind Kind { get; internal set; }
         public VillageLifePhase Phase { get; internal set; }
         public int Tick { get; internal set; }
+        public string ActivityType { get; internal set; }
     }
 
     public static class VillageLifeBehaviorRegistry
@@ -185,12 +186,13 @@ namespace RimHistory.Core.DynamicPopulation
                 && resident.HasEverCompletedArrival && resident.CivilianDiseaseDefName == null
                 && CivilianLife.CurrentPhase(pawn, resident) == VillageLifePhase.EveningGathering).ToList();
         }
-        internal static void Raise(Pawn pawn, CivilianResidentRecord resident, VillageLifeEventKind kind, VillageLifePhase phase)
+        internal static void Raise(Pawn pawn, CivilianResidentRecord resident, VillageLifeEventKind kind, VillageLifePhase phase,
+            string activityType = null)
         {
             try
             {
                 EventRaised?.Invoke(null, new VillageLifeEventArgs { Pawn = pawn, Resident = resident, Kind = kind,
-                    Phase = phase, Tick = Find.TickManager?.TicksGame ?? 0 });
+                    Phase = phase, Tick = Find.TickManager?.TicksGame ?? 0, ActivityType = activityType });
             }
             catch (Exception exception)
             {
@@ -442,7 +444,9 @@ namespace RimHistory.Core.DynamicPopulation
 
             if (VillageLifeBehaviorRegistry.TryCreateFacilityJob(context, out Job facilityJob)) return facilityJob;
 
-            if (Rand.Chance(weather == VillageLifeWeatherState.ReduceOutdoorActivity ? 0.15f : 0.35f))
+            float outdoorWalkChance = weather == VillageLifeWeatherState.ReduceOutdoorActivity ? 0.15f : 0.35f;
+            outdoorWalkChance *= VillageLifestylePreferenceService.ActivityMultiplier(resident, VillageFacilityActivityType.OutdoorWalk);
+            if (Rand.Chance(Math.Min(0.65f, outdoorWalkChance)))
             {
                 Job publicActivity = AtVillageActivity(pawn, resident, "Public", CivilianActivity.Walking, 360);
                 if (publicActivity != null)
@@ -809,7 +813,7 @@ namespace RimHistory.Core.DynamicPopulation
             {
                 if (!CivilianResidentIdentity.TryGetResidentRecord(pawn, out CivilianResidentRecord resident)) return;
                 VillageLifePhase phase = CivilianLife.CurrentPhase(pawn, resident);
-                VillageLifeBehaviorRegistry.Raise(pawn, resident, VillageLifeEventKind.ActivityStarted, phase);
+                VillageLifeBehaviorRegistry.Raise(pawn, resident, VillageLifeEventKind.ActivityStarted, phase, activity.ToString());
                 if (activity == CivilianActivity.Sleeping)
                     VillageLifeBehaviorRegistry.Raise(pawn, resident, VillageLifeEventKind.StartedSleeping, phase);
                 if (activity == CivilianActivity.Sheltering)
@@ -823,7 +827,7 @@ namespace RimHistory.Core.DynamicPopulation
             {
                 if (CivilianResidentIdentity.TryGetResidentRecord(pawn, out CivilianResidentRecord resident))
                     VillageLifeBehaviorRegistry.Raise(pawn, resident, VillageLifeEventKind.ActivityCompleted,
-                        CivilianLife.CurrentPhase(pawn, resident));
+                        CivilianLife.CurrentPhase(pawn, resident), activity.ToString());
             });
             wait.tickAction = () =>
             {
