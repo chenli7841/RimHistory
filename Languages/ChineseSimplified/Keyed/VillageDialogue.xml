@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8" ?>
+﻿<?xml version="1.0" encoding="utf-8"?>
 <LanguageData>
   <RH_VLS007_HallRest>闲来在此坐坐，倒也自在。</RH_VLS007_HallRest>
   <RH_VLS007_Morning>今日倒是起得早。</RH_VLS007_Morning>
@@ -7,7 +7,7 @@
   <RH_VLS007_FineMeal>今日的饭食倒是格外精细。</RH_VLS007_FineMeal>
   <RH_VLS007_LavishMeal>如此丰盛的饭食，倒也难得。</RH_VLS007_LavishMeal>
   <RH_VLS007_RainShelter>外面雨大，且在屋中坐坐。</RH_VLS007_RainShelter>
-  <RH_VLS007_Refuel>柴已添好，今夜不必担心火熄了。</RH_VLS007_Refuel>
+  <RH_VLS007_Refuel>添过燃料之后，火盆暂时有了后续燃料。</RH_VLS007_Refuel>
   <RH_VLS007_Plant>厅中添些草木，倒也赏心悦目。</RH_VLS007_Plant>
   <RH_VLS007_Art>这件雕塑颇有意趣。</RH_VLS007_Art>
   <RH_VLS007_ChessA>今日这一局，倒颇费心思。</RH_VLS007_ChessA>
@@ -20,7 +20,7 @@
   <RH_VLS007_Sleep>昨夜睡得安稳，精神也好了些。</RH_VLS007_Sleep>
   <RH_VLS007_CareA>伤处已经处理妥当，今日先好好歇息。</RH_VLS007_CareA>
   <RH_VLS007_CareB>有你在旁照看，我便安心许多。</RH_VLS007_CareB>
-  <RH_VLS007_Cleaning>收拾妥当之后，屋里看着舒心多了。</RH_VLS007_Cleaning>
+  <RH_VLS007_Cleaning>收拾过之后，这一处看着清爽了些。</RH_VLS007_Cleaning>
   <RH_VLS007_Repair>修好了便能安心使用，真是省心。</RH_VLS007_Repair>
   <RH_VLS007_GroupA>忙了一日，总算能坐下来歇歇。</RH_VLS007_GroupA>
   <RH_VLS007_GroupB>大家坐在一处，倒也热闹。</RH_VLS007_GroupB>

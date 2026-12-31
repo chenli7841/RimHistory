@@ -363,11 +363,36 @@ namespace RimHistory.Core.DynamicPopulation
                 if (!Rand.Chance(0.25f * FrequencyMultiplier())) continue;
                 var contextTags = new List<string> { "ambient" };
                 string functionalAreaId = CurrentAreaId(pawn);
-                contextTags.Add("phase:" + CivilianLife.CurrentPhase(pawn,
-                    CivilianResidentIdentity.TryGetResidentRecord(pawn, out CivilianResidentRecord resident) ? resident : null));
+                VillageLifePhase phase = CivilianLife.CurrentPhase(pawn,
+                    CivilianResidentIdentity.TryGetResidentRecord(pawn, out CivilianResidentRecord resident) ? resident : null);
+                contextTags.Add("phase:" + phase);
+                if (pawn.CurJob?.def?.defName == "HRW_VillageFacilitySit"
+                    || pawn.CurJob?.def?.defName == "HRW_CivilianActivity" && pawn.CurJob.count == (int)CivilianActivity.Resting)
+                    contextTags.Add("activity:resting");
                 if (pawn.CurJob?.def?.defName == "HRW_CivilianActivity"
-                    && pawn.CurJob.count == (int)CivilianActivity.Resting) contextTags.Add("activity:resting");
+                    && pawn.CurJob.count == (int)CivilianActivity.Walking) contextTags.Add("activity:walking");
                 if (pawn.CurJob?.def?.defName.NullOrEmpty() == false) contextTags.Add("job:" + pawn.CurJob.def.defName);
+                if (map.roofGrid.Roofed(pawn.Position)) contextTags.Add("place:indoors"); else contextTags.Add("place:outdoors");
+                if (pawn.needs?.rest?.CurLevelPercentage < 0.35f) contextTags.Add("need:rest-low");
+                if (pawn.health?.hediffSet?.hediffs?.Any(hediff => hediff is Hediff_Injury && !hediff.IsPermanent()) == true)
+                    contextTags.Add("health:injured");
+                if (pawn.health?.hediffSet?.hediffs?.Any(hediff => hediff.def?.isBad == true && !(hediff is Hediff_Injury)) == true)
+                    contextTags.Add("health:ailment");
+                try
+                {
+                    float temperature = GenTemperature.GetTemperatureForCell(pawn.Position, map);
+                    if (temperature <= 5f) contextTags.Add("temperature:cold");
+                    if (temperature >= 30f) contextTags.Add("temperature:hot");
+                    if (temperature >= 15f && temperature <= 26f) contextTags.Add("temperature:comfortable");
+                }
+                catch { }
+                WeatherDef weather = map.weatherManager?.curWeather;
+                if (weather != null)
+                {
+                    if (weather.rainRate > 0.05f) contextTags.Add("weather:rain");
+                    if (weather.snowRate > 0.05f) contextTags.Add("weather:snow");
+                    if (weather.rainRate <= 0.05f && weather.snowRate <= 0.05f) contextTags.Add("weather:clear");
+                }
                 if (!functionalAreaId.NullOrEmpty() && CivilianResidentGenerator.GetSpawnedResidents(map, project.VillageId)
                     .Count(other => other != pawn && IsLegalSpeaker(other) && CurrentAreaId(other) == functionalAreaId
                         && other.Position.DistanceTo(pawn.Position) <= 8 && SameVisibleSpace(pawn, other)) >= 2)
@@ -622,7 +647,7 @@ namespace RimHistory.Core.DynamicPopulation
         private static bool IsLegalSpeaker(Pawn pawn) => pawn?.Spawned == true && !pawn.Destroyed && !pawn.Dead
             && !pawn.Downed && !pawn.InMentalState && HistoricalVillageSocialPolicyService.IsRegisteredHistoricalVillager(pawn, out _)
             && !HistoricalCinematicManager.IsControlled(pawn) && !HistoricalCeremonySeatingService.IsControlled(pawn)
-            && pawn.CurJob?.def != JobDefOf.LayDown
+            && pawn.Awake() && pawn.CurJob?.def != JobDefOf.LayDown
             && !HealthAIUtility.ShouldSeekMedicalRest(pawn) && CivilianLife.DangerAt(pawn.Map, pawn.Position) == CivilianDanger.Safe;
 
         private bool SameVisibleSpace(Pawn first, Pawn second)
@@ -877,15 +902,17 @@ namespace RimHistory.Core.DynamicPopulation
         {
             if (map == null || args == null) return;
             bool care = args.Kind == VillageMaintenanceEventKind.VillageResidentCompletedNursing;
-            bool completed = care || args.Kind == VillageMaintenanceEventKind.VillageResidentCompletedCleaning
+            bool recovered = args.Kind == VillageMaintenanceEventKind.VillageResidentRecovered;
+            bool completed = care || recovered || args.Kind == VillageMaintenanceEventKind.VillageResidentCompletedCleaning
                 || args.Kind == VillageMaintenanceEventKind.VillageResidentCompletedRepair;
-            string residentId = care ? args.CaregiverResidentId : args.ResidentId;
+            string residentId = care ? args.CaregiverResidentId : recovered ? args.PatientResidentId : args.ResidentId;
             if (!completed || residentId.NullOrEmpty()) return;
-            var contextTags = new List<string> { "maintenance", care ? "medical" : args.Kind.ToString() };
+            var contextTags = new List<string> { care || recovered ? "medical" : "maintenance",
+                recovered ? "recovered" : care ? "care-completed" : args.Kind.ToString() };
             if (care && args.IsSpouseCare) contextTags.Add("spouse-care");
             MapComponent_VillageAmbientDialogueScheduler.QueueFor(map, new VillageDialogueTriggerEvent
             { EventId = Guid.NewGuid().ToString("N"), VillageId = args.VillageId, ResidentId = residentId,
-                TriggerType = care ? VillageDialogueTriggerType.MedicalCareCompleted : VillageDialogueTriggerType.MaintenanceCompleted,
+                TriggerType = care || recovered ? VillageDialogueTriggerType.MedicalCareCompleted : VillageDialogueTriggerType.MaintenanceCompleted,
                 SourceSystem = "VLS-004", SourceEventId = args.EventTick + ":" + args.Kind, CreatedTick = args.EventTick,
                 ExpirationTick = args.EventTick + 1200, Priority = care ? 25 : 15,
                 ContextTags = contextTags,
@@ -944,7 +971,25 @@ namespace RimHistory.Core.DynamicPopulation
             int errors = 0;
             foreach (VillageDialogueDef def in DefDatabase<VillageDialogueDef>.AllDefsListForReading)
                 foreach (string error in def.ConfigErrors()) { errors++; Log.Error("[RimHistory][VLS-007] " + def.defName + ": " + error); }
-            Log.Message("[RimHistory][VLS-007] Validated " + DefDatabase<VillageDialogueDef>.AllDefsListForReading.Count
+                        string[] migratedBasicNames = { "RH_VillageDialogue_HallRest_001", "RH_VillageDialogue_Morning_001",
+                "RH_VillageDialogue_EveningGathering_001", "RH_VillageDialogue_SimpleMeal_001", "RH_VillageDialogue_FineMeal_001",
+                "RH_VillageDialogue_LavishMeal_001", "RH_VillageDialogue_RainShelter_001", "RH_VillageDialogue_Refuel_001",
+                "RH_VillageDialogue_Chess_001", "RH_VillageDialogue_Sleep_001", "RH_VillageDialogue_CoupleCare_001",
+                "RH_VillageDialogue_Cleaning_001", "RH_VillageDialogue_Repair_001", "RH_VillageDialogue_ThreePersonGathering_001" };
+            var basicDefs = DefDatabase<VillageDialogueDef>.AllDefsListForReading.Where(def =>
+                def.defName.StartsWith("RH_VD_Basic_", StringComparison.Ordinal) || migratedBasicNames.Contains(def.defName)).ToList();
+            int duplicateLines = basicDefs.SelectMany(def => def.lines ?? new List<VillageDialogueLine>())
+                .Select(line => line.fallbackText?.Trim()).Where(text => !text.NullOrEmpty())
+                .GroupBy(text => text, StringComparer.OrdinalIgnoreCase).Count(group => group.Count() > 1);
+            Log.Message("[RimHistory][VLS-008] Basic dialogue Defs=" + basicDefs.Count + " (target 300), exact duplicate fallback lines=" + duplicateLines + ".");
+            foreach (string category in new[] { "Routine", "Neighbor", "Meal", "Weather", "Housing", "Recreation", "Maintenance", "Health", "Household" })
+            {
+                int count = basicDefs.Count(def => def.defName.StartsWith("RH_VD_Basic_" + category + "_", StringComparison.Ordinal));
+                count += category == "Routine" ? 3 : category == "Neighbor" ? 1 : category == "Meal" ? 3
+                    : category == "Weather" ? 1 : category == "Housing" ? 1 : category == "Recreation" ? 1
+                    : category == "Maintenance" ? 3 : category == "Health" ? 1 : 0;
+                Log.Message("[RimHistory][VLS-008] " + category + "=" + count + ".");
+            }Log.Message("[RimHistory][VLS-007] Validated " + DefDatabase<VillageDialogueDef>.AllDefsListForReading.Count
                 + " dialogue Defs. Errors=" + errors + ".");
         }
 
@@ -966,3 +1011,5 @@ namespace RimHistory.Core.DynamicPopulation
         }
     }
 }
+
+
