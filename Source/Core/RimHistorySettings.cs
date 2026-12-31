@@ -19,6 +19,9 @@ namespace RimHistory
         // Open settlement generation is opt-in.
         public bool EnableSettlementMapGeneration = false;
         public bool EnableCivilianDailyLife = true;
+        public bool EnableVillageAmbientDialogue = true;
+        public int VillageDialogueFrequency = 2;
+        public bool EnableVillageMultiLineConversation = true;
         public bool EnableCivilianDangerResponse = true;
         public bool EnableCivilianSocialActivities = true;
         public bool EnableCivilianWeatherBehavior = true;
@@ -113,6 +116,9 @@ namespace RimHistory
             Scribe_Values.Look(ref EnableSettlementDistributionOverlay, "EnableSettlementDistributionOverlay", false);
             Scribe_Values.Look(ref EnableSettlementMapGeneration, "EnableSettlementMapGeneration", false);
             Scribe_Values.Look(ref EnableCivilianDailyLife, "EnableCivilianDailyLife", true);
+            Scribe_Values.Look(ref EnableVillageAmbientDialogue, "EnableVillageAmbientDialogue", true);
+            Scribe_Values.Look(ref VillageDialogueFrequency, "VillageDialogueFrequency", 2);
+            Scribe_Values.Look(ref EnableVillageMultiLineConversation, "EnableVillageMultiLineConversation", true);
             Scribe_Values.Look(ref EnableCivilianDangerResponse, "EnableCivilianDangerResponse", true);
             Scribe_Values.Look(ref EnableCivilianSocialActivities, "EnableCivilianSocialActivities", true);
             Scribe_Values.Look(ref EnableCivilianWeatherBehavior, "EnableCivilianWeatherBehavior", true);
@@ -202,6 +208,7 @@ namespace RimHistory
                 MinimumMainComponentRetention = Mathf.Clamp(MinimumMainComponentRetention, 0.1f, 1f);
                 MinimumPreferredCorridorWidth = Mathf.Clamp(MinimumPreferredCorridorWidth, 1, 32);
                 SettlementRecoverySpeedMultiplier = Mathf.Clamp(SettlementRecoverySpeedMultiplier, 0f, 3f);
+                VillageDialogueFrequency = Mathf.Clamp(VillageDialogueFrequency, 1, 3);
                 CinematicMusicVolume = Mathf.Clamp01(CinematicMusicVolume);
                 CinematicSoundVolume = Mathf.Clamp01(CinematicSoundVolume);
                 GratitudeFrequency = Mathf.Clamp(GratitudeFrequency, 0, 2);
@@ -253,6 +260,12 @@ namespace RimHistory
             listing.Label("聚落恢复速度倍率：" + SettlementRecoverySpeedMultiplier.ToString("0.0"));
             SettlementRecoverySpeedMultiplier = listing.Slider(SettlementRecoverySpeedMultiplier, 0f, 3f);
             listing.CheckboxLabeled("居民日常活动", ref EnableCivilianDailyLife);
+            listing.GapLine();
+            listing.Label("村民普通生活对白（VLS-007）");
+            listing.CheckboxLabeled("启用非阻塞生活气泡", ref EnableVillageAmbientDialogue);
+            listing.Label("对白频率：" + (VillageDialogueFrequency == 1 ? "低" : VillageDialogueFrequency == 3 ? "高" : "普通"));
+            VillageDialogueFrequency = Mathf.Clamp(Mathf.RoundToInt(listing.Slider(VillageDialogueFrequency, 1f, 3f)), 1, 3);
+            listing.CheckboxLabeled("允许双人及三人连续对白", ref EnableVillageMultiLineConversation);
             listing.CheckboxLabeled("居民主动避险", ref EnableCivilianDangerResponse);
             listing.CheckboxLabeled("居民社交活动", ref EnableCivilianSocialActivities);
             listing.CheckboxLabeled("恶劣天气减少户外活动", ref EnableCivilianWeatherBehavior);

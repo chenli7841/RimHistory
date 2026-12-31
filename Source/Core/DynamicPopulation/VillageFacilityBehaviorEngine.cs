@@ -362,7 +362,7 @@ namespace RimHistory.Core.DynamicPopulation
             };
             recentEvents.Add(args);
             if (recentEvents.Count > 128) recentEvents.RemoveAt(0);
-            VillageFacilityBehaviorService.PublishUsage(args);
+            VillageFacilityBehaviorService.PublishUsage(map, args);
         }
     }
 
@@ -601,10 +601,11 @@ namespace RimHistory.Core.DynamicPopulation
             foreach (string key in failureUntil.Where(pair => pair.Value <= now).Select(pair => pair.Key).ToArray()) failureUntil.Remove(key);
         }
 
-        internal static void PublishUsage(VillageFacilityUsageEventArgs args)
+        internal static void PublishUsage(Map map, VillageFacilityUsageEventArgs args)
         {
             try { UsageEvent?.Invoke(null, args); }
             catch (Exception exception) { Log.ErrorOnce("[RimHistory][VLS] Facility usage listener failed: " + exception, 0xF006); }
+            VillageAmbientDialogueService.OnFacilityUsed(map, args);
         }
 
         internal static void RecordEndedActivity(Pawn pawn, Job job, JobCondition condition)
