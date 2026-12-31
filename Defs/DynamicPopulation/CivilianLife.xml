@@ -17,6 +17,12 @@
     <reportString>为村庄灯火添柴。</reportString>
     <casualInterruptible>true</casualInterruptible>
   </JobDef>
+  <JobDef>
+    <defName>HRW_VillageBasicTend</defName>
+    <driverClass>RimHistory.Core.DynamicPopulation.JobDriver_VillageBasicTend</driverClass>
+    <reportString>为村民进行基础护理。</reportString>
+    <casualInterruptible>true</casualInterruptible>
+  </JobDef>
   <RimHistory.Core.DynamicPopulation.CivilianScheduleDef>
     <defName>HRW_CivilianDailySchedule</defName>
     <label>民间居民日程</label>

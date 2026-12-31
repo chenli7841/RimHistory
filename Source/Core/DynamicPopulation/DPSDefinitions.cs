@@ -220,6 +220,56 @@ namespace RimHistory.Core.DynamicPopulation
         }
     }
 
+    public sealed class HistoricalVillageMaintenancePolicyDef : Def
+    {
+        public bool enableBasicNursing = true;
+        public bool enablePatientRescue = true;
+        public bool enablePatientVisits = true;
+        public bool enableBasicPatientFeeding;
+        public bool enableCleaning = true;
+        public bool enableRepair = true;
+        public bool enableFireResponse = true;
+        public string villageId;
+        public List<string> excludedMarkerIds = new List<string>();
+        public List<string> supportedRepairFacilityDefs = new List<string>();
+        public List<string> excludedRepairFacilityDefs = new List<string>();
+        public float normalRepairThreshold = 0.80f;
+        public float urgentRepairThreshold = 0.40f;
+        public float targetRepairPercentage = 1f;
+        public int cleaningScanIntervalTicks = 1250;
+        public int repairScanIntervalTicks = 1250;
+        public int nursingScanIntervalTicks = 300;
+        public int failedTargetCooldownTicks = 1250;
+        public float maxConcurrentCleaningRatio = 0.25f;
+        public float maxConcurrentRepairRatio = 0.125f;
+        public float normalMaintenanceTimeBudgetRatio = 0.25f;
+        public bool allowOutdoorCleaning = true;
+        public bool allowOutdoorRepair = true;
+        public bool suppressRoutineColonistMaintenance = true;
+        public float maximumSafeFireSize = 0.65f;
+        public float maximumSafeRoomTemperature = 45f;
+        public int maximumNearbyFires = 2;
+        public int maximumConcurrentFirefighters = 2;
+        public int maximumConcurrentPatientVisitors = 2;
+        public int patientVisitCooldownTicks = 60000;
+
+        public override IEnumerable<string> ConfigErrors()
+        {
+            foreach (string error in base.ConfigErrors()) yield return error;
+            if (string.IsNullOrWhiteSpace(villageId)) yield return "villageId is required.";
+            if (urgentRepairThreshold < 0f || normalRepairThreshold > 1f
+                || urgentRepairThreshold > normalRepairThreshold || targetRepairPercentage < normalRepairThreshold
+                || targetRepairPercentage > 1f || cleaningScanIntervalTicks < 60
+                || repairScanIntervalTicks < 60 || nursingScanIntervalTicks < 60
+                || failedTargetCooldownTicks < 60 || maxConcurrentCleaningRatio <= 0f
+                || maxConcurrentCleaningRatio > 1f || maxConcurrentRepairRatio <= 0f
+                || maxConcurrentRepairRatio > 1f || normalMaintenanceTimeBudgetRatio <= 0f
+                || normalMaintenanceTimeBudgetRatio > 1f || maximumSafeFireSize <= 0f
+                || maximumNearbyFires < 1 || maximumConcurrentFirefighters < 1 || maximumConcurrentPatientVisitors < 1)
+                yield return "Village maintenance thresholds, ratios, or intervals are invalid.";
+        }
+    }
+
     public sealed class VillageFoodConsumedDefCount : IExposable
     {
         public string DefName;
@@ -622,6 +672,18 @@ namespace RimHistory.Core.DynamicPopulation
         public bool CurrentRefuelFuelApplied;
         public int NextVillageFuelEvaluationTick;
         public int VillageFuelFailureUntilTick;
+        public int NextVillageMaintenanceEvaluationTick;
+        public int VillageMaintenanceFailureUntilTick;
+        public int VillageMaintenanceBudgetDay = -1;
+        public int VillageMaintenanceTicksToday;
+        public int VillageMaintenanceWorkLastTick;
+        public string CurrentMaintenanceSessionId;
+        public string CurrentMaintenanceType;
+        public int CurrentMaintenanceTargetThingId = -1;
+        public int CurrentMaintenanceTargetResidentThingId = -1;
+        public int CurrentMaintenanceStartedTick;
+        public int CurrentMaintenanceHitPointsBefore;
+        public int LastVillagePatientVisitTick = -60000;
 
         public void ExposeData()
         {
@@ -677,9 +739,21 @@ namespace RimHistory.Core.DynamicPopulation
             Scribe_Values.Look(ref CurrentRefuelFuelApplied, "vlsCurrentRefuelFuelApplied", false);
             Scribe_Values.Look(ref NextVillageFuelEvaluationTick, "vlsNextVillageFuelEvaluationTick", 0);
             Scribe_Values.Look(ref VillageFuelFailureUntilTick, "vlsVillageFuelFailureUntilTick", 0);
+            Scribe_Values.Look(ref NextVillageMaintenanceEvaluationTick, "vlsNextVillageMaintenanceEvaluationTick", 0);
+            Scribe_Values.Look(ref VillageMaintenanceFailureUntilTick, "vlsVillageMaintenanceFailureUntilTick", 0);
+            Scribe_Values.Look(ref VillageMaintenanceBudgetDay, "vlsVillageMaintenanceBudgetDay", -1);
+            Scribe_Values.Look(ref VillageMaintenanceTicksToday, "vlsVillageMaintenanceTicksToday", 0);
+            Scribe_Values.Look(ref VillageMaintenanceWorkLastTick, "vlsVillageMaintenanceWorkLastTick", 0);
+            Scribe_Values.Look(ref LastVillagePatientVisitTick, "vlsLastVillagePatientVisitTick", -60000);
             Scribe_Values.Look(ref BiologicalAge, "biologicalAge", 0f);
             if (Scribe.mode == LoadSaveMode.PostLoadInit && HasEverCompletedArrival)
             {
+                CurrentMaintenanceSessionId = null;
+                CurrentMaintenanceType = null;
+                CurrentMaintenanceTargetThingId = -1;
+                CurrentMaintenanceTargetResidentThingId = -1;
+                CurrentMaintenanceStartedTick = 0;
+                CurrentMaintenanceHitPointsBefore = 0;
                 if (ArrivalState == HistoricalResidentArrivalState.Pending) ArrivalState = HistoricalResidentArrivalState.Arrived;
                 if (!string.IsNullOrEmpty(BedFacilityId)) HousingState = HistoricalResidentHousingState.Housed;
             }

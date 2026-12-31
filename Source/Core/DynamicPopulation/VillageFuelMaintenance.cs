@@ -284,6 +284,10 @@ namespace RimHistory.Core.DynamicPopulation
         internal static HashSet<IntVec3> BuildMaintenanceCells(Map map, VillageConstructionProject project,
             HistoricalVillageFuelPolicyDef policy)
         {
+            HistoricalVillageMaintenancePolicyDef sharedPolicy = VillageMaintenanceService.PolicyFor(policy?.villageId);
+            if (sharedPolicy != null)
+                return VillageMaintenanceScopeService.GetCells(map, project, sharedPolicy,
+                    policy.allowOutdoorFacilities, policy.excludedMarkerIds);
             var allowed = new HashSet<IntVec3>();
             foreach (string areaType in new[] { "ResidentialRoom", "CommunalHall", "DiningArea", "RecreationArea", "CorridorArea", "FoodStorageArea" })
                 allowed.UnionWith(HistoricalVillageBlueprintService.GetAreas(project, map, areaType));

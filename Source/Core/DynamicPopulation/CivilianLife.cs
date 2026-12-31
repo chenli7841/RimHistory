@@ -185,6 +185,7 @@ namespace RimHistory.Core.DynamicPopulation
         static CivilianLife()
         {
             VillageLifeBehaviorRegistry.Register(new VillageRefuelBehaviorProvider());
+            VillageLifeBehaviorRegistry.Register(new VillageMaintenanceBehaviorProvider());
         }
 
         private static readonly ConditionalWeakTable<Map, DangerCache> cache = new ConditionalWeakTable<Map, DangerCache>();
