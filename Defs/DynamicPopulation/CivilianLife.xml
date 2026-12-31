@@ -23,6 +23,18 @@
     <reportString>为村民进行基础护理。</reportString>
     <casualInterruptible>true</casualInterruptible>
   </JobDef>
+  <JobDef>
+    <defName>HRW_VillageFacilityObserve</defName>
+    <driverClass>RimHistory.Core.DynamicPopulation.JobDriver_VillageFacilityObserve</driverClass>
+    <reportString>观察村庄设施。</reportString>
+    <casualInterruptible>true</casualInterruptible>
+  </JobDef>
+  <JobDef>
+    <defName>HRW_VillageFacilitySit</defName>
+    <driverClass>RimHistory.Core.DynamicPopulation.JobDriver_VillageFacilitySit</driverClass>
+    <reportString>在村庄座椅旁休息。</reportString>
+    <casualInterruptible>true</casualInterruptible>
+  </JobDef>
   <RimHistory.Core.DynamicPopulation.CivilianScheduleDef>
     <defName>HRW_CivilianDailySchedule</defName>
     <label>民间居民日程</label>

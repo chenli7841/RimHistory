@@ -709,6 +709,12 @@ namespace RimHistory.Core.DynamicPopulation
         public int CurrentMaintenanceStartedTick;
         public int CurrentMaintenanceHitPointsBefore;
         public int LastVillagePatientVisitTick = -60000;
+        // VLS-006 keeps only compact cooldown and variety state on each resident.
+        public int NextVillageFacilityEvaluationTick;
+        public int VillageFacilityFailureUntilTick;
+        public int LastVillageFacilityId = -1;
+        public string LastVillageFacilityBehaviorDef;
+        public int LastVillageFacilityUseTick = -60000;
 
         public void ExposeData()
         {
@@ -770,6 +776,11 @@ namespace RimHistory.Core.DynamicPopulation
             Scribe_Values.Look(ref VillageMaintenanceTicksToday, "vlsVillageMaintenanceTicksToday", 0);
             Scribe_Values.Look(ref VillageMaintenanceWorkLastTick, "vlsVillageMaintenanceWorkLastTick", 0);
             Scribe_Values.Look(ref LastVillagePatientVisitTick, "vlsLastVillagePatientVisitTick", -60000);
+            Scribe_Values.Look(ref NextVillageFacilityEvaluationTick, "vlsNextVillageFacilityEvaluationTick", 0);
+            Scribe_Values.Look(ref VillageFacilityFailureUntilTick, "vlsVillageFacilityFailureUntilTick", 0);
+            Scribe_Values.Look(ref LastVillageFacilityId, "vlsLastVillageFacilityId", -1);
+            Scribe_Values.Look(ref LastVillageFacilityBehaviorDef, "vlsLastVillageFacilityBehaviorDef");
+            Scribe_Values.Look(ref LastVillageFacilityUseTick, "vlsLastVillageFacilityUseTick", -60000);
             Scribe_Values.Look(ref BiologicalAge, "biologicalAge", 0f);
             if (Scribe.mode == LoadSaveMode.PostLoadInit && HasEverCompletedArrival)
             {

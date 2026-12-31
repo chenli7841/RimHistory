@@ -133,6 +133,8 @@ namespace RimHistory.Core.DynamicPopulation
         {
             foreach (IVillageLifeBehaviorProvider provider in providers.ToArray())
             {
+                // Optional facility recreation is considered later, after essential needs and scheduled work.
+                if (provider is VillageFacilityBehaviorProvider) continue;
                 try
                 {
                     if (!provider.TryCreateJob(context, out job) || job == null) continue;
@@ -148,6 +150,24 @@ namespace RimHistory.Core.DynamicPopulation
                 if (context.MayLeaveActivityArea || CivilianLife.IsInsideActivityArea(context.Pawn,
                     context.Project, job.targetA.Cell)) return true;
                 job = null;
+            }
+            job = null;
+            return false;
+        }
+        internal static bool TryCreateFacilityJob(VillageLifeContext context, out Job job)
+        {
+            job = null;
+            VillageFacilityBehaviorProvider provider = providers.OfType<VillageFacilityBehaviorProvider>().FirstOrDefault();
+            if (provider == null) return false;
+            try
+            {
+                if (!provider.TryCreateJob(context, out job) || job == null) return false;
+                if (context.MayLeaveActivityArea || CivilianLife.IsInsideActivityArea(context.Pawn, context.Project, job.targetA.Cell))
+                    return true;
+            }
+            catch (Exception exception)
+            {
+                Log.ErrorOnce("[RimHistory][VLS] Facility behavior provider failed: " + exception, 0xF006);
             }
             job = null;
             return false;
@@ -186,6 +206,7 @@ namespace RimHistory.Core.DynamicPopulation
         {
             VillageLifeBehaviorRegistry.Register(new VillageRefuelBehaviorProvider());
             VillageLifeBehaviorRegistry.Register(new VillageMaintenanceBehaviorProvider());
+            VillageLifeBehaviorRegistry.Register(new VillageFacilityBehaviorProvider());
         }
 
         private static readonly ConditionalWeakTable<Map, DangerCache> cache = new ConditionalWeakTable<Map, DangerCache>();
@@ -372,14 +393,19 @@ namespace RimHistory.Core.DynamicPopulation
             if (phase == VillageLifePhase.EveningGathering)
             {
                 Job gathering = VillageActivityCoordinator.TryCreateCommunalGatheringJob(pawn, resident, 600);
+                if (gathering == null && VillageLifeBehaviorRegistry.TryCreateFacilityJob(context, out Job eveningFacilityJob))
+                    return eveningFacilityJob;
                 return gathering ?? AtSafeIndoorCell(pawn, resident, CivilianActivity.Socializing, 420)
                     ?? FindActivityCellJob(pawn, resident, CivilianActivity.Socializing, 360)
                     ?? Make(CivilianActivity.Resting, pawn.Position, 300);
             }
             if (phase == VillageLifePhase.Morning || phase == VillageLifePhase.MiddayRest)
+            {
+                if (VillageLifeBehaviorRegistry.TryCreateFacilityJob(context, out Job restFacilityJob)) return restFacilityJob;
                 return AtSafeIndoorCell(pawn, resident, CivilianActivity.Resting, 420)
                     ?? FindActivityCellJob(pawn, resident, CivilianActivity.Resting, 360)
                     ?? Make(CivilianActivity.Resting, pawn.Position, 300);
+            }
 
             string role = CivilianResidentGenerator.GetResidentRole(pawn)?.activityProfile;
             if (resident.NextVillageActivityTick <= 0)
@@ -387,6 +413,8 @@ namespace RimHistory.Core.DynamicPopulation
             if (now < resident.NextVillageActivityTick)
                 return FindActivityCellJob(pawn, resident, CivilianActivity.Resting, 360)
                     ?? Make(CivilianActivity.Resting, pawn.Position, 300);
+            if ((role == "Child" || role == "Elder")
+                && VillageLifeBehaviorRegistry.TryCreateFacilityJob(context, out Job residentFacilityJob)) return residentFacilityJob;
             if (role == "Child") return AtVillageActivity(pawn, resident, "Public", CivilianActivity.Playing, 540)
                 ?? AtFacility(pawn, CivilianActivity.Playing, SettlementFacilityType.RecreationSpot, 540)
                 ?? FindActivityCellJob(pawn, resident, CivilianActivity.Playing, 420);
@@ -411,6 +439,8 @@ namespace RimHistory.Core.DynamicPopulation
                     return work;
                 }
             }
+
+            if (VillageLifeBehaviorRegistry.TryCreateFacilityJob(context, out Job facilityJob)) return facilityJob;
 
             if (Rand.Chance(weather == VillageLifeWeatherState.ReduceOutdoorActivity ? 0.15f : 0.35f))
             {
@@ -616,7 +646,7 @@ namespace RimHistory.Core.DynamicPopulation
             return false;
         }
 
-        private static bool IsTemperatureSafe(Pawn pawn, IntVec3 cell)
+        internal static bool IsTemperatureSafe(Pawn pawn, IntVec3 cell)
         {
             CivilianScheduleDef schedule = Schedule;
             if (pawn?.Map == null || schedule == null) return true;
