@@ -276,11 +276,15 @@ namespace RimHistory.Core
             foreach (Pawn resident in map.mapPawns.AllPawnsSpawned.Where(pawn => pawn != null
                 && CivilianResidentIdentity.IsCivilianResident(pawn) && crowdCells.Contains(pawn.Position)))
                 if (!runtime.eligibleAudience.Contains(resident)) runtime.eligibleAudience.Add(resident);
-
+            HashSet<IntVec3> eventCells = new HashSet<IntVec3>(GetZoneCells(map, definition.eventAreaMarkerId));
+            foreach (Pawn resident in sceneRuntime.residents.Where(pawn => IsLiveOnMap(pawn) && eventCells.Contains(pawn.Position)))
+                if (!runtime.eligibleAudience.Contains(resident)) runtime.eligibleAudience.Add(resident);
             runtime.assignments = runtime.eligibleAudience.Select(pawn => new HistoricalCeremonySeatAssignment
             {
                 pawn = pawn,
-                audienceArea = sceneRuntime.officials.Contains(pawn) ? "official" : "crowd",
+                audienceArea = sceneRuntime.officials.Contains(pawn) ? "official"
+                    : sceneRuntime.royalClanMembers.Contains(pawn) ? "royal-clan"
+                    : sceneRuntime.residents.Contains(pawn) ? "resident" : "guest",
                 standingCell = pawn.Position
             }).ToList();
             runtime.audienceInitialized = true;
@@ -527,6 +531,7 @@ namespace RimHistory.Core
                 .Concat(ResolveMarkerCells(map, definition.entrancePositionMarkerId))
                 .Concat(ResolveMarkerCells(map, definition.exitPositionMarkerId))
                 .Concat(ResolveMarkerCells(map, definition.assemblyPositionMarkerId))
+                .Concat(instance.accessionScene?.layout?.protectedRouteCells ?? new List<IntVec3>())
                 .Distinct().ToList();
             seatingArea.RemoveAll(excluded.Contains);
             if (seatingArea.Count == 0)
@@ -603,7 +608,8 @@ namespace RimHistory.Core
             List<Building> seats = FindSeats(map, runtime.seatingAreaCells, runtime.excludedCells, definition);
             var assigned = new HashSet<int>();
             foreach (HistoricalCeremonySeatAssignment assignment in runtime.assignments
-                .OrderBy(item => item.audienceArea == "official" ? 0 : 1)
+                .OrderBy(item => item.audienceArea == "royal-clan" ? 0 : item.audienceArea == "official" ? 1
+                    : item.audienceArea == "guest" ? 2 : 3)
                 .ThenBy(item => item.standingCell.z).ThenBy(item => item.standingCell.x).ThenBy(item => item.pawn?.thingIDNumber ?? int.MaxValue))
             {
                 Pawn pawn = assignment.pawn;

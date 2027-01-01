@@ -2,6 +2,7 @@ using RimWorld;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using RimHistory.Core.DynamicPopulation;
 using Verse;
 using Verse.AI;
 
@@ -81,8 +82,13 @@ namespace RimHistory.Core
         public List<Pawn> guards = new List<Pawn>();
         public List<Pawn> crowd = new List<Pawn>();
         public List<Pawn> attendants = new List<Pawn>();
+        public List<Pawn> residents = new List<Pawn>();
+        public bool residentsCollected;
+        public long nextGuestArrivalTick = -1;
+        public long nextGuardArrivalTick = -1;
         public HistoricalCeremonySeatingRuntime seating;
         public HistoricalBanquetRuntime banquet;
+        public HistoricalCeremonyLayoutContext layout;
 
         public void ExposeData()
         {
@@ -105,8 +111,13 @@ namespace RimHistory.Core
             Scribe_Collections.Look(ref guards, "guards", LookMode.Reference);
             Scribe_Collections.Look(ref crowd, "crowd", LookMode.Reference);
             Scribe_Collections.Look(ref attendants, "attendants", LookMode.Reference);
+            Scribe_Collections.Look(ref residents, "ceremonyResidents", LookMode.Reference);
+            Scribe_Values.Look(ref residentsCollected, "residentsCollected", false);
+            Scribe_Values.Look(ref nextGuestArrivalTick, "nextGuestArrivalTick", -1L);
+            Scribe_Values.Look(ref nextGuardArrivalTick, "nextGuardArrivalTick", -1L);
             Scribe_Deep.Look(ref seating, "seating");
             Scribe_Deep.Look(ref banquet, "banquet");
+            Scribe_Deep.Look(ref layout, "ceremonyLayout");
             if (Scribe.mode == LoadSaveMode.PostLoadInit)
             {
                 temporaryActors = (temporaryActors ?? new List<Pawn>()).Where(pawn => pawn != null).Distinct().ToList();
@@ -118,6 +129,7 @@ namespace RimHistory.Core
                 guards = (guards ?? new List<Pawn>()).Where(pawn => pawn != null).ToList();
                 crowd = (crowd ?? new List<Pawn>()).Where(pawn => pawn != null).ToList();
                 attendants = (attendants ?? new List<Pawn>()).Where(pawn => pawn != null).ToList();
+                residents = (residents ?? new List<Pawn>()).Where(pawn => pawn != null).Distinct().ToList();
             }
         }
     }
@@ -146,35 +158,87 @@ namespace RimHistory.Core
             if (!assembly.IsValid) assembly = FindSafeCell(map, map.Center);
             if (!assembly.IsValid) return;
 
-            if (now >= instance.scheduledTick - fourHours && runtime.guards.Count == 0)
+            if (now >= instance.scheduledTick - fourHours && runtime.guards.Count < scene.guardCount
+                && (runtime.nextGuardArrivalTick < 0 || now >= runtime.nextGuardArrivalTick))
             {
                 PawnKindDef guardKind = DefDatabase<PawnKindDef>.GetNamedSilentFail(scene.guardPawnKindDefName)
                     ?? DefDatabase<PawnKindDef>.GetNamedSilentFail("Tribal_Warrior");
                 if (guardKind != null)
                 {
-                    runtime.guards = SpawnMany(guardKind, faction, map, scene.guardCount, assembly, "郑国护卫", runtime);
-                    MoveManyToMarker(runtime.guards, map, scene.guardPositionsMarkerId, scene.eventAreaMarkerId);
+                    runtime.guards.AddRange(SpawnMany(guardKind, faction, map,
+                        Math.Min(4, scene.guardCount - runtime.guards.Count), assembly, "郑国护卫", runtime));
+                    HistoricalCeremonySpatialAssignmentService.MoveGroup(runtime.guards, map, scene, runtime,
+                        "guards", scene.guardPositionsMarkerId, scene.eventAreaMarkerId, true, 2);
+                    runtime.nextGuardArrivalTick = now + 180;
                     Log.Message("[RimHistory][HCS] Guard arrival on Tile " + instance.targetTileId
-                        + "; count=" + runtime.guards.Count + ".");
+                        + "; batch=4, count=" + runtime.guards.Count + "/" + scene.guardCount + ".");
                 }
             }
-            if (now >= instance.scheduledTick - 3L * GenDate.TicksPerHour && runtime.host == null)
+            if (now >= instance.scheduledTick - 3L * GenDate.TicksPerHour
+                && (runtime.host == null || runtime.officials.Count < scene.officialCount
+                    || runtime.royalClanMembers.Count < scene.royalClanMemberCount || runtime.crowd.Count < scene.crowdCount)
+                && (runtime.nextGuestArrivalTick < 0 || now >= runtime.nextGuestArrivalTick))
             {
                 PawnKindDef kind = DefDatabase<PawnKindDef>.GetNamedSilentFail(scene.pawnKindDefName)
                     ?? DefDatabase<PawnKindDef>.GetNamedSilentFail("Villager");
                 if (kind != null)
                 {
-                    runtime.host = SpawnTemporary(kind, faction, map, assembly, "郑国臣属", runtime);
-                    runtime.officials = SpawnMany(kind, faction, map, scene.officialCount, assembly, "郑国大臣", runtime);
-                    runtime.royalClanMembers = SpawnMany(kind, faction, map, scene.royalClanMemberCount, assembly, "郑国宗族", runtime);
-                    runtime.crowd = SpawnMany(kind, faction, map, scene.crowdCount, assembly, "郑国宾客", runtime);
-                    MoveToMarker(runtime.host, map, scene.hostPositionMarkerId, scene.eventAreaMarkerId);
-                    MoveManyToMarker(runtime.officials, map, scene.officialPositionsMarkerId, scene.eventAreaMarkerId);
-                    MoveManyToMarker(runtime.royalClanMembers, map, scene.crowdAreaMarkerId, scene.eventAreaMarkerId);
-                    MoveManyToMarker(runtime.crowd, map, scene.crowdAreaMarkerId, scene.eventAreaMarkerId);
+                    if (runtime.host == null)
+                    {
+                        runtime.host = SpawnTemporary(kind, faction, map, assembly, "郑国臣属", runtime);
+                        HistoricalCeremonySpatialAssignmentService.MoveGroup(new[] { runtime.host }, map, scene, runtime,
+                            "host", scene.hostPositionMarkerId, scene.eventAreaMarkerId);
+                    }
+                    else if (runtime.officials.Count < scene.officialCount)
+                    {
+                        runtime.officials.AddRange(SpawnMany(kind, faction, map,
+                            Math.Min(3, scene.officialCount - runtime.officials.Count), assembly, "郑国大臣", runtime));
+                        HistoricalCeremonySpatialAssignmentService.MoveGroup(runtime.officials, map, scene, runtime,
+                            "officials", scene.officialPositionsMarkerId, scene.eventAreaMarkerId);
+                    }
+                    else if (runtime.royalClanMembers.Count < scene.royalClanMemberCount)
+                    {
+                        runtime.royalClanMembers.AddRange(SpawnMany(kind, faction, map,
+                            Math.Min(4, scene.royalClanMemberCount - runtime.royalClanMembers.Count), assembly, "郑国宗族", runtime));
+                        HistoricalCeremonySpatialAssignmentService.MoveGroup(runtime.royalClanMembers, map, scene, runtime,
+                            "royal-clan", scene.crowdAreaMarkerId, scene.eventAreaMarkerId);
+                    }
+                    else if (runtime.crowd.Count < scene.crowdCount)
+                    {
+                        runtime.crowd.AddRange(SpawnMany(kind, faction, map,
+                            Math.Min(4, scene.crowdCount - runtime.crowd.Count), assembly, "郑国宾客", runtime));
+                        HistoricalCeremonySpatialAssignmentService.MoveGroup(runtime.crowd, map, scene, runtime,
+                            "guests", scene.crowdAreaMarkerId, scene.eventAreaMarkerId);
+                    }
+                    runtime.nextGuestArrivalTick = now + 180;
                     Log.Message("[RimHistory][HCS] Guest arrival on Tile " + instance.targetTileId
                         + "; count=" + (1 + runtime.officials.Count + runtime.royalClanMembers.Count + runtime.crowd.Count) + ".");
                 }
+            }
+            if (now >= instance.scheduledTick - 90L * GenDate.TicksPerHour && !runtime.residentsCollected)
+            {
+                runtime.residentsCollected = true;
+                runtime.residents = CivilianResidentGenerator.GetSpawnedResidents(map, "zhengyivillage")
+                    .Where(pawn => pawn != null && pawn.Spawned && !pawn.Dead && !pawn.Downed
+                        && !HealthAIUtility.ShouldSeekMedicalRest(pawn)
+                        && CivilianLife.DangerAt(map, pawn.Position) == CivilianDanger.Safe
+                        && pawn.CanReach(assembly, PathEndMode.OnCell, Danger.Some)).ToList();
+                HistoricalCeremonySpatialAssignmentService.Prepare(map, scene, runtime);
+                HistoricalCeremonySpatialAssignmentService.MoveGroup(runtime.residents, map, scene, runtime,
+                    "residents", scene.observationAreaMarkerId, scene.crowdAreaMarkerId);
+                HistoricalCeremonyDef ceremonyDef = DefDatabase<HistoricalCeremonyDef>.AllDefsListForReading
+                    .FirstOrDefault(definition => definition?.eventId == instance.eventId);
+                if (ceremonyDef != null)
+                {
+                    HistoricalCeremonyInstance ceremony = HistoricalCeremonyRuntimeService.EnsureInstance(
+                        instance, ceremonyDef, map, instance.scheduledTick);
+                    ceremony.state = HistoricalCeremonyState.Preparing;
+                    RegisterCeremonyParticipants(ceremony, runtime, Find.TickManager?.TicksAbs ?? (long)now);
+                    HistoricalCeremonyRuntimeService.EnterPhase(ceremony, ceremonyDef,
+                        "ZW_LocalResidentArrival", Find.TickManager?.TicksAbs ?? (long)now, runtime.residents.Count);
+                }
+                Log.Message("[RimHistory][HCS] Resident arrival group prepared on Tile " + instance.targetTileId
+                    + "; eligible=" + runtime.residents.Count + ".");
             }
         }
 
@@ -278,6 +342,8 @@ namespace RimHistory.Core
             runtime.lastTick = currentTick;
             runtime.phaseTicks += delta;
             HistoricalAccessionDialogueService.Tick(instance, scene, runtime, map);
+            if (runtime.phase < 5 && (currentTick % 60) < Math.Max(1, delta))
+                HistoricalCeremonySpatialAssignmentService.Maintain(runtime, map);
 
             if (runtime.phase == 2 && runtime.seating != null && !runtime.seating.audienceInitialized
                 && !runtime.seating.snapshotCaptured)
@@ -421,7 +487,8 @@ namespace RimHistory.Core
                 ["HCS_ZW_RoyalClan"] = runtime.royalClanMembers ?? new List<Pawn>(),
                 ["HCS_ZW_Guests"] = runtime.crowd ?? new List<Pawn>(),
                 ["HCS_ZW_Guards"] = runtime.guards ?? new List<Pawn>(),
-                ["HCS_ZW_Attendants"] = runtime.attendants ?? new List<Pawn>()
+                ["HCS_ZW_Attendants"] = runtime.attendants ?? new List<Pawn>(),
+                ["HCS_ZW_Residents"] = runtime.residents ?? new List<Pawn>()
             };
             foreach (KeyValuePair<string, List<Pawn>> role in rolePawns)
             foreach (Pawn pawn in role.Value.Where(item => item != null).Distinct())
@@ -435,8 +502,10 @@ namespace RimHistory.Core
                     roleDefName = role.Key,
                     source = role.Key == "HCS_ZW_Principal"
                         ? CeremonyParticipantSource.ExistingHistoricalCharacter
+                        : role.Key == "HCS_ZW_Residents" ? CeremonyParticipantSource.ExistingVillageResident
                         : CeremonyParticipantSource.GeneratedCeremonyNpc,
                     historicalCharacterId = role.Key == "HCS_ZW_Principal" ? "historical.zheng.wu" : null,
+                    villageId = role.Key == "HCS_ZW_Residents" ? "zhengyivillage" : null,
                     pawn = pawn,
                     pawnLoadId = pawn.GetUniqueLoadID(),
                     state = pawn.Spawned ? CeremonyParticipantState.Present : CeremonyParticipantState.Generated,
@@ -444,7 +513,8 @@ namespace RimHistory.Core
                     generatedTick = now,
                     arrivedTick = pawn.Spawned ? now : -1,
                     isRequired = role.Key == "HCS_ZW_Principal" || role.Key == "HCS_ZW_Host",
-                    isTemporaryNpc = role.Key != "HCS_ZW_Principal",
+                    isTemporaryNpc = role.Key != "HCS_ZW_Principal" && role.Key != "HCS_ZW_Residents",
+                    isPersistentResident = role.Key == "HCS_ZW_Residents",
                     isHistoricalCharacter = role.Key == "HCS_ZW_Principal"
                 });
             }
@@ -454,6 +524,7 @@ namespace RimHistory.Core
             HistoricalAccessionSceneRuntime runtime, Map map)
         {
             if (runtime.phase == 5) return;
+            HistoricalCeremonySpatialAssignmentService.Release(runtime);
             HistoricalBanquetService.ReleaseControls(instance);
             MoveManyToMarker(runtime.temporaryActors, map, scene.exitPositionMarkerId, scene.eventAreaMarkerId);
             MoveToMarker(runtime.successor, map, scene.exitPositionMarkerId, scene.eventAreaMarkerId);
@@ -503,20 +574,34 @@ namespace RimHistory.Core
             }
 
             if (runtime.host == null) runtime.host = SpawnTemporary(kind, faction, map, assembly, "郑国臣属", runtime);
-            if (runtime.officials.Count == 0) runtime.officials = SpawnMany(kind, faction, map, scene.officialCount, assembly, "郑国臣属", runtime);
-            if (runtime.royalClanMembers.Count == 0) runtime.royalClanMembers = SpawnMany(kind, faction, map, scene.royalClanMemberCount, assembly, "郑国宗族", runtime);
-            if (runtime.guards.Count == 0) runtime.guards = SpawnMany(guardKind, faction, map, scene.guardCount, assembly, "郑国护卫", runtime);
-            if (runtime.crowd.Count == 0) runtime.crowd = SpawnMany(kind, faction, map, scene.crowdCount, assembly, "郑国宾客", runtime);
+            if (runtime.officials.Count < scene.officialCount) runtime.officials.AddRange(SpawnMany(kind, faction, map,
+                scene.officialCount - runtime.officials.Count, assembly, "郑国臣属", runtime));
+            if (runtime.royalClanMembers.Count < scene.royalClanMemberCount) runtime.royalClanMembers.AddRange(SpawnMany(kind, faction, map,
+                scene.royalClanMemberCount - runtime.royalClanMembers.Count, assembly, "郑国宗族", runtime));
+            if (runtime.guards.Count < scene.guardCount) runtime.guards.AddRange(SpawnMany(guardKind, faction, map,
+                scene.guardCount - runtime.guards.Count, assembly, "郑国护卫", runtime));
+            if (runtime.crowd.Count < scene.crowdCount) runtime.crowd.AddRange(SpawnMany(kind, faction, map,
+                scene.crowdCount - runtime.crowd.Count, assembly, "郑国宾客", runtime));
             if (runtime.attendants.Count == 0) runtime.attendants = SpawnMany(kind, faction, map, scene.attendantCount, assembly, "郑武公随从", runtime);
             runtime.temporaryActors = new[] { runtime.host }.Concat(runtime.officials)
                 .Concat(runtime.royalClanMembers).Concat(runtime.guards).Concat(runtime.crowd)
                 .Concat(runtime.attendants).Where(pawn => pawn != null).Distinct().ToList();
-            MoveToMarker(runtime.host, map, scene.hostPositionMarkerId, scene.eventAreaMarkerId);
-            MoveManyToMarker(runtime.officials, map, scene.officialPositionsMarkerId, scene.eventAreaMarkerId);
-            MoveManyToMarker(runtime.guards, map, scene.guardPositionsMarkerId, scene.eventAreaMarkerId);
-            MoveManyToMarker(runtime.crowd, map, scene.crowdAreaMarkerId, scene.eventAreaMarkerId);
-            MoveManyToMarker(runtime.royalClanMembers, map, scene.crowdAreaMarkerId, scene.eventAreaMarkerId);
-            MoveManyToMarker(runtime.attendants, map, scene.officialPositionsMarkerId, scene.eventAreaMarkerId);
+            HistoricalCeremonySpatialAssignmentService.Prepare(map, scene, runtime);
+            HistoricalCeremonySpatialAssignmentService.MoveGroup(new[] { runtime.host }, map, scene, runtime,
+                "host", scene.hostPositionMarkerId, scene.eventAreaMarkerId);
+            HistoricalCeremonySpatialAssignmentService.MoveGroup(runtime.officials, map, scene, runtime,
+                "officials", scene.officialPositionsMarkerId, scene.eventAreaMarkerId);
+            HistoricalCeremonySpatialAssignmentService.MoveGroup(runtime.guards, map, scene, runtime,
+                "guards", scene.guardPositionsMarkerId, scene.eventAreaMarkerId, true, 2);
+            HistoricalCeremonySpatialAssignmentService.MoveGroup(runtime.royalClanMembers, map, scene, runtime,
+                "royal-clan", scene.crowdAreaMarkerId, scene.eventAreaMarkerId);
+            HistoricalCeremonySpatialAssignmentService.MoveGroup(runtime.crowd, map, scene, runtime,
+                "guests", scene.crowdAreaMarkerId, scene.eventAreaMarkerId);
+            HistoricalCeremonySpatialAssignmentService.MoveGroup(runtime.attendants, map, scene, runtime,
+                "attendants", scene.assemblyPositionMarkerId, scene.eventAreaMarkerId);
+            if (runtime.residents.Count > 0)
+                HistoricalCeremonySpatialAssignmentService.MoveGroup(runtime.residents, map, scene, runtime,
+                    "residents", scene.observationAreaMarkerId, scene.crowdAreaMarkerId);
         }
 
         private static List<Pawn> SpawnMany(PawnKindDef kind, Faction faction, Map map, int count,

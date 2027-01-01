@@ -960,6 +960,12 @@ namespace RimHistory.Core.DynamicPopulation
         {
             if (!CivilianResidentIdentity.TryGetResidentRecord(___pawn, out CivilianResidentRecord record)
                 || !___pawn.Spawned || ___pawn.Downed || ___pawn.Dead || ___pawn.InMentalState) return true;
+            if (HistoricalCeremonySpatialAssignmentService.TryGetControlJob(___pawn, out Job ceremonyJob))
+            {
+                __0 = null;
+                __result = new ThinkResult(ceremonyJob, null);
+                return false;
+            }
             VillageFoodSupplyService.ClearStaleClaim(___pawn, record);
             VillageMealService.ClearStaleSession(___pawn, record);
             if (HistoricalCinematicManager.IsControlled(___pawn)

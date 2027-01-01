@@ -33,4 +33,10 @@
     <reportString>观礼中。</reportString>
     <casualInterruptible>false</casualInterruptible>
   </JobDef>
+  <JobDef>
+    <defName>HR_HistoricalCeremonyHoldFormation</defName>
+    <driverClass>RimHistory.Core.JobDriver_HistoricalCeremonyHoldFormation</driverClass>
+    <reportString>礼仪列队中。</reportString>
+    <casualInterruptible>false</casualInterruptible>
+  </JobDef>
 </Defs>
