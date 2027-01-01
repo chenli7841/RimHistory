@@ -868,6 +868,25 @@ namespace RimHistory.Core
             private static HistoricalDetailAction ResolveAction(HistoricalDetailActionConfig config, HistoricalDetailContext context)
             {
                 string id = config.actionId;
+                if (id == "private_conversation")
+                {
+                    bool isAccession = context.HistoricalEventInstance?.eventId == HistoricalPrivateConversationService.EventId;
+                    bool hasMap = context.HistoricalMap != null && !context.HistoricalMap.Disposed;
+                    return new HistoricalDetailAction
+                    {
+                        ActionId = id,
+                        Label = Resolve(HistoricalPrivateConversationService.ButtonLabel(context.HistoricalEventInstance)),
+                        IsVisible = isAccession,
+                        IsEnabled = isAccession && hasMap,
+                        DisabledReason = isAccession && hasMap ? null : Resolve("抵达郑邑并载入地图后，可安排符合条件的私人对白。"),
+                        Tooltip = HistoricalPrivateConversationService.Describe(context.HistoricalEventInstance),
+                        Execute = isAccession && hasMap ? (Action)(() =>
+                        {
+                            Find.MainTabsRoot?.EscapeCurrentTab(false);
+                            HistoricalPrivateConversationService.ShowMenu(context.HistoricalEventInstance, context.HistoricalMap);
+                        }) : null
+                    };
+                }
                 if (id == "world_map")
                 {
                     bool valid = context.HistoricalTile.Valid;
@@ -1219,7 +1238,8 @@ namespace RimHistory.Core
                     HistoricalDetailActionConfig invalidAction = config.actions?.FirstOrDefault(action => action != null
                         && action.actionId != "world_map" && action.actionId != "return_parent"
                         && action.actionId != "housing_zone" && action.actionId != "historical_zone"
-                        && action.actionId != "building_plan" && action.actionId != "locate_missing_blueprint");
+                        && action.actionId != "building_plan" && action.actionId != "locate_missing_blueprint"
+                        && action.actionId != "private_conversation");
                     if (invalidAction != null)
                     {
                         reason = "unknown actionId '" + invalidAction.actionId + "'";

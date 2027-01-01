@@ -200,6 +200,7 @@ namespace RimHistory.Core
             }
             if (state.lastServiceTick >= 0 && now - state.lastServiceTick < 30) return;
             state.lastServiceTick = now;
+            if (runtime.privateConversation?.state == "Preparing" || runtime.privateConversation?.state == "Active") return;
             ProcessPending(instance, runtime, map, state, now);
             PlayDueScripted(instance, runtime, map, state, now);
             CheckActualSeating(instance, runtime, map, state, now);
@@ -238,6 +239,33 @@ namespace RimHistory.Core
             state.lastSpeechTick = now;
             state.speechUntilTick = now + BubbleLockTicks;
             state.lastSpeechPriority = cue.priority;
+            state.lastSpeechSpeakerId = speaker.GetUniqueLoadID();
+            state.lastSpeechSpeakerTick = now;
+            return true;
+        }
+
+        public static bool PlayPrivateConversationLine(HistoricalEventInstance instance, Pawn speaker, string text,
+            string topicId, int lineIndex, string contextSnapshot)
+        {
+            if (instance?.eventId != EventId || speaker == null || !CanSpeak(speaker, false) || text.NullOrEmpty()) return false;
+            HistoricalAccessionDialogueState state = State(instance);
+            int now = Find.TickManager?.TicksGame ?? 0;
+            if (now < state.speechUntilTick || now - state.lastSpeechTick < 240) return false;
+            bool displayEnabled = DisplayEnabled("Dynamic");
+            bool displayed = displayEnabled && HistoricalCinematicManager.ShowNonBlockingSpeechBubble(speaker, text);
+            var cue = new HistoricalDialogueCueDef
+            {
+                defName = "HCS006_PrivateConversation",
+                category = "PrivateConversation",
+                speakerRole = speaker == instance.accessionScene?.successor ? "HistoricalCharacter" : "PrimaryColonist",
+                recordInFinalReport = true,
+                recordInHistoricalLog = true
+            };
+            Record(instance, cue, speaker, text, "私人历史对白 " + topicId + "；" + (contextSnapshot ?? string.Empty),
+                now, instance.accessionScene?.phase ?? -1, displayed, displayed ? null : displayEnabled ? "BubblePresentationFailed" : "DisplayDisabled");
+            state.lastSpeechTick = now;
+            state.speechUntilTick = now + 180;
+            state.lastSpeechPriority = 100;
             state.lastSpeechSpeakerId = speaker.GetUniqueLoadID();
             state.lastSpeechSpeakerTick = now;
             return true;

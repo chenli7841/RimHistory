@@ -96,6 +96,7 @@ namespace RimHistory.Core
         public HistoricalCeremonyLayoutContext layout;
         public HistoricalCeremonyPerformanceRuntime performance;
         public HistoricalCeremonyReceptionRuntime reception;
+        public HistoricalPrivateConversationRuntime privateConversation;
 
         public void ExposeData()
         {
@@ -128,6 +129,7 @@ namespace RimHistory.Core
             Scribe_Deep.Look(ref layout, "ceremonyLayout");
             Scribe_Deep.Look(ref performance, "formalPerformance");
             Scribe_Deep.Look(ref reception, "ceremonyReception");
+            Scribe_Deep.Look(ref privateConversation, "privateConversation");
             if (Scribe.mode == LoadSaveMode.PostLoadInit)
             {
                 temporaryActors = (temporaryActors ?? new List<Pawn>()).Where(pawn => pawn != null).Distinct().ToList();
@@ -354,6 +356,7 @@ namespace RimHistory.Core
             HistoricalAccessionDialogueService.Tick(instance, scene, runtime, map);
             HistoricalCeremonyPerformanceService.Tick(instance, scene, runtime, map, currentTick);
             HistoricalCeremonyReceptionService.Tick(instance, scene, runtime, map, currentTick);
+            HistoricalPrivateConversationService.Tick(instance, runtime, map, currentTick);
             if (runtime.phase < 5 && (currentTick % 60) < Math.Max(1, delta))
                 HistoricalCeremonySpatialAssignmentService.Maintain(runtime, map);
 

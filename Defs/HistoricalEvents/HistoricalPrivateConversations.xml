@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+  <RimHistory.Core.HistoricalPrivateConversationDef>
+    <defName>RH_ZW_PrivateConversation_FathersStoneEntombed</defName><label>先君之葬</label><topicId>FathersBurial</topicId><conditionKey>HuanStoneBuried</conditionKey><lineIntervalTicks>360</lineIntervalTicks>
+    <lines><li><speakerRole>HistoricalCharacter</speakerRole><text>吾闻先父遇难之后，是汝等收殓其遗骸，使其不至暴露荒野。</text></li><li><speakerRole>PrimaryColonist</speakerRole><text>我们将他安葬了，希望他的安葬之处能够得到妥善保存。</text></li><li><speakerRole>HistoricalCharacter</speakerRole><text>吾又闻，先父得以安置于石棺之中。</text></li><li><speakerRole>PrimaryColonist</speakerRole><text>是的。我们希望他能够得到安息。</text></li><li><speakerRole>HistoricalCharacter</speakerRole><text>昔日先父为国奔走，未曾料及最后竟由异乡之人收殓。世事之变，实非人所能尽料。</text></li><li><speakerRole>PrimaryColonist</speakerRole><text>一个人是否值得被安葬，不应取决于他是否与我们相识。</text></li><li><speakerRole>HistoricalCharacter</speakerRole><text>世人往往因亲疏而有别。汝等所言，却似不以亲疏论死者。此事吾甚感念。</text></li></lines>
+  </RimHistory.Core.HistoricalPrivateConversationDef>
+  <RimHistory.Core.HistoricalPrivateConversationDef>
+    <defName>RH_ZW_PrivateConversation_FathersBuried</defName><label>先君之葬</label><topicId>FathersBurial</topicId><conditionKey>HuanBuried</conditionKey><lineIntervalTicks>360</lineIntervalTicks>
+    <lines><li><speakerRole>HistoricalCharacter</speakerRole><text>吾闻先父遇难之后，是汝等收殓其遗骸，使其不至暴露荒野。</text></li><li><speakerRole>PrimaryColonist</speakerRole><text>我们将他安葬了，希望他至少能够得到安息。</text></li><li><speakerRole>HistoricalCharacter</speakerRole><text>吾父与汝等素不相识，何以如此待之？</text></li><li><speakerRole>PrimaryColonist</speakerRole><text>一个人是否值得被安葬，不应取决于他是否与我们相识。</text></li><li><speakerRole>HistoricalCharacter</speakerRole><text>世人往往因亲疏而有别。汝等所言，却似不以亲疏论死者。此事吾甚感念。</text></li></lines>
+  </RimHistory.Core.HistoricalPrivateConversationDef>
+  <RimHistory.Core.HistoricalPrivateConversationDef>
+    <defName>RH_ZW_PrivateConversation_FathersRecovered</defName><label>先君遗骸的收殓</label><topicId>FathersBurial</topicId><conditionKey>HuanRecovered</conditionKey><lineIntervalTicks>360</lineIntervalTicks>
+    <lines><li><speakerRole>HistoricalCharacter</speakerRole><text>吾闻先父遇难之后，遗骸得以收殓。</text></li><li><speakerRole>PrimaryColonist</speakerRole><text>是的。我们找到他时，已经无法挽回他的生命。</text></li><li><speakerRole>HistoricalCharacter</speakerRole><text>乱事之中，尚有人顾及死者，实属难得。</text></li><li><speakerRole>PrimaryColonist</speakerRole><text>我们无法改变已经发生的事情，但至少还能为死者做一些事。</text></li><li><speakerRole>HistoricalCharacter</speakerRole><text>先父与汝等素不相识，何以如此待之？</text></li><li><speakerRole>PrimaryColonist</speakerRole><text>一个人是否值得受到尊重，不应取决于他是否与我们相识。</text></li><li><speakerRole>HistoricalCharacter</speakerRole><text>此言，吾当记之。</text></li></lines>
+  </RimHistory.Core.HistoricalPrivateConversationDef>
+  <RimHistory.Core.HistoricalPrivateConversationDef>
+    <defName>RH_ZW_PrivateConversation_EnemyBurial</defName><label>不分敌我</label><topicId>EnemyBurial</topicId><conditionKey>EnemyBurial</conditionKey><lineIntervalTicks>360</lineIntervalTicks>
+    <lines><li><speakerRole>HistoricalCharacter</speakerRole><text>除先父之外，尚有其他死者得以收殓么？</text></li><li><speakerRole>PrimaryColonist</speakerRole><text>有。我们也安葬了一些普通士兵，其中也有曾与郑国为敌的人。</text></li><li><speakerRole>HistoricalCharacter</speakerRole><text>若其生前曾害我郑人，死后亦应如此相待么？</text></li><li><speakerRole>PrimaryColonist</speakerRole><text>安葬他们，并不意味着我们认为他们生前所做的一切都是正确的。但我们不愿再使他们的遗体受到无谓的毁损。</text></li><li><speakerRole>HistoricalCharacter</speakerRole><text>汝等竟能将其生前所行，与其死后所得之礼分而论之。</text></li><li><speakerRole>PrimaryColonist</speakerRole><text>他们生前或许彼此为敌。但在死后，他们都是曾经活在这个世上的人，也可能曾有自己的家人。</text></li><li><speakerRole>HistoricalCharacter</speakerRole><text>吾未必能尽如汝等所行，但今日所闻，确值得深思。</text></li></lines>
+  </RimHistory.Core.HistoricalPrivateConversationDef>
+  <RimHistory.Core.HistoricalPrivateConversationDef>
+    <defName>RH_ZW_PrivateConversation_OrdinaryHomesPartial</defName><label>百姓之所居</label><topicId>OrdinaryHomes</topicId><conditionKey>VillagePartial</conditionKey><lineIntervalTicks>360</lineIntervalTicks>
+    <lines><li><speakerRole>HistoricalCharacter</speakerRole><text>此处已有一些百姓安居，尚有余地可容后来之人。</text></li><li><speakerRole>PrimaryColonist</speakerRole><text>是的。还有一些事情没有完成。</text></li><li><speakerRole>HistoricalCharacter</speakerRole><text>乱世之中，能先使数户人家有屋可居，亦非小事。</text></li><li><speakerRole>PrimaryColonist</speakerRole><text>我们无法一次帮助所有人。但能做多少，就先做多少。</text></li><li><speakerRole>HistoricalCharacter</speakerRole><text>治国或亦如此。欲一日尽成天下之事，终究难以做到。</text></li></lines>
+  </RimHistory.Core.HistoricalPrivateConversationDef>
+  <RimHistory.Core.HistoricalPrivateConversationDef>
+    <defName>RH_ZW_PrivateConversation_OrdinaryHomesFull</defName><label>百姓之所居</label><topicId>OrdinaryHomes</topicId><conditionKey>VillageFull</conditionKey><lineIntervalTicks>360</lineIntervalTicks>
+    <lines><li><speakerRole>HistoricalCharacter</speakerRole><text>今日吾承君位，众人皆来朝贺。然观此间百姓，似乎并不甚在意谁人继位。</text></li><li><speakerRole>PrimaryColonist</speakerRole><text>对于他们而言，更重要的或许是今晚能否安然入睡，明日能否与家人继续生活。</text></li><li><speakerRole>HistoricalCharacter</speakerRole><text>君位之重，天下皆知。然百姓所求，竟如此寻常。</text></li><li><speakerRole>PrimaryColonist</speakerRole><text>正因为这些事情寻常，才容易被人忽略。</text></li><li><speakerRole>HistoricalCharacter</speakerRole><text>若国富而民不得安居，国强而百姓日日忧惧，其富强又有何益？</text></li><li><speakerRole>PrimaryColonist</speakerRole><text>那些事情或许都有必要。但最终，它们应当使人的生活变得更好。</text></li><li><speakerRole>HistoricalCharacter</speakerRole><text>若能使郑国百姓皆有如此安居之所，吾继先君之位，方不负其志。</text></li></lines>
+  </RimHistory.Core.HistoricalPrivateConversationDef>
+  <RimHistory.Core.HistoricalPrivateConversationDef>
+    <defName>RH_ZW_PrivateConversation_Responsibility</defName><label>继承之重</label><topicId>Responsibility</topicId><conditionKey>Responsibility</conditionKey><lineIntervalTicks>360</lineIntervalTicks>
+    <lines><li><speakerRole>HistoricalCharacter</speakerRole><text>众人今日称贺，皆道吾已承先君之位。然国中尚有许多未定之事，君位所带来的，究竟是荣耀，还是责任？</text></li><li><speakerRole>PrimaryColonist</speakerRole><text>两者或许都有。但若只想着荣耀，便容易忘记还有许多人要承担后果。</text></li><li><speakerRole>HistoricalCharacter</speakerRole><text>为君者须顾宗庙、疆土与臣民。若事事皆要顾及，岂有尽时？</text></li><li><speakerRole>PrimaryColonist</speakerRole><text>也许无法事事周全。重要的是，不要把权位误当成只属于自己的东西。</text></li><li><speakerRole>HistoricalCharacter</speakerRole><text>汝言并未使吾忧虑尽消，却使吾记起，继位并非诸事已定，而是从此要对更多人负责。</text></li></lines>
+  </RimHistory.Core.HistoricalPrivateConversationDef>
+  <RimHistory.Core.HistoricalPrivateConversationDef>
+    <defName>RH_ZW_PrivateConversation_MealMeat</defName><label>美味之思</label><topicId>MealReflection</topicId><conditionKey>MealMeat</conditionKey><lineIntervalTicks>360</lineIntervalTicks>
+    <lines><li><speakerRole>HistoricalCharacter</speakerRole><text>方才所食，滋味丰足，亦非寻常宴饮可比。此等珍馐，来之可曾不易？</text></li><li><speakerRole>PrimaryColonist</speakerRole><text>是我们准备的高品质肉食。它使人得以享受美味，但也提醒我们，丰盛并非理所当然。</text></li><li><speakerRole>HistoricalCharacter</speakerRole><text>享用珍馐之时，是否也当记得供养它的人与劳作？</text></li><li><speakerRole>PrimaryColonist</speakerRole><text>是。美味值得感激，也不该使人忘记它从何而来。</text></li></lines>
+  </RimHistory.Core.HistoricalPrivateConversationDef>
+  <RimHistory.Core.HistoricalPrivateConversationDef>
+    <defName>RH_ZW_PrivateConversation_MealVegetarian</defName><label>美味之思</label><topicId>MealReflection</topicId><conditionKey>MealVegetarian</conditionKey><lineIntervalTicks>360</lineIntervalTicks>
+    <lines><li><speakerRole>HistoricalCharacter</speakerRole><text>方才所食清雅而丰足，竟不借肉味，也能使人称美。</text></li><li><speakerRole>PrimaryColonist</speakerRole><text>这是我们准备的高品质素食。珍贵与否，并非只由某一种原料决定。</text></li><li><speakerRole>HistoricalCharacter</speakerRole><text>饮食各有所好，然能知其来处、珍惜所得，或比争论贵贱更要紧。</text></li><li><speakerRole>PrimaryColonist</speakerRole><text>我也这样想。丰盛可以令人欢喜，但不应让人轻看寻常食物。</text></li></lines>
+  </RimHistory.Core.HistoricalPrivateConversationDef>
+  <RimHistory.Core.HistoricalPrivateConversationDef>
+    <defName>RH_ZW_PrivateConversation_MealUnknown</defName><label>美味之思</label><topicId>MealReflection</topicId><conditionKey>MealUnknown</conditionKey><lineIntervalTicks>360</lineIntervalTicks>
+    <lines><li><speakerRole>HistoricalCharacter</speakerRole><text>方才所食滋味甚佳，想来准备亦费了心思。</text></li><li><speakerRole>PrimaryColonist</speakerRole><text>这是我们准备的高品质食物。原料各有不同，但珍惜所得总是相通的。</text></li><li><speakerRole>HistoricalCharacter</speakerRole><text>美味令人欢喜，却也不该使人忘记寻常之食与劳作者。</text></li><li><speakerRole>PrimaryColonist</speakerRole><text>是的。享受丰盛之时，也应记得它并非凭空而来。</text></li></lines>
+  </RimHistory.Core.HistoricalPrivateConversationDef>
+  <RimHistory.Core.HistoricalPrivateConversationDef>
+    <defName>RH_ZW_PrivateConversation_MealFine</defName><label>宴席与珍馐</label><topicId>MealReflection</topicId><conditionKey>MealFine</conditionKey><lineIntervalTicks>360</lineIntervalTicks>
+    <lines><li><speakerRole>HistoricalCharacter</speakerRole><text>方才所食颇为精致，宴席之备可见用心。</text></li><li><speakerRole>PrimaryColonist</speakerRole><text>这是我们准备的精致食物。丰盛可以令人欢喜，但寻常生活也值得珍惜。</text></li><li><speakerRole>HistoricalCharacter</speakerRole><text>若只求珍馐，便容易忘记百姓每日所食。若全然拒绝享受，也未必就是贤明。</text></li><li><speakerRole>PrimaryColonist</speakerRole><text>或许关键不在于能否享受，而在于是否因此轻看了别人。</text></li></lines>
+  </RimHistory.Core.HistoricalPrivateConversationDef>
+</Defs>

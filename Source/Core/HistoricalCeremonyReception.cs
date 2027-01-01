@@ -182,10 +182,13 @@ namespace RimHistory.Core
             int duration = Math.Max(1, reception.durationTicks);
             reception.subphase = elapsed < duration * 0.125f ? 0 : elapsed < duration * 0.75f ? 1
                 : elapsed < duration * 0.875f ? 2 : 3;
-            TickActiveTopic(instance, runtime, map, reception, now);
-            if (reception.currentTopicId.NullOrEmpty() && elapsed >= reception.nextTopicTick && elapsed < duration * 0.85f)
+            bool privateConversationActive = runtime.privateConversation?.state == "Preparing"
+                || runtime.privateConversation?.state == "Active";
+            if (!privateConversationActive) TickActiveTopic(instance, runtime, map, reception, now);
+            if (!privateConversationActive && reception.currentTopicId.NullOrEmpty()
+                && elapsed >= reception.nextTopicTick && elapsed < duration * 0.85f)
                 TryStartTopic(instance, scene, runtime, map, reception, elapsed, now);
-            if (runtime.phase == 7 && reception.subphase == 3 && !reception.closingAnnouncementPlayed)
+            if (!privateConversationActive && runtime.phase == 7 && reception.subphase == 3 && !reception.closingAnnouncementPlayed)
             {
                 reception.closingAnnouncementPlayed = true;
                 Pawn speaker = runtime.host != null && IsAvailable(runtime.host, map) ? runtime.host : runtime.successor;
@@ -193,7 +196,7 @@ namespace RimHistory.Core
                     "诸位，天色渐晚，请稍作准备，待会儿共进晚食。", "ZW_Reception_BanquetNotice", 0);
             }
             TickGuardRotation(scene, runtime, map, reception, now);
-            if (elapsed % 1200 < 120)
+            if (!privateConversationActive && elapsed % 1200 < 120)
                 StartAmbientConversation(instance, scene, runtime, map, reception, now, elapsed);
         }
 
