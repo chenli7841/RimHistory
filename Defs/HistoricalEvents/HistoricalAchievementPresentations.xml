@@ -3,38 +3,14 @@
   <RimHistory.Core.HistoricalAchievementPresentationDef>
     <defName>HED_ZhengWuGongAccessionAchievements</defName>
     <label>郑武公即位历史成就展示</label>
-    <description>显示现有郑武公即位仪式评价器及历史事件最终报告中的五项可选成就。</description>
+    <description>显示完整即位礼院蓝图是否建成，以及礼仪接待相关成就。</description>
     <eventId>HE_ZhengWuGongAccession</eventId>
     <showSummaryCounts>true</showSummaryCounts>
     <showCompactTierTable>true</showCompactTierTable>
     <summaryDefaultExpanded>false</summaryDefaultExpanded>
     <achievementDefaultExpanded>false</achievementDefaultExpanded>
-    <compactTableFootnote>场地等级还会检查配置中的暴露遗体与污物条件；宴席等级依据宾客实际进食记录。</compactTableFootnote>
+    <compactTableFootnote>即位场地成就只检查完整即位礼院蓝图是否建成，不检查建筑朝向；宴席等级依据宾客实际进食记录。</compactTableFootnote>
     <achievements>
-      <li>
-        <achievementId>ZW_Accession_Floor</achievementId>
-        <title>礼乐未绝</title>
-        <shortDescription>为仪式区域铺设人工地板。</shortDescription>
-        <historicalSignificance>以整肃场地表达对即位礼仪的敬重。</historicalSignificance>
-        <type>Tiered</type><providerId>zw_floor</providerId><category>仪式筹备</category><displayOrder>10</displayOrder>
-        <optional>true</optional><relatedPreparationGroupId>CeremonyGround</relatedPreparationGroupId>
-      </li>
-      <li>
-        <achievementId>ZW_Accession_Cleanliness</achievementId>
-        <title>一尘不染</title>
-        <shortDescription>保持仪式区域洁净，并清除暴露遗体。</shortDescription>
-        <historicalSignificance>整洁的礼场体现对宾客与仪式的郑重接待。</historicalSignificance>
-        <type>Tiered</type><providerId>zw_cleanliness</providerId><category>仪式筹备</category><displayOrder>20</displayOrder>
-        <optional>true</optional><relatedPreparationGroupId>CeremonyGround</relatedPreparationGroupId>
-      </li>
-      <li>
-        <achievementId>ZW_Accession_Lighting</achievementId>
-        <title>礼火长明</title>
-        <shortDescription>在仪式区域准备有效的古代照明设施。</shortDescription>
-        <historicalSignificance>礼火照亮仪式场地，陪伴新君承接国政。</historicalSignificance>
-        <type>Tiered</type><providerId>zw_lighting</providerId><category>仪式筹备</category><displayOrder>30</displayOrder>
-        <optional>true</optional><relatedPreparationGroupId>CeremonyGround</relatedPreparationGroupId>
-      </li>
       <li>
         <achievementId>ZW_Accession_Seating</achievementId>
         <title>宾至如归</title>
@@ -53,7 +29,7 @@
       </li>
       <li>
         <achievementId>ZW_Accession_BuildingPlan</achievementId>
-        <title>礼院落成</title>
+        <title>即位场地蓝图建成</title>
         <shortDescription>完成完整即位礼院蓝图中的全部必需建筑与地砖施工。</shortDescription>
         <historicalSignificance>以完备的礼院迎接新君即位。</historicalSignificance>
         <type>Binary</type><providerId>zw_building_plan</providerId><category>仪式筹备</category><displayOrder>60</displayOrder>

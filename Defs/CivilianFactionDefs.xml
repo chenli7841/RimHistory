@@ -22,6 +22,14 @@
     <settlementGenerationWeight>0</settlementGenerationWeight>
     <raidsForbidden>true</raidsForbidden>
     <canGenerateQuestSites>false</canGenerateQuestSites>
-    <humanlikeFaction>false</humanlikeFaction>
+    <humanlikeFaction>true</humanlikeFaction>
+    <backstoryFilters>
+      <li>
+        <categories>
+          <li>Tribal</li>
+          <li>Outlander</li>
+        </categories>
+      </li>
+    </backstoryFilters>
   </FactionDef>
 </Defs>

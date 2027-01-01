@@ -105,6 +105,9 @@ namespace RimHistory.Core.DynamicPopulation
             task.TargetPopulation = Math.Max(1, definition.targetPopulation);
 
             long now = Find.TickManager?.TicksGame ?? 0;
+            Log.Message("[RimHistory][VillageHousing][HousingScan] tick=" + now + ", tile=" + (int)map.Tile
+                + ", task=" + task.SubQuestId + ", taskStatus=" + task.Status
+                + ", nextHousingScanTick=" + task.NextHousingScanTick + ", forced=" + force);
             bool allowAfterEvent = definition.allowCompletionAfterParentEvent;
             if (parent != null && parent.state == HistoricalEventState.Completed && !allowAfterEvent)
             {
@@ -120,7 +123,8 @@ namespace RimHistory.Core.DynamicPopulation
             if (force || now >= task.NextHousingScanTick)
             {
                 List<SleepingSlot> slots = FindValidHousingSlots(map, project, definition,
-                    out int validHouseCount, out IntVec3 entrance, out List<string> diagnosticNotes);
+                    out int validHouseCount, out IntVec3 entrance, out List<string> diagnosticNotes,
+                    out List<string> bedScanDetails);
                 task.ValidHouseCount = validHouseCount;
                 task.TotalValidSleepingSlots = slots.Count;
                 task.DiagnosticNotes = diagnosticNotes;
@@ -134,14 +138,19 @@ namespace RimHistory.Core.DynamicPopulation
                 if (settlement != null) RebuildBedFacilities(settlement, project, slots);
                 ReconcileResidentAssignments(settlement, project, slots);
                 CapturePawnLoadIds(map, settlement, project);
+                SyncVanillaBedOwners(map, settlement, project, slots);
                 if (project.VillageState == HistoricalVillageConstructionState.Active && !ceremonyRunning)
                     ResumeGeneratedArrivals(map, settlement, project, entrance);
                 RefreshCounts(task, settlement, project, slots);
+                LogBedScanResults(map, project, settlement, slots, bedScanDetails, now);
                 project.ResidentsCreated = ResidentRecords(settlement, project).Count;
                 project.ResidentsArrived = task.ArrivedVillagerCount;
                 project.ArrivalTargetPopulation = task.TargetPopulation;
                 task.NextHousingScanTick = now + Math.Max(1, definition.housingScanIntervalTicks);
             }
+            else
+                Log.Message("[RimHistory][VillageHousing][HousingScan] bed scan skipped; tick=" + now
+                    + ", nextHousingScanTick=" + task.NextHousingScanTick + ", remaining=" + (task.NextHousingScanTick - now));
 
             // A completed task remains completed forever, while the cached occupancy readout
             // can still reflect later damage or repair to the village.
@@ -194,6 +203,7 @@ namespace RimHistory.Core.DynamicPopulation
             {
                 task.Status = VillageHousingSubQuestStatus.ReceivingVillagers;
                 RefreshCounts(task, state, project, freeSlots);
+                SyncVanillaBedOwners(map, state, project, freeSlots);
                 project.ResidentsCreated = ResidentRecords(state, project).Count;
                 project.ResidentsArrived = task.ArrivedVillagerCount;
                 if (task.ArrivedVillagerCount > arrivedBefore)
@@ -217,6 +227,7 @@ namespace RimHistory.Core.DynamicPopulation
             if (task == null || task.Completed || !TryGetConfiguration(project, out _)) return;
             if (CivilianResidentIdentity.TryGetResidentRecord(pawn, out CivilianResidentRecord arrivedRecord))
             {
+                AssignRecordedVanillaBedOwner(pawn, state, arrivedRecord);
                 arrivedRecord.ArrivalState = HistoricalResidentArrivalState.Arrived;
                 if (arrivedRecord.FirstArrivalGameTick <= 0) arrivedRecord.FirstArrivalGameTick = Find.TickManager?.TicksGame ?? 0;
                 arrivedRecord.HousingState = string.IsNullOrEmpty(arrivedRecord.BedFacilityId)
@@ -430,11 +441,42 @@ namespace RimHistory.Core.DynamicPopulation
         private static void CapturePawnLoadIds(Map map, CivilianSettlementState state, VillageConstructionProject project)
         {
             if (map == null || state == null) return;
-            foreach (Pawn pawn in map.mapPawns.AllPawnsSpawned)
+            List<Pawn> spawnedPawns = map.mapPawns.AllPawnsSpawned.Where(pawn => pawn != null).ToList();
+            foreach (Pawn pawn in spawnedPawns)
             {
                 if (!CivilianResidentIdentity.TryGetResidentRecord(pawn, out CivilianResidentRecord linked)
                     || linked == null || linked.SettlementId != project?.VillageId) continue;
                 if (string.IsNullOrEmpty(linked.PawnLoadId)) linked.PawnLoadId = pawn.GetUniqueLoadID();
+            }
+
+            // Older saves can contain the housing records and live civilian Pawns while lacking
+            // the persisted pawnLoadId field. Restore that link only when both the record name
+            // and civilian faction identify exactly one unclaimed Pawn and one resident record.
+            Faction civilianFaction = DefDatabase<FactionDef>.GetNamedSilentFail("HRW_CivilianPopulation") is FactionDef civilianDef
+                ? Find.World?.factionManager?.FirstFactionOfDef(civilianDef) : null;
+            if (civilianFaction == null || string.IsNullOrEmpty(project?.VillageId)) return;
+            List<CivilianResidentRecord> residents = ResidentRecords(state, project)
+                .Where(record => string.IsNullOrEmpty(record.PawnLoadId) && !string.IsNullOrWhiteSpace(record.Name)
+                    && !record.Dead && !record.Departed).ToList();
+            HashSet<Pawn> claimedPawns = new HashSet<Pawn>(spawnedPawns.Where(pawn =>
+                CivilianResidentIdentity.TryGetResidentRecord(pawn, out CivilianResidentRecord linked)
+                && linked?.SettlementId == project.VillageId));
+            foreach (CivilianResidentRecord resident in residents)
+            {
+                if (residents.Count(record => string.Equals(record.Name, resident.Name, StringComparison.Ordinal)) != 1)
+                    continue;
+                List<Pawn> candidates = spawnedPawns.Where(pawn => pawn.Faction == civilianFaction && !claimedPawns.Contains(pawn)
+                    && string.Equals(pawn.Name?.ToStringShort, resident.Name, StringComparison.Ordinal)
+                    && (!CivilianResidentIdentity.TryGetResidentRecord(pawn, out CivilianResidentRecord current)
+                        || current == resident)).ToList();
+                if (candidates.Count != 1) continue;
+                Pawn matchedPawn = candidates[0];
+                CivilianResidentIdentity.Register(matchedPawn, resident);
+                resident.PawnLoadId = matchedPawn.GetUniqueLoadID();
+                claimedPawns.Add(matchedPawn);
+                Log.Message("[RimHistory][VillageHousing][BedOwnerSync] Restored legacy resident Pawn link. tile="
+                    + (int)map.Tile + ", resident=" + resident.Name + ", residentId=" + resident.ResidentId
+                    + ", pawnLoadId=" + resident.PawnLoadId);
             }
         }
 
@@ -447,8 +489,7 @@ namespace RimHistory.Core.DynamicPopulation
             string status = task.Completed ? "已完成" : task.Status == VillageHousingSubQuestStatus.ClosedIncomplete
                 ? "已结束：部分完成" : task.Status == VillageHousingSubQuestStatus.ReceivingVillagers
                     ? "村民正在入住" : "筹备中";
-            string hint = task.ValidHouseCount <= 0 ? "请在住宅建设区内修建具有墙壁、门及屋顶的住宅。"
-                : task.TotalValidSleepingSlots <= 0 ? "请在住宅内放置单人床、双人床或豪华双人床。"
+            string hint = task.TotalValidSleepingSlots <= 0 ? "请在暖居合院占地内放置未分配的单人床、双人床或豪华双人床。"
                 : task.UnhousedVillagerCount > 0 ? task.UnhousedVillagerCount + " 名村民目前没有有效住所。"
                 : task.HousedVillagerCount >= task.TargetPopulation ? "所有计划入住的村民均已安顿下来。"
                 : task.TotalValidSleepingSlots < task.TargetPopulation ? "还需要提供 "
@@ -464,8 +505,7 @@ namespace RimHistory.Core.DynamicPopulation
                 .Where(item => item?.FacilityType == SettlementFacilityType.Bed && !string.IsNullOrEmpty(item.FacilityId))
                 .GroupBy(item => item.ThingDefName ?? string.Empty).ToDictionary(group => group.Key,
                     group => group.Select(item => item.CellIndex).Distinct().Count());
-            return status + "\n有效住宅：" + task.ValidHouseCount + " 间"
-                + "\n有效睡眠位置：" + Math.Min(task.TotalValidSleepingSlots, task.TargetPopulation)
+            return status + "\n院内床位（双人床计2）：" + Math.Min(task.TotalValidSleepingSlots, task.TargetPopulation)
                 + " / " + task.TargetPopulation
                 + "\n尚可分配位置：" + task.AvailableSleepingSlots
                 + "\n已入住村民：" + task.HousedVillagerCount + " / " + task.TargetPopulation
@@ -480,136 +520,192 @@ namespace RimHistory.Core.DynamicPopulation
 
         private static List<SleepingSlot> FindValidHousingSlots(Map map, VillageConstructionProject project,
             HistoricalVillageHousingSubQuestDef definition, out int validHouseCount, out IntVec3 entrance,
-            out List<string> diagnosticNotes)
+            out List<string> diagnosticNotes, out List<string> bedScanDetails)
         {
             validHouseCount = 0;
             diagnosticNotes = new List<string>();
+            bedScanDetails = new List<string>();
             var reasons = new Dictionary<string, int>();
             entrance = FindEntrance(map, project, null);
-            List<VillageFunctionalAreaRecord> registeredHomes = project.StandardBlueprintRegistered
-                ? project.FunctionalAreas?.Where(area => area?.AreaType == "ResidentialRoom").ToList()
-                    ?? new List<VillageFunctionalAreaRecord>() : null;
-            if (project.StandardBlueprintRegistered && (registeredHomes == null || registeredHomes.Count == 0))
+            List<IntVec3> footprintCells = HistoricalVillageBlueprintService.GetAreas(project, map, "VillageFootprint");
+            if (footprintCells.Count == 0)
+                footprintCells = project.MapCells(map, project.ConstructionCells);
+            var footprint = new HashSet<IntVec3>(footprintCells);
+            if (footprint.Count == 0)
             {
-                diagnosticNotes.Add("标准蓝图没有注册住宅区域");
+                diagnosticNotes.Add("暖居合院范围尚未登记，无法统计院内床位。");
                 return new List<SleepingSlot>();
             }
-            List<IntVec3> housingCells = project.StandardBlueprintRegistered
-                ? registeredHomes.SelectMany(area => HistoricalVillageBlueprintService.GetAreaCells(project, map, area.AreaId)).Distinct().ToList()
-                : project.MapCells(map, project.ConstructionCells);
-            var housing = new HashSet<IntVec3>(housingCells);
-            IntVec3 roomEntrance = entrance;
-            if (housing.Count == 0)
-            {
-                diagnosticNotes.Add("住宅建设区域内没有可检查的格子。");
-                return new List<SleepingSlot>();
-            }
-            List<Room> validRooms = new List<Room>();
-            IEnumerable<Room> candidateRooms = registeredHomes == null
-                ? housing.Select(cell => RegionAndRoomQuery.RoomAt(cell, map, RegionType.Set_Passable))
-                : registeredHomes.SelectMany(area => HistoricalVillageBlueprintService.GetAreaCells(project, map, area.AreaId)
-                    .Select(cell => RegionAndRoomQuery.RoomAt(cell, map, RegionType.Set_Passable)));
-            foreach (Room room in candidateRooms.Where(room => room != null).Distinct())
-            {
-                // A map's entire outdoors is represented as one very large Room. Do not
-                // materialize or walk that room while validating a small village footprint.
-                // The previous order copied every outdoor cell, tested every roof, and then
-                // searched every cell for a door, which could stall the first map tick.
-                if (room.PsychologicallyOutdoors)
-                {
-                    AddReason(reasons, "房间未形成完整封闭的室内空间");
-                    continue;
-                }
-                if (room.CellCount > housing.Count)
-                {
-                    AddReason(reasons, "房间有部分格子位于住宅建设区域之外");
-                    continue;
-                }
-                List<IntVec3> roomCells = room.Cells.ToList();
-                HashSet<IntVec3> roomCellSet = new HashSet<IntVec3>(roomCells);
-                if (registeredHomes != null && !registeredHomes.Any(area =>
-                    {
-                        HashSet<IntVec3> fixedArea = new HashSet<IntVec3>(HistoricalVillageBlueprintService.GetAreaCells(project, map, area.AreaId));
-                        return roomCells.All(fixedArea.Contains);
-                    }))
-                { AddReason(reasons, "房间不属于标准蓝图住宅区域"); continue; }
-                if (room.CellCount < definition.minimumRoomArea) AddReason(reasons, "室内面积小于 " + definition.minimumRoomArea + " 格");
-                if (roomCells.Any(cell => !housing.Contains(cell))) AddReason(reasons, "房间有部分格子位于住宅建设区域之外");
-                float roofCoverage = roomCells.Count(cell => map.roofGrid.Roofed(cell)) / (float)roomCells.Count;
-                if (roofCoverage + 0.0001f < definition.requiredRoofCoverage)
-                    AddReason(reasons, "屋顶覆盖率低于 " + Mathf.RoundToInt(definition.requiredRoofCoverage * 100f) + "%");
-                if (definition.requireArtificialFloor && roomCells.Any(cell => !map.terrainGrid.TerrainAt(cell).IsFloor))
-                    AddReason(reasons, "房间内仍有未铺设人工地板的格子");
-                if (definition.requireTemperatureComfort && roomCells.Any(cell =>
-                    map.mapTemperature.OutdoorTemp < -10f || map.mapTemperature.OutdoorTemp > 40f))
-                    AddReason(reasons, "当前室外温度超出住宅任务要求范围");
-                bool hasDoor = HasDoorToOutside(room, roomCellSet, map);
-                bool roomReachable = !roomEntrance.InBounds(map) || roomCells.Any(cell => map.reachability.CanReach(roomEntrance, cell,
-                    PathEndMode.OnCell, TraverseParms.For(TraverseMode.PassDoors, Danger.Deadly)));
-                if (!hasDoor) AddReason(reasons, "房间缺少通向室外的门");
-                if (!roomReachable) AddReason(reasons, "村民无法从入口抵达房间");
-                bool roomValid = !room.PsychologicallyOutdoors && room.CellCount >= definition.minimumRoomArea
-                    && !roomCells.Any(cell => !housing.Contains(cell))
-                    && roofCoverage + 0.0001f >= definition.requiredRoofCoverage
-                    && (!definition.requireArtificialFloor || !roomCells.Any(cell => !map.terrainGrid.TerrainAt(cell).IsFloor))
-                    && (!definition.requireTemperatureComfort || !roomCells.Any(cell => map.mapTemperature.OutdoorTemp < -10f || map.mapTemperature.OutdoorTemp > 40f))
-                    && hasDoor && roomReachable;
-                if (!roomValid) continue;
-                validRooms.Add(room);
-            }
-            validHouseCount = validRooms.Count;
+
             var slots = new List<SleepingSlot>();
-            foreach (Room room in validRooms)
+            HashSet<int> acceptedBedIds = new HashSet<int>();
+            foreach (Building_Bed bed in map.listerThings.ThingsInGroup(ThingRequestGroup.BuildingArtificial)
+                .OfType<Building_Bed>().Where(item => item != null && item.Spawned && !item.Destroyed)
+                .OrderBy(item => map.cellIndices.CellToIndex(item.Position)))
             {
-                List<Building_Bed> beds = room.Cells.SelectMany(cell => map.thingGrid.ThingsListAtFast(cell))
-                    .OfType<Building_Bed>().Distinct().OrderBy(item => map.cellIndices.CellToIndex(item.Position)).ToList();
-                if (beds.Count == 0) AddReason(reasons, "有效住宅内没有床或睡眠点");
-                foreach (Building_Bed bed in beds)
+                if (!GenAdj.OccupiedRect(bed).All(cell => cell.InBounds(map) && footprint.Contains(cell))) continue;
+                string bedLabel = "bed=" + bed.thingIDNumber + ",def=" + bed.def?.defName + ",cell=" + bed.Position;
+                string ownersBefore = DescribePawns(bed.OwnersForReading);
+                if (!IsValidHumanBed(bed, definition))
                 {
-                    string residentialAreaId = FindOwningResidentialArea(project, room, bed, registeredHomes, map);
-                    if (!IsValidHumanBed(bed, definition) || residentialAreaId == null)
-                    {
-                        if (bed.Medical) AddReason(reasons, "医疗床不能作为村民睡眠位置");
-                        if (bed.ForPrisoners) AddReason(reasons, "囚犯床不能作为村民睡眠位置");
-                        if (bed.ForSlaves) AddReason(reasons, "奴隶床不能作为村民睡眠位置");
-                        if (bed.HitPoints < bed.MaxHitPoints) AddReason(reasons, "受损床铺不能计入有效睡眠位置");
-                        if (bed?.def != null && !IsWhitelistedBed(bed.def.defName))
-                            AddReason(reasons, "仅单人床、双人床及豪华双人床可用于入住");
-                        if (residentialAreaId == null) AddReason(reasons, "床铺占地未完全位于同一指定住宅区域");
-                        continue;
-                    }
-                    if (entrance.InBounds(map) && !map.reachability.CanReach(entrance, bed.InteractionCell,
-                        PathEndMode.OnCell, TraverseParms.For(TraverseMode.PassDoors, Danger.Deadly)))
-                    { AddReason(reasons, "村民无法从入口抵达床铺"); continue; }
-                    int capacity = bed.SleepingSlotsCount;
-                    for (int slotIndex = 0; slotIndex < capacity; slotIndex++)
-                    {
-                        Pawn occupant = bed.GetCurOccupant(slotIndex);
-                        if (occupant != null && (!CivilianResidentIdentity.TryGetResidentSettlementId(occupant, out string id)
-                            || id != project.VillageId)) { AddReason(reasons, "睡眠位置已被非本村村民占用"); continue; }
-                        if (bed.OwnersForReading?.Any(owner =>
-                            !CivilianResidentIdentity.TryGetResidentSettlementId(owner, out string ownerVillage)
-                            || ownerVillage != project.VillageId) == true)
-                        { AddReason(reasons, "床铺已分配给玩家或其他非本村 Pawn"); break; }
-                        int cellIndex = map.cellIndices.CellToIndex(bed.Position);
-                        slots.Add(new SleepingSlot
-                        {
-                            Bed = bed,
-                            SlotIndex = slotIndex,
-                            CellIndex = cellIndex,
-                            FacilityId = SlotId(project.VillageId, cellIndex, slotIndex),
-                            ResidentialAreaId = residentialAreaId,
-                            HouseholdType = BedHouseholdType(bed)
-                        });
-                    }
+                    string reason = bed.Medical ? "medical" : bed.ForPrisoners ? "prisoner" : bed.ForSlaves ? "slave"
+                        : bed.HitPoints < bed.MaxHitPoints ? "damaged" : !IsWhitelistedBed(bed.def?.defName) ? "not-whitelisted" : "invalid";
+                    bedScanDetails.Add(bedLabel + ",counted=false,reason=" + reason + ",ownersBefore=[" + ownersBefore + "]");
+                    if (bed.Medical) AddReason(reasons, "医疗床不能作为村民睡眠位置");
+                    if (bed.ForPrisoners) AddReason(reasons, "囚犯床不能作为村民睡眠位置");
+                    if (bed.ForSlaves) AddReason(reasons, "奴隶床不能作为村民睡眠位置");
+                    if (bed.HitPoints < bed.MaxHitPoints) AddReason(reasons, "受损床铺不能计入有效睡眠位置");
+                    if (bed.def != null && !IsWhitelistedBed(bed.def.defName))
+                        AddReason(reasons, "仅单人床、双人床及豪华双人床可用于入住");
+                    continue;
                 }
+                ReleaseNonVillageOwners(bed, project);
+                string residentialAreaId = FindOwningResidentialArea(project, bed, map);
+                if (bed.OwnersForReading?.Any(owner =>
+                    !CivilianResidentIdentity.TryGetResidentSettlementId(owner, out string ownerVillage)
+                    || ownerVillage != project.VillageId) == true)
+                {
+                    bedScanDetails.Add(bedLabel + ",counted=false,reason=non-village-owner-remains,ownersBefore=["
+                        + ownersBefore + "],ownersAfter=[" + DescribePawns(bed.OwnersForReading) + "]");
+                    AddReason(reasons, "床铺已分配给玩家或其他非本村 Pawn"); continue;
+                }
+                acceptedBedIds.Add(bed.thingIDNumber);
+                int beforeSlots = slots.Count;
+                for (int slotIndex = 0; slotIndex < bed.SleepingSlotsCount; slotIndex++)
+                {
+                    Pawn occupant = bed.GetCurOccupant(slotIndex);
+                    if (occupant != null && (!CivilianResidentIdentity.TryGetResidentSettlementId(occupant, out string id)
+                        || id != project.VillageId))
+                    {
+                        bedScanDetails.Add(bedLabel + ",slot=" + slotIndex + ",counted=false,reason=occupied-by-non-villager,occupant="
+                            + DescribePawn(occupant));
+                        AddReason(reasons, "睡眠位置已被非本村村民占用"); continue;
+                    }
+                    int cellIndex = map.cellIndices.CellToIndex(bed.Position);
+                    slots.Add(new SleepingSlot
+                    {
+                        Bed = bed,
+                        SlotIndex = slotIndex,
+                        CellIndex = cellIndex,
+                        FacilityId = SlotId(project.VillageId, cellIndex, slotIndex),
+                        ResidentialAreaId = residentialAreaId,
+                        HouseholdType = BedHouseholdType(bed)
+                    });
+                }
+                bedScanDetails.Add(bedLabel + ",counted=true,slots=" + (slots.Count - beforeSlots)
+                    + ",ownersBefore=[" + ownersBefore + "],ownersAfter=[" + DescribePawns(bed.OwnersForReading) + "]");
             }
-            if (validRooms.Count > 0 && slots.Count == 0 && reasons.Count == 0)
-                AddReason(reasons, "有效住宅中没有可分配的睡眠位置");
+            validHouseCount = acceptedBedIds.Count;
+            if (slots.Count == 0 && reasons.Count == 0)
+                AddReason(reasons, "暖居合院范围内没有可用的单人床或双人床");
             diagnosticNotes = reasons.OrderByDescending(pair => pair.Value).ThenBy(pair => pair.Key)
                 .Take(5).Select(pair => pair.Key + (pair.Value > 1 ? "（" + pair.Value + "处）" : string.Empty)).ToList();
             if (!entrance.InBounds(map) && slots.Count > 0) entrance = FindEntrance(map, project, slots);
             return slots;
+        }
+
+        private static void ReleaseNonVillageOwners(Building_Bed bed, VillageConstructionProject project)
+        {
+            CompAssignableToPawn assignable = bed?.CompAssignableToPawn;
+            if (assignable == null) return;
+            foreach (Pawn owner in bed.OwnersForReading?.ToList() ?? new List<Pawn>())
+            {
+                if (owner != null && CivilianResidentIdentity.TryGetResidentSettlementId(owner, out string ownerVillage)
+                    && ownerVillage == project.VillageId) continue;
+                assignable.ForceRemovePawn(owner);
+            }
+        }
+
+        private static void SyncVanillaBedOwners(Map map, CivilianSettlementState state,
+            VillageConstructionProject project, List<SleepingSlot> slots)
+        {
+            if (map == null || state == null || project == null || slots == null) return;
+            Dictionary<string, Pawn> pawnsById = map.mapPawns.AllPawnsSpawned
+                .Where(pawn => pawn != null).ToDictionary(pawn => pawn.GetUniqueLoadID(), pawn => pawn, StringComparer.Ordinal);
+            foreach (IGrouping<Building_Bed, SleepingSlot> bedSlots in slots.Where(slot => slot?.Bed != null).GroupBy(slot => slot.Bed))
+            {
+                CompAssignableToPawn assignable = bedSlots.Key.CompAssignableToPawn;
+                if (assignable == null) continue;
+                HashSet<Pawn> desiredOwners = new HashSet<Pawn>();
+                foreach (SleepingSlot slot in bedSlots)
+                {
+                    CivilianResidentRecord resident = ResidentRecords(state, project)
+                        .FirstOrDefault(record => record.BedFacilityId == slot.FacilityId && !record.Dead && !record.Departed);
+                    if (resident != null && !resident.PawnLoadId.NullOrEmpty()
+                        && pawnsById.TryGetValue(resident.PawnLoadId, out Pawn pawn)) desiredOwners.Add(pawn);
+                }
+                string ownersBefore = DescribePawns(bedSlots.Key.OwnersForReading);
+                foreach (Pawn owner in bedSlots.Key.OwnersForReading?.ToList() ?? new List<Pawn>())
+                    if (!desiredOwners.Contains(owner)) assignable.ForceRemovePawn(owner);
+                foreach (Pawn owner in desiredOwners)
+                    if (!bedSlots.Key.OwnersForReading.Contains(owner)) assignable.ForceAddPawn(owner);
+                Log.Message("[RimHistory][VillageHousing][BedOwnerSync] tile=" + (int)map.Tile
+                    + ", bed=" + bedSlots.Key.thingIDNumber + ", cell=" + bedSlots.Key.Position
+                    + ", before=[" + ownersBefore + "], desired=[" + DescribePawns(desiredOwners) + "]"
+                    + ", after=[" + DescribePawns(bedSlots.Key.OwnersForReading) + "]");
+            }
+        }
+
+        private static void LogBedScanResults(Map map, VillageConstructionProject project, CivilianSettlementState state,
+            List<SleepingSlot> slots, List<string> bedScanDetails, long now)
+        {
+            if (map == null || project == null) return;
+            List<CivilianResidentRecord> residents = ResidentRecords(state, project);
+            Log.Message("[RimHistory][VillageHousing][BedScan] tile=" + (int)map.Tile + ", tick=" + now
+                + ", village=" + project.VillageId + ", bedDetailRows=" + (bedScanDetails?.Count ?? 0)
+                + ", acceptedSlots=" + (slots?.Count ?? 0) + ", residentRecords=" + residents.Count);
+            foreach (string detail in bedScanDetails ?? new List<string>())
+                Log.Message("[RimHistory][VillageHousing][BedScan] " + detail);
+            Dictionary<string, Pawn> pawnsById = map.mapPawns.AllPawnsSpawned.Where(pawn => pawn != null)
+                .GroupBy(pawn => pawn.GetUniqueLoadID(), StringComparer.Ordinal)
+                .ToDictionary(group => group.Key, group => group.First(), StringComparer.Ordinal);
+            foreach (CivilianResidentRecord resident in residents.OrderBy(record => record.ResidentId, StringComparer.Ordinal))
+            {
+                Pawn pawn = !resident.PawnLoadId.NullOrEmpty() && pawnsById.TryGetValue(resident.PawnLoadId, out Pawn found)
+                    ? found : null;
+                SettlementFacilityRecord facility = state?.Facilities?.FirstOrDefault(item => item?.FacilityId == resident.BedFacilityId);
+                Building_Bed bed = facility != null && facility.CellIndex >= 0 && facility.CellIndex < map.cellIndices.NumGridCells
+                    ? map.cellIndices.IndexToCell(facility.CellIndex).GetEdifice(map) as Building_Bed : null;
+                int slotIndex = bed == null ? -1 : Math.Max(0, Math.Min(resident.SleepingSlotIndex, bed.SleepingSlotsCount - 1));
+                string slotCell = bed != null && slotIndex >= 0 && slotIndex < bed.SleepingSlotsCount
+                    ? bed.GetSleepingSlotPos(slotIndex).ToString() : "<none>";
+                string currentJob = pawn?.CurJob?.def?.defName ?? "<none>";
+                string currentActivity = pawn?.CurJob?.def?.defName == "HRW_CivilianActivity"
+                    ? ((CivilianActivity)pawn.CurJob.count).ToString() : "<n/a>";
+                string jobTargetA = pawn?.CurJob == null ? "<none>"
+                    : pawn.CurJob.targetA.HasThing ? pawn.CurJob.targetA.Thing?.LabelShort ?? "<null-thing>"
+                    : pawn.CurJob.targetA.Cell.ToString();
+                Log.Message("[RimHistory][VillageHousing][BedScan] resident=" + resident.Name + ",residentId=" + resident.ResidentId
+                    + ",pawnLoadId=" + (resident.PawnLoadId ?? "<none>") + ",pawn=" + DescribePawn(pawn)
+                    + ",facility=" + (resident.BedFacilityId ?? "<none>") + ",bed=" + (bed?.thingIDNumber.ToString() ?? "<none>")
+                    + ",isVanillaOwner=" + (pawn != null && bed?.OwnersForReading?.Contains(pawn) == true)
+                    + ",pawnPosition=" + (pawn?.Position.ToString() ?? "<none>")
+                    + ",posture=" + (pawn?.GetPosture().ToString() ?? "<none>")
+                    + ",pawnRotation=" + (pawn?.Rotation.ToString() ?? "<none>")
+                    + ",job=" + currentJob + ",activity=" + currentActivity + ",jobTargetA=" + jobTargetA
+                    + ",recordSlot=" + resident.SleepingSlotIndex + ",slotCell=" + slotCell
+                    + ",bedRotation=" + (bed?.Rotation.ToString() ?? "<none>")
+                    + ",decision=" + CivilianLife.BedScanDiagnostic(pawn, resident));
+            }
+        }
+
+        private static string DescribePawns(IEnumerable<Pawn> pawns) => pawns == null ? string.Empty
+            : string.Join(";", pawns.Where(pawn => pawn != null).Select(DescribePawn));
+
+        private static string DescribePawn(Pawn pawn) => pawn == null ? "<none>"
+            : (pawn.Name?.ToStringShort ?? pawn.LabelShortCap) + "{" + pawn.GetUniqueLoadID() + "}";
+
+        private static void AssignRecordedVanillaBedOwner(Pawn pawn, CivilianSettlementState state,
+            CivilianResidentRecord resident)
+        {
+            if (pawn == null || state == null || resident == null || resident.BedFacilityId.NullOrEmpty()) return;
+            SettlementFacilityRecord facility = state.Facilities?.FirstOrDefault(item => item?.FacilityType == SettlementFacilityType.Bed
+                && item.FacilityId == resident.BedFacilityId);
+            Map map = pawn.Map;
+            if (facility == null || map == null || facility.CellIndex < 0 || facility.CellIndex >= map.cellIndices.NumGridCells) return;
+            Building_Bed bed = map.cellIndices.IndexToCell(facility.CellIndex).GetEdifice(map) as Building_Bed;
+            CompAssignableToPawn assignable = bed?.CompAssignableToPawn;
+            if (assignable != null && !bed.OwnersForReading.Contains(pawn)) assignable.ForceAddPawn(pawn);
         }
 
         private static void AddReason(Dictionary<string, int> reasons, string text)
@@ -621,7 +717,7 @@ namespace RimHistory.Core.DynamicPopulation
         private static bool IsValidHumanBed(Building_Bed bed, HistoricalVillageHousingSubQuestDef definition)
         {
             if (bed == null || bed.Destroyed || !bed.Spawned || bed.Medical || bed.ForPrisoners
-                || bed.ForSlaves) return false;
+                || bed.ForSlaves || bed.HitPoints < bed.MaxHitPoints) return false;
             if (!IsWhitelistedBed(bed.def?.defName)) return false;
             return BedHouseholdType(bed) == HistoricalHouseholdType.MarriedCouple
                 ? bed.SleepingSlotsCount >= 2 : bed.SleepingSlotsCount == 1;
@@ -632,42 +728,21 @@ namespace RimHistory.Core.DynamicPopulation
         private static HistoricalHouseholdType BedHouseholdType(Building_Bed bed) =>
             bed?.def?.defName == "Bed" ? HistoricalHouseholdType.SingleAdult : HistoricalHouseholdType.MarriedCouple;
 
-        private static string FindOwningResidentialArea(VillageConstructionProject project, Room room, Building_Bed bed,
-            List<VillageFunctionalAreaRecord> registeredHomes, Map map)
+        private static string FindOwningResidentialArea(VillageConstructionProject project, Building_Bed bed, Map map)
         {
-            if (room == null || bed == null || map == null) return null;
-            IEnumerable<VillageFunctionalAreaRecord> areas = registeredHomes;
-            if (areas == null)
-                return room.Cells.Contains(bed.Position) ? "legacy-residential" : null;
+            if (project == null || bed == null || map == null) return null;
+            List<IntVec3> footprintCells = HistoricalVillageBlueprintService.GetAreas(project, map, "VillageFootprint");
+            if (footprintCells.Count == 0) footprintCells = project.MapCells(map, project.ConstructionCells);
+            HashSet<IntVec3> footprint = new HashSet<IntVec3>(footprintCells);
+            if (!GenAdj.OccupiedRect(bed).All(cell => cell.InBounds(map) && footprint.Contains(cell))) return null;
+            IEnumerable<VillageFunctionalAreaRecord> areas = project.FunctionalAreas?.Where(item => item?.AreaType == "ResidentialRoom")
+                ?? Enumerable.Empty<VillageFunctionalAreaRecord>();
             foreach (VillageFunctionalAreaRecord area in areas)
             {
                 HashSet<IntVec3> cells = new HashSet<IntVec3>(HistoricalVillageBlueprintService.GetAreaCells(project, map, area.AreaId));
-                if (cells.Count == 0 || !room.Cells.All(cells.Contains)) continue;
-                bool footprintInside = true;
-                foreach (IntVec3 occupied in GenAdj.OccupiedRect(bed))
-                    if (!occupied.InBounds(map) || !cells.Contains(occupied)) { footprintInside = false; break; }
-                if (footprintInside) return area.AreaId;
+                if (cells.Count > 0 && GenAdj.OccupiedRect(bed).All(cells.Contains)) return area.AreaId;
             }
-            return null;
-        }
-
-        private static bool HasDoorToOutside(Room room, HashSet<IntVec3> roomCellSet, Map map)
-        {
-            foreach (IntVec3 cell in room.Cells)
-            foreach (IntVec3 adjacent in GenAdj.CardinalDirections.Select(direction => cell + direction))
-            {
-                if (!adjacent.InBounds(map) || roomCellSet.Contains(adjacent)) continue;
-                Building_Door door = adjacent.GetEdifice(map) as Building_Door;
-                if (door == null) continue;
-                if (GenAdj.CardinalDirections.Any(direction =>
-                {
-                    IntVec3 side = door.Position + direction;
-                    Room sideRoom = side.InBounds(map) ? RegionAndRoomQuery.RoomAt(side, map, RegionType.Set_Passable) : null;
-                    return sideRoom != room && side.InBounds(map) && side.Standable(map)
-                        && sideRoom?.PsychologicallyOutdoors != false;
-                })) return true;
-            }
-            return false;
+            return "VillageFootprint";
         }
 
         private static IntVec3 FindEntrance(Map map, VillageConstructionProject project, List<SleepingSlot> slots)
@@ -931,13 +1006,18 @@ namespace RimHistory.Core.DynamicPopulation
 
         private static string FindAreaForBed(VillageConstructionProject project, Building_Bed bed)
         {
-            if (project?.FunctionalAreas == null || bed?.Map == null) return null;
-            foreach (VillageFunctionalAreaRecord area in project.FunctionalAreas.Where(item => item?.AreaType == "ResidentialRoom"))
+            if (project == null || bed?.Map == null) return null;
+            List<IntVec3> footprintCells = HistoricalVillageBlueprintService.GetAreas(project, bed.Map, "VillageFootprint");
+            if (footprintCells.Count == 0) footprintCells = project.MapCells(bed.Map, project.ConstructionCells);
+            HashSet<IntVec3> footprint = new HashSet<IntVec3>(footprintCells);
+            if (!GenAdj.OccupiedRect(bed).All(cell => cell.InBounds(bed.Map) && footprint.Contains(cell))) return null;
+            foreach (VillageFunctionalAreaRecord area in project.FunctionalAreas?.Where(item => item?.AreaType == "ResidentialRoom")
+                ?? Enumerable.Empty<VillageFunctionalAreaRecord>())
             {
                 HashSet<IntVec3> cells = new HashSet<IntVec3>(HistoricalVillageBlueprintService.GetAreaCells(project, bed.Map, area.AreaId));
                 if (cells.Count > 0 && GenAdj.OccupiedRect(bed).All(cells.Contains)) return area.AreaId;
             }
-            return null;
+            return "VillageFootprint";
         }
 
         private static Building_Bed FindBed(CivilianSettlementState state, SettlementFacilityRecord facility)

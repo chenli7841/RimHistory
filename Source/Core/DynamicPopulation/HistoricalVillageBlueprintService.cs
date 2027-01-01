@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using RimWorld;
 using RimWorld.Planet;
 using Verse;
@@ -13,6 +14,17 @@ namespace RimHistory.Core.DynamicPopulation
     {
         public const string WarmHomePlanDefName = "RH_EnclosedCommunalVillage_16";
         private static readonly HashSet<int> warnedMissingActivityMarker = new HashSet<int>();
+        private sealed class ActivityCellCache
+        {
+            public VillageConstructionProject Project;
+            public string MarkerId;
+            public int Width;
+            public int Height;
+            public bool Initialized;
+            public readonly HashSet<IntVec3> Cells = new HashSet<IntVec3>();
+        }
+        private static readonly ConditionalWeakTable<Map, ActivityCellCache> activityCellCaches =
+            new ConditionalWeakTable<Map, ActivityCellCache>();
 
         public static bool CanPlace(HistoricalBuildingPlanInstance instance, HistoricalBuildingPlanDef plan, Map map)
         {
@@ -148,6 +160,7 @@ namespace RimHistory.Core.DynamicPopulation
             project.PersistenceState = HistoricalVillagePersistenceState.Loaded;
             if (project.CreatedGameTick < 0) project.CreatedGameTick = Find.TickManager?.TicksGame ?? 0;
             project.FunctionalAreas = BuildAreas(plan, instance, map);
+            activityCellCaches.Remove(map);
             map.GetComponent<HistoricalZoneOverlayMapComponent>()?.InvalidateVillageAreas();
             IsActivityCell(map, project, instance.anchorCell);
             project.LastCheckTick = -1;
@@ -157,6 +170,7 @@ namespace RimHistory.Core.DynamicPopulation
                 ParentEventId = "HE_ZhengWuGongAccession",
                 TargetPopulation = project.TargetPopulation
             };
+            map.GetComponent<MapComponent_VillageFacilityBehaviorIndex>()?.MarkDirty();
             Log.Message("[RimHistory][VCS] Registered standard village " + project.VillageId + " at site "
                 + project.HistoricalSiteId + ", slot " + project.VillageSlotId + ", tile " + map.Tile
                 + ", rotation " + project.BlueprintRotation + ".");
@@ -220,7 +234,11 @@ namespace RimHistory.Core.DynamicPopulation
             project.BlueprintRequiredTotal = progress.requiredTotal;
             project.BlueprintRequiredComplete = progress.requiredComplete;
             project.BlueprintMissingEntries = progress.missingEntries.Take(24).ToList();
-            bool complete = instance.currentlyMeetsRequirements && FunctionalRoomsAreValid(map, project, instance);
+            // For the standard communal village, activation follows completion of the
+            // placed blueprint itself. Resident capacity is evaluated separately from
+            // beds inside VillageFootprint, so room sizing and room subdivision do not
+            // block the village from becoming active.
+            bool complete = instance.currentlyMeetsRequirements;
             if (complete)
             {
                 project.VillageState = HistoricalVillageConstructionState.Active;
@@ -229,54 +247,6 @@ namespace RimHistory.Core.DynamicPopulation
             }
             else project.VillageState = project.HasEverActivated
                 ? HistoricalVillageConstructionState.Damaged : HistoricalVillageConstructionState.UnderConstruction;
-        }
-
-        private static bool FunctionalRoomsAreValid(Map map, VillageConstructionProject project,
-            HistoricalBuildingPlanInstance instance)
-        {
-            List<VillageFunctionalAreaRecord> homes = project.FunctionalAreas?.Where(area => area?.AreaType == "ResidentialRoom").ToList()
-                ?? new List<VillageFunctionalAreaRecord>();
-            if (homes.Count < Math.Max(1, project.RequiredHomes)) return false;
-            IntVec3 entrance = project.MapCell(map, project.EntranceCell);
-            if (!entrance.InBounds(map) || !entrance.Standable(map)) return false;
-            HistoricalBuildingPlanDef plan = DefDatabase<HistoricalBuildingPlanDef>.GetNamedSilentFail(project.BlueprintDefName);
-            if (plan == null) return false;
-            bool hasUsableExteriorDoor = false;
-            foreach (HistoricalBuildingPlanEntrySnapshot doorEntry in instance.layout.Where(entry => entry?.required == true
-                && entry.thingDefName == "Door"))
-            {
-                IntVec3 doorCell = HistoricalBuildingPlanService.TransformLocalCell(instance.anchorCell,
-                    doorEntry.x + (plan.width - 1) / 2, doorEntry.z + (plan.height - 1) / 2,
-                    plan.width, plan.height, instance.rotation);
-                Building_Door door = doorCell.InBounds(map) ? doorCell.GetEdifice(map) as Building_Door : null;
-                if (door == null) continue;
-                List<IntVec3> sides = GenAdj.CardinalDirections.Select(direction => door.Position + direction)
-                    .Where(cell => cell.InBounds(map) && cell.Standable(map)).ToList();
-                bool hasIndoorSide = sides.Any(cell => RegionAndRoomQuery.RoomAt(cell, map, RegionType.Set_Passable)?.PsychologicallyOutdoors == false);
-                bool hasOutdoorSide = sides.Any(cell => RegionAndRoomQuery.RoomAt(cell, map, RegionType.Set_Passable)?.PsychologicallyOutdoors != false);
-                if (hasIndoorSide && hasOutdoorSide) { hasUsableExteriorDoor = true; break; }
-            }
-            if (!hasUsableExteriorDoor) return false;
-            foreach (VillageFunctionalAreaRecord area in homes)
-            {
-                List<IntVec3> cells = GetAreaCells(project, map, area.AreaId);
-                if (cells.Count == 0) return false;
-                Room room = cells.Select(cell => RegionAndRoomQuery.RoomAt(cell, map, RegionType.Set_Passable))
-                    .FirstOrDefault(candidate => candidate != null && !candidate.PsychologicallyOutdoors);
-                if (room == null) return false;
-                HashSet<IntVec3> fixedCells = new HashSet<IntVec3>(cells);
-                List<IntVec3> actualCells = room.Cells.ToList();
-                if (actualCells.Count == 0 || actualCells.Any(cell => !fixedCells.Contains(cell))
-                    || actualCells.Any(cell => !map.roofGrid.Roofed(cell))) return false;
-                if (!actualCells.Any(cell => map.reachability.CanReach(entrance, cell, PathEndMode.OnCell,
-                    TraverseParms.For(TraverseMode.PassDoors, Danger.Deadly)))) return false;
-            }
-            List<IntVec3> hallCells = GetAreas(project, map, "CommunalHall");
-            Room hall = hallCells.Select(cell => RegionAndRoomQuery.RoomAt(cell, map, RegionType.Set_Passable))
-                .FirstOrDefault(candidate => candidate != null && !candidate.PsychologicallyOutdoors);
-            if (hall == null || !hall.Cells.Any(cell => map.reachability.CanReach(entrance, cell, PathEndMode.OnCell,
-                TraverseParms.For(TraverseMode.PassDoors, Danger.Deadly)))) return false;
-            return true;
         }
 
         public static List<IntVec3> GetAreaCells(VillageConstructionProject project, Map map, string areaId)
@@ -339,16 +309,33 @@ namespace RimHistory.Core.DynamicPopulation
         public static bool IsActivityCell(Map map, VillageConstructionProject project, IntVec3 cell)
         {
             if (map == null || project == null || !cell.InBounds(map)) return false;
-            EasternZhouLocalTerrainLayoutWorldComponent layouts = Find.World?.GetComponent<EasternZhouLocalTerrainLayoutWorldComponent>();
-            string markerId = DefDatabase<HistoricalBuildingPlanDef>.GetNamedSilentFail(project.BlueprintDefName)?.activityAreaMarkerId;
+            HistoricalBuildingPlanDef blueprint = project.BlueprintDefName.NullOrEmpty()
+                ? null : DefDatabase<HistoricalBuildingPlanDef>.GetNamedSilentFail(project.BlueprintDefName);
+            string markerId = blueprint?.activityAreaMarkerId;
             if (markerId.NullOrEmpty()) markerId = "zw_village_activity_area";
-            List<IntVec3> cells = layouts?.GetZoneCells(map, markerId);
-            if (cells != null && cells.Count > 0) return cells.Contains(cell);
-            if (warnedMissingActivityMarker.Add((int)map.Tile))
-                Log.Warning("[RimHistory][VCS] Village activity Marker '" + markerId + "' is missing on tile "
-                    + map.Tile + "; temporarily using zw_village_housing_area. No whole-map fallback is used.");
-            cells = layouts?.GetZoneCells(map, "zw_village_housing_area");
-            return cells?.Contains(cell) == true;
+            ActivityCellCache cache = activityCellCaches.GetValue(map, _ => new ActivityCellCache());
+            if (!cache.Initialized || !ReferenceEquals(cache.Project, project) || cache.MarkerId != markerId
+                || cache.Width != map.Size.x || cache.Height != map.Size.z)
+            {
+                cache.Project = project;
+                cache.MarkerId = markerId;
+                cache.Width = map.Size.x;
+                cache.Height = map.Size.z;
+                cache.Cells.Clear();
+                EasternZhouLocalTerrainLayoutWorldComponent layouts = Find.World?.GetComponent<EasternZhouLocalTerrainLayoutWorldComponent>();
+                List<IntVec3> source = layouts?.GetZoneCells(map, markerId);
+                if (source != null && source.Count > 0) cache.Cells.UnionWith(source);
+                else
+                {
+                    if (warnedMissingActivityMarker.Add((int)map.Tile))
+                        Log.Warning("[RimHistory][VCS] Village activity Marker '" + markerId + "' is missing on tile "
+                            + map.Tile + "; temporarily using zw_village_housing_area. No whole-map fallback is used.");
+                    source = layouts?.GetZoneCells(map, "zw_village_housing_area");
+                    if (source != null) cache.Cells.UnionWith(source);
+                }
+                cache.Initialized = true;
+            }
+            return cache.Cells.Contains(cell);
         }
     }
 }

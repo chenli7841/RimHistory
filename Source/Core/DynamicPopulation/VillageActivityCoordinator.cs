@@ -72,13 +72,18 @@ namespace RimHistory.Core.DynamicPopulation
             HashSet<IntVec3> reservedRegion, int capacity, int typeCode, CivilianActivity activity, int duration)
         {
             if (cells.Count(reservedCells.Contains) >= capacity) return null;
-            IntVec3? target = cells.Where(cell => !reservedCells.Contains(cell) && !reservedRegion.Contains(cell)
+            IEnumerable<IntVec3> candidates = cells.Where(cell => !reservedCells.Contains(cell) && !reservedRegion.Contains(cell)
+                    && cell.InBounds(pawn.Map) && cell.Standable(pawn.Map)
                     && SettlementRegionService.IsProtectedCell(pawn.Map, cell) && !IsDoorApproach(pawn.Map, cell)
                     && !pawn.Map.thingGrid.ThingsListAtFast(cell).Any(thing => thing.def == ThingDefOf.Fire)
-                    && pawn.CanReserve(cell) && CivilianLife.SafeToUse(pawn, cell))
-                .OrderBy(cell => cell.DistanceToSquared(pawn.Position)).Cast<IntVec3?>().FirstOrDefault();
-            if (!target.HasValue) return null;
-            Job job = JobMaker.MakeJob(DefDatabase<JobDef>.GetNamed("HRW_CivilianActivity"), target.Value);
+                    && CivilianLife.DangerAt(pawn.Map, cell) != CivilianDanger.Emergency
+                    && pawn.CanReserve(cell))
+                .OrderBy(cell => cell.DistanceToSquared(pawn.Position));
+            IntVec3 target = IntVec3.Invalid;
+            foreach (IntVec3 candidate in candidates)
+                if (pawn.CanReach(candidate, PathEndMode.OnCell, Danger.Some)) { target = candidate; break; }
+            if (!target.IsValid) return null;
+            Job job = JobMaker.MakeJob(DefDatabase<JobDef>.GetNamed("HRW_CivilianActivity"), target);
             job.count = (int)activity;
             job.expiryInterval = duration + 1800;
             job.countQueue = new List<int> { System.Math.Max(60, duration), typeCode };

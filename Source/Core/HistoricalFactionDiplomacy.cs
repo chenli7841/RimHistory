@@ -15,8 +15,9 @@ namespace RimHistory.Core
         private static long lastEnforceTick = -1;
         private static readonly HashSet<string> EnforcedRelationKeys = new HashSet<string>();
 
-        private static Faction PlayerFaction() => Find.World?.factionManager?.AllFactionsListForReading?
-            .FirstOrDefault(faction => faction?.def?.defName == "PlayerColony");
+        private static Faction PlayerFaction() => Faction.OfPlayer
+            ?? Find.World?.factionManager?.AllFactionsListForReading?
+                .FirstOrDefault(faction => faction?.def?.defName == "PlayerColony");
 
         public static bool IsPlayerHistoricalPair(Faction first, Faction second)
         {
@@ -31,6 +32,18 @@ namespace RimHistory.Core
             long now = Find.TickManager?.TicksAbs ?? -1;
             if (now < 0 || (lastEnforceTick >= 0 && now - lastEnforceTick < EnforceInterval)) return;
             lastEnforceTick = now;
+            EnforceAllPlayerRelations();
+        }
+
+        /// <summary>Applies the peaceful player-to-historical-faction baseline immediately before a historical scene.</summary>
+        public static void EnforceNow()
+        {
+            lastEnforceTick = Find.TickManager?.TicksAbs ?? lastEnforceTick;
+            EnforceAllPlayerRelations();
+        }
+
+        private static void EnforceAllPlayerRelations()
+        {
             Faction player = PlayerFaction();
             IEnumerable<Faction> factions = Find.FactionManager?.AllFactionsListForReading;
             if (player == null || factions == null) return;
@@ -93,6 +106,28 @@ namespace RimHistory.Core
                 Faction other = __args?.OfType<Faction>().FirstOrDefault();
                 if (__result is FactionRelation relation && IsPlayerHistoricalPair(__instance, other))
                     relation.kind = FactionRelationKind.Neutral;
+            }
+        }
+
+        [HarmonyPatch(typeof(GenHostility), "HostileTo", new[] { typeof(Thing), typeof(Faction) })]
+        private static class HistoricalThingHostilityQueryPatch
+        {
+            private static bool Prefix(Thing t, Faction fac, ref bool __result)
+            {
+                if (t == null || !IsPlayerHistoricalPair(t.Faction, fac)) return true;
+                __result = false;
+                return false;
+            }
+        }
+
+        [HarmonyPatch(typeof(GenHostility), "HostileTo", new[] { typeof(Thing), typeof(Thing) })]
+        private static class HistoricalThingPairHostilityQueryPatch
+        {
+            private static bool Prefix(Thing a, Thing b, ref bool __result)
+            {
+                if (a == null || b == null || !IsPlayerHistoricalPair(a.Faction, b.Faction)) return true;
+                __result = false;
+                return false;
             }
         }
 

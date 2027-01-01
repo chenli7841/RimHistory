@@ -320,9 +320,37 @@ namespace RimHistory.Core.DynamicPopulation
             VillageConstructionProject project = VillageConstructionService.GetProject(map);
             CivilianDanger danger = DangerAt(map, pawn.Position);
             if (danger == CivilianDanger.Emergency) MarkEmergency(pawn);
-            if (danger == CivilianDanger.Emergency
-                || (settings?.EnableCivilianDangerResponse != false && now < resident.DangerRecoveryUntil))
+            if (danger == CivilianDanger.Emergency)
+            {
+                // A threat near the pawn should not keep them standing beside a bed
+                // all night when their assigned sleeping slot is itself safe.
+                if (Schedule != null)
+                {
+                    EnsureScheduleOffsets(resident, Schedule);
+                    if (GetPhase(GenLocalDate.HourFloat(map), resident, Schedule) == VillageLifePhase.NightSleep)
+                    {
+                        Job safeBedSleep = AtSafeAssignedBed(pawn, resident);
+                        if (safeBedSleep != null) return safeBedSleep;
+                    }
+                }
                 return Shelter(pawn, resident);
+            }
+            if (settings?.EnableCivilianDangerResponse != false && now < resident.DangerRecoveryUntil)
+            {
+                CivilianScheduleDef recoverySchedule = Schedule;
+                if (recoverySchedule != null)
+                {
+                    EnsureScheduleOffsets(resident, recoverySchedule);
+                    if (GetPhase(GenLocalDate.HourFloat(map), resident, recoverySchedule) == VillageLifePhase.NightSleep)
+                    {
+                        // Keep the short post-threat recovery behavior during the day, but
+                        // do not strand safe residents standing beside their beds overnight.
+                        Job bedSleep = AtSafeAssignedBed(pawn, resident);
+                        if (bedSleep != null) return bedSleep;
+                    }
+                }
+                return Shelter(pawn, resident);
+            }
 
             if (HealthAIUtility.ShouldSeekMedicalRest(pawn)) return AtBed(pawn, CivilianActivity.SickRest, 1200);
             if (resident.CivilianDiseaseDefName != null) return AtBed(pawn, CivilianActivity.SickRest, 1200);
@@ -341,6 +369,14 @@ namespace RimHistory.Core.DynamicPopulation
             VillageLifeWeatherState weather = GetWeatherState(pawn, schedule);
             if (weather == VillageLifeWeatherState.SeekIndoorShelter || weather == VillageLifeWeatherState.Emergency)
             {
+                // Nighttime shelter should use the resident's assigned bed when it is
+                // available. Otherwise the weather branch repeatedly assigns a standing
+                // shelter cell beside the bed and prevents the normal night-sleep branch.
+                if (phase == VillageLifePhase.NightSleep)
+                {
+                    Job bedSleep = AtSafeAssignedBed(pawn, resident);
+                    if (bedSleep != null) return bedSleep;
+                }
                 Job shelter = AtSafeIndoorCell(pawn, resident, CivilianActivity.Sheltering, 360);
                 if (shelter != null)
                 {
@@ -521,6 +557,36 @@ namespace RimHistory.Core.DynamicPopulation
             return state == VillageLifeWeatherState.SeekIndoorShelter || state == VillageLifeWeatherState.Emergency;
         }
 
+        internal static string BedScanDiagnostic(Pawn pawn, CivilianResidentRecord resident)
+        {
+            if (pawn?.Map == null || resident == null) return "decision=<unavailable>";
+            int now = Find.TickManager?.TicksGame ?? 0;
+            CivilianScheduleDef schedule = Schedule;
+            string phase = schedule == null ? "<no-schedule>"
+                : GetPhase(GenLocalDate.HourFloat(pawn.Map), resident, schedule).ToString();
+            string weather = schedule == null ? "<no-schedule>" : GetWeatherState(pawn, schedule).ToString();
+            SettlementFacilityRecord facility = CivilianResidentGenerator.GetAssignedBed(pawn);
+            string bedDanger = "<no-bed>";
+            if (facility != null && facility.CellIndex >= 0 && facility.CellIndex < pawn.Map.cellIndices.NumGridCells)
+            {
+                IntVec3 origin = pawn.Map.cellIndices.IndexToCell(facility.CellIndex);
+                Building_Bed bed = origin.GetEdifice(pawn.Map) as Building_Bed;
+                int slot = bed == null || bed.SleepingSlotsCount <= 0 ? -1
+                    : Math.Max(0, Math.Min(resident.SleepingSlotIndex, bed.SleepingSlotsCount - 1));
+                if (bed != null && slot >= 0)
+                {
+                    IntVec3 cell = bed.GetSleepingSlotPos(slot);
+                    bedDanger = DangerAt(pawn.Map, cell).ToString()
+                        + (cell.InBounds(pawn.Map) && pawn.Map.roofGrid.Roofed(cell) ? ",roofed" : ",unroofed");
+                }
+            }
+            return "localHour=" + GenLocalDate.HourFloat(pawn.Map).ToString("0.00")
+                + ",phase=" + phase + ",dangerAtPawn=" + DangerAt(pawn.Map, pawn.Position)
+                + ",dangerAtBed=" + bedDanger + ",weather=" + weather
+                + ",dangerRecoveryRemaining=" + Math.Max(0, resident.DangerRecoveryUntil - now)
+                + ",weatherShelterRemaining=" + Math.Max(0, resident.WeatherShelterUntilTick - now);
+        }
+
         private static VillageResidentActivityState CurrentActivityState(Pawn pawn, CivilianResidentRecord resident)
         {
             if (resident?.ArrivalInProgress == true) return VillageResidentActivityState.Arriving;
@@ -552,7 +618,7 @@ namespace RimHistory.Core.DynamicPopulation
             return VillageResidentActivityState.Idle;
         }
 
-        private static VillageLifeWeatherState GetWeatherState(Pawn pawn, CivilianScheduleDef schedule)
+        internal static VillageLifeWeatherState GetWeatherState(Pawn pawn, CivilianScheduleDef schedule)
         {
             if (RimHistoryMod.CurrentSettings?.EnableCivilianWeatherBehavior == false || pawn?.Map == null)
                 return VillageLifeWeatherState.Clear;
@@ -605,11 +671,13 @@ namespace RimHistory.Core.DynamicPopulation
                 MapComponent_ProtectedSettlement component = pawn.Map.GetComponent<MapComponent_ProtectedSettlement>();
                 cells = component?.ProtectedArea?.Bounds.Cells.ToList() ?? cells;
             }
-            IntVec3? target = cells.Where(cell => cell.InBounds(pawn.Map) && cell.Standable(pawn.Map)
+            IEnumerable<IntVec3> candidates = cells.Where(cell => cell.InBounds(pawn.Map) && cell.Standable(pawn.Map)
                     && IsInsideActivityArea(pawn, project, cell) && IsTemperatureSafe(pawn, cell)
-                    && SafeToUse(pawn, cell) && pawn.CanReserve(cell))
-                .OrderBy(cell => cell.DistanceToSquared(pawn.Position)).Cast<IntVec3?>().FirstOrDefault();
-            return target.HasValue ? Make(activity, target.Value, duration) : null;
+                    && DangerAt(pawn.Map, cell) != CivilianDanger.Emergency && pawn.CanReserve(cell))
+                .OrderBy(cell => cell.DistanceToSquared(pawn.Position));
+            foreach (IntVec3 candidate in candidates)
+                if (pawn.CanReach(candidate, PathEndMode.OnCell, Danger.Some)) return Make(activity, candidate, duration);
+            return null;
         }
 
         private static Job AtSafeIndoorCell(Pawn pawn, CivilianResidentRecord resident, CivilianActivity activity, int duration)
@@ -621,12 +689,14 @@ namespace RimHistory.Core.DynamicPopulation
             HashSet<IntVec3> hall = project == null ? new HashSet<IntVec3>()
                 : new HashSet<IntVec3>(HistoricalVillageBlueprintService.GetAreas(project, pawn.Map, "CommunalHall"));
             VillageLifePhase phase = CurrentPhase(pawn, resident);
-            IntVec3? target = home.Concat(otherHomes).Concat(hall).Distinct().Where(cell => IsSafeIndoorCell(pawn, project, cell)
-                    && pawn.CanReach(cell, PathEndMode.OnCell, Danger.Some) && pawn.CanReserve(cell))
+            IEnumerable<IntVec3> candidates = home.Concat(otherHomes).Concat(hall).Distinct()
+                .Where(cell => IsSafeIndoorCell(pawn, project, cell) && pawn.CanReserve(cell))
                 .OrderBy(cell => phase == VillageLifePhase.EveningGathering ? (hall.Contains(cell) ? 0 : 1)
                     : (home.Contains(cell) ? 0 : otherHomes.Contains(cell) ? 1 : 2))
-                .ThenBy(cell => cell.DistanceToSquared(pawn.Position)).Cast<IntVec3?>().FirstOrDefault();
-            return target.HasValue ? Make(activity, target.Value, duration) : null;
+                .ThenBy(cell => cell.DistanceToSquared(pawn.Position));
+            foreach (IntVec3 candidate in candidates)
+                if (pawn.CanReach(candidate, PathEndMode.OnCell, Danger.Some)) return Make(activity, candidate, duration);
+            return null;
         }
 
         private static bool IsSafeIndoorCell(Pawn pawn, VillageConstructionProject project, IntVec3 cell)
@@ -706,6 +776,26 @@ namespace RimHistory.Core.DynamicPopulation
                 ?? Make(activity == CivilianActivity.Sleeping ? CivilianActivity.Resting : activity, pawn.Position, duration);
         }
 
+        private static Job AtSafeAssignedBed(Pawn pawn, CivilianResidentRecord resident)
+        {
+            if (pawn?.Map == null || resident == null) return null;
+            SettlementFacilityRecord facility = CivilianResidentGenerator.GetAssignedBed(pawn);
+            if (facility == null || facility.CellIndex < 0 || facility.CellIndex >= pawn.Map.cellIndices.NumGridCells)
+                return null;
+            IntVec3 origin = pawn.Map.cellIndices.IndexToCell(facility.CellIndex);
+            Building_Bed bed = origin.GetEdifice(pawn.Map) as Building_Bed;
+            if (bed == null || bed.Destroyed || !bed.Spawned || bed.Map != pawn.Map
+                || !bed.OwnersForReading.Contains(pawn)) return null;
+            int slot = Math.Max(0, Math.Min(resident.SleepingSlotIndex, bed.SleepingSlotsCount - 1));
+            if (bed.SleepingSlotsCount <= 0 || slot >= bed.SleepingSlotsCount) return null;
+            IntVec3 sleepingCell = bed.GetSleepingSlotPos(slot);
+            if (!sleepingCell.InBounds(pawn.Map) || !pawn.Map.roofGrid.Roofed(sleepingCell)
+                || DangerAt(pawn.Map, sleepingCell) == CivilianDanger.Emergency
+                || pawn.Map.thingGrid.ThingsListAtFast(sleepingCell).Any(thing => thing.def == ThingDefOf.Fire))
+                return null;
+            return JobMaker.MakeJob(JobDefOf.LayDown, bed);
+        }
+
         private static Job AtFacility(Pawn pawn, CivilianActivity activity, SettlementFacilityType type, int duration)
         {
             foreach (var facility in SettlementFacilityRegistry.GetFacilities(pawn.Map, type)
@@ -731,6 +821,17 @@ namespace RimHistory.Core.DynamicPopulation
                         && CivilianResidentIdentity.TryGetResidentRecord(pawn, out CivilianResidentRecord resident)
                         && resident.BedFacilityId == facility.FacilityId));
                 if (thing == null) return null;
+            }
+            if (thing is Building_Bed assignedBed
+                && (activity == CivilianActivity.Sleeping || activity == CivilianActivity.SickRest))
+            {
+                if (assignedBed.Destroyed || !assignedBed.Spawned || assignedBed.Map != map) return null;
+
+                // Use RimWorld's own LayDown driver for bed sleep. The custom civilian
+                // activity toil teleported the pawn onto a sleeping cell and only changed
+                // posture, which skipped the vanilla bed-slot selection and lying animation.
+                // Let the vanilla driver evaluate reachability and choose the correct slot.
+                return JobMaker.MakeJob(JobDefOf.LayDown, assignedBed);
             }
             if (thing is Building_Bed bed && (activity == CivilianActivity.Sleeping || activity == CivilianActivity.SickRest))
             {
@@ -900,7 +1001,11 @@ namespace RimHistory.Core.DynamicPopulation
             }
             if (record.ArrivalInProgress) return true;
             __0 = null;
-            __result = new ThinkResult(CivilianLife.Choose(___pawn, record), null);
+            long choiceStartedAt = VillagePerformanceDiagnostics.Begin();
+            Job selectedJob = CivilianLife.Choose(___pawn, record);
+            VillagePerformanceDiagnostics.Report("CivilianLife.Choose", ___pawn.Map, choiceStartedAt,
+                "pawn=" + ___pawn.LabelShort + ", job=" + (selectedJob?.def?.defName ?? "<none>"));
+            __result = new ThinkResult(selectedJob, null);
             return false;
         }
     }
@@ -914,6 +1019,21 @@ namespace RimHistory.Core.DynamicPopulation
                 || !CivilianResidentIdentity.TryGetResidentRecord(___pawn, out CivilianResidentRecord resident)) return;
             VillageFoodSupplyService.SuspendForHistoricalControl(___pawn, resident);
             if (HistoricalCeremonySeatingService.IsControlled(___pawn) || HistoricalCinematicManager.IsControlled(___pawn)) return;
+            Job currentJob = ___pawn.CurJob;
+            if (currentJob.GetCachedDriver(___pawn) is JobDriver_CivilianActivity
+                && (currentJob.count == (int)CivilianActivity.Sleeping
+                    || currentJob.count == (int)CivilianActivity.SickRest)
+                && CivilianResidentGenerator.GetAssignedBed(___pawn) is SettlementFacilityRecord assignedBed
+                && assignedBed.CellIndex >= 0 && assignedBed.CellIndex < ___pawn.Map.cellIndices.NumGridCells
+                && ___pawn.Map.cellIndices.IndexToCell(assignedBed.CellIndex).GetEdifice(___pawn.Map) is Building_Bed currentBed
+                && currentBed.Spawned && !currentBed.Destroyed && currentBed.Map == ___pawn.Map)
+            {
+                // Upgrade any saved or fallback custom bed-rest job to the vanilla LayDown
+                // driver. Some old civilian sleep jobs target an indoor cell and have no
+                // targetB bed, so requiring targetB here leaves them in the old animation.
+                __instance.EndCurrentJob(JobCondition.InterruptForced);
+                return;
+            }
             if (___pawn.CurJob?.GetCachedDriver(___pawn) is JobDriver_CivilianActivity
                 && ___pawn.CurJob.count == (int)CivilianActivity.Eating)
             {

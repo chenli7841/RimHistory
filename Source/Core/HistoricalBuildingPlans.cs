@@ -5,6 +5,7 @@ using HarmonyLib;
 using LudeonTK;
 using RimWorld;
 using RimWorld.Planet;
+using RimHistory.Core.DynamicPopulation;
 using UnityEngine;
 using Verse;
 
@@ -425,6 +426,8 @@ namespace RimHistory.Core
         public int completedTick = -1;
         public bool hasEverCompleted;
         public bool currentlyMeetsRequirements;
+        public int lastVillageIntegrityCheckTick = -1;
+        public bool villageRoofPlanCleanupComplete;
         public bool completionEventSent;
         public bool debugInstance;
         public bool requirePlayerOwnership = true;
@@ -443,6 +446,8 @@ namespace RimHistory.Core
             Scribe_Values.Look(ref state, "state", HistoricalBuildingPlanState.Available); Scribe_Values.Look(ref createdTick, "createdTick", -1);
             Scribe_Values.Look(ref completedTick, "completedTick", -1); Scribe_Values.Look(ref hasEverCompleted, "hasEverCompleted");
             Scribe_Values.Look(ref currentlyMeetsRequirements, "currentlyMeetsRequirements");
+            Scribe_Values.Look(ref lastVillageIntegrityCheckTick, "lastVillageIntegrityCheckTick", -1);
+            Scribe_Values.Look(ref villageRoofPlanCleanupComplete, "villageRoofPlanCleanupComplete", false);
             Scribe_Values.Look(ref completionEventSent, "completionEventSent"); Scribe_Values.Look(ref debugInstance, "debugInstance");
             Scribe_Values.Look(ref requirePlayerOwnership, "requirePlayerOwnership", true);
             Scribe_Values.Look(ref planVersion, "planVersion"); Scribe_Values.Look(ref markerThingId, "markerThingId");
@@ -493,6 +498,17 @@ namespace RimHistory.Core
 
     public static class HistoricalBuildingPlanService
     {
+        private static Map placementPreviewMap;
+        private static HistoricalBuildingPlanInstance placementPreviewInstance;
+        private static HistoricalBuildingPlanDef placementPreviewPlan;
+        private static Rot4 placementPreviewRotation = Rot4.North;
+        private static List<IntVec3> placementPreviewCells = new List<IntVec3>();
+        private static List<IntVec3> placementPreviewStructureCells = new List<IntVec3>();
+        private static IntVec3 placementPreviewCenter = IntVec3.Invalid;
+        private static Rot4 placementPreviewBuiltRotation = Rot4.Invalid;
+        private static bool placementPreviewReported;
+        private static Mesh placementPreviewFootprintMesh;
+        private static Mesh placementPreviewStructureMesh;
         private static readonly string[] FloorCycleDefNames =
         {
             "MetalTile",
@@ -506,6 +522,162 @@ namespace RimHistory.Core
 
         public static event Action<HistoricalBuildingPlanInstance> OnHistoricalBuildingPlanCompleted;
         public static event Action<HistoricalBuildingPlanInstance, bool> OnHistoricalBuildingPlanIntegrityChanged;
+
+        private static void BeginPlacementPreview(Map map, HistoricalBuildingPlanInstance instance,
+            HistoricalBuildingPlanDef plan, Rot4 rotation)
+        {
+            placementPreviewMap = map;
+            placementPreviewInstance = instance;
+            placementPreviewPlan = plan;
+            placementPreviewRotation = rotation;
+            placementPreviewCenter = IntVec3.Invalid;
+            placementPreviewBuiltRotation = Rot4.Invalid;
+            placementPreviewReported = false;
+            placementPreviewCells.Clear();
+            placementPreviewStructureCells.Clear();
+            DestroyPlacementPreviewMeshes();
+        }
+
+        private static void UpdatePlacementPreviewRotation(Rot4 rotation)
+        {
+            placementPreviewRotation = rotation;
+            placementPreviewCenter = IntVec3.Invalid;
+        }
+
+        private static void ClearPlacementPreview()
+        {
+            placementPreviewMap = null;
+            placementPreviewInstance = null;
+            placementPreviewPlan = null;
+            placementPreviewCenter = IntVec3.Invalid;
+            placementPreviewBuiltRotation = Rot4.Invalid;
+            placementPreviewReported = false;
+            placementPreviewCells.Clear();
+            placementPreviewStructureCells.Clear();
+            DestroyPlacementPreviewMeshes();
+        }
+
+        private static void DestroyPlacementPreviewMeshes()
+        {
+            if (placementPreviewFootprintMesh != null) UnityEngine.Object.Destroy(placementPreviewFootprintMesh);
+            if (placementPreviewStructureMesh != null) UnityEngine.Object.Destroy(placementPreviewStructureMesh);
+            placementPreviewFootprintMesh = null;
+            placementPreviewStructureMesh = null;
+        }
+
+        public static void DrawPlacementPreviewOutline(Map map)
+        {
+            if (placementPreviewMap == null || placementPreviewMap != map) return;
+            if (Find.Targeter?.IsTargeting != true)
+            {
+                ClearPlacementPreview();
+                return;
+            }
+            if (placementPreviewInstance == null || placementPreviewPlan == null) return;
+            IntVec3 center = UI.MouseCell();
+            if (!center.InBounds(map)) return;
+            if (center != placementPreviewCenter || placementPreviewRotation != placementPreviewBuiltRotation)
+            {
+                placementPreviewCells.Clear();
+                placementPreviewStructureCells.Clear();
+                for (int z = 0; z < placementPreviewPlan.height; z++)
+                    for (int x = 0; x < placementPreviewPlan.width; x++)
+                    {
+                        int localX = x - (placementPreviewPlan.width - 1) / 2;
+                        int localZ = z - (placementPreviewPlan.height - 1) / 2;
+                        IntVec3 cell = center + RotateOffset(localX, localZ, placementPreviewRotation);
+                        if (cell.InBounds(map)) placementPreviewCells.Add(cell);
+                    }
+                foreach (HistoricalBuildingPlanEntrySnapshot entry in placementPreviewInstance.layout
+                    .Where(item => item != null && !item.thingDefName.NullOrEmpty()))
+                {
+                    ThingDef thingDef = DefDatabase<ThingDef>.GetNamedSilentFail(entry.thingDefName);
+                    if (thingDef == null) continue;
+                    IntVec3 entryCenter = center + RotateOffset(entry.x, entry.z, placementPreviewRotation);
+                    Rot4 entryRotation = RotateEntry(entry.rotation, placementPreviewRotation);
+                    IntVec2 size = entryRotation.IsHorizontal
+                        ? new IntVec2(thingDef.size.z, thingDef.size.x) : thingDef.size;
+                    IntVec3 min = entryCenter - new IntVec3(size.x / 2, 0, size.z / 2);
+                    for (int dx = 0; dx < size.x; dx++)
+                        for (int dz = 0; dz < size.z; dz++)
+                        {
+                            IntVec3 cell = min + new IntVec3(dx, 0, dz);
+                            if (cell.InBounds(map)) placementPreviewStructureCells.Add(cell);
+                        }
+                }
+                placementPreviewCenter = center;
+                placementPreviewBuiltRotation = placementPreviewRotation;
+                DestroyPlacementPreviewMeshes();
+                placementPreviewFootprintMesh = BuildPlacementPreviewBorderMesh(placementPreviewCells,
+                    new Color32(255, 225, 0, 255), 0.13f);
+                placementPreviewStructureMesh = BuildPlacementPreviewBorderMesh(placementPreviewStructureCells,
+                    new Color32(0, 255, 244, 255), 0.11f);
+                if (!placementPreviewReported)
+                {
+                    placementPreviewReported = true;
+                    Log.Message("[RimHistory][BlueprintPreview] plan=" + placementPreviewInstance.planDefName
+                        + ", map=" + map.uniqueID + ", center=" + center + ", rotation=" + placementPreviewRotation
+                        + ", footprintCells=" + placementPreviewCells.Count
+                        + ", structureCells=" + placementPreviewStructureCells.Count);
+                }
+            }
+            Material material = WorldMaterials.VertexColorTransparent;
+            if (placementPreviewFootprintMesh != null)
+                Graphics.DrawMesh(placementPreviewFootprintMesh, Matrix4x4.identity, material, 0);
+            if (placementPreviewStructureMesh != null)
+                Graphics.DrawMesh(placementPreviewStructureMesh, Matrix4x4.identity, material, 0);
+        }
+
+        private static Mesh BuildPlacementPreviewBorderMesh(List<IntVec3> cells, Color32 color, float width)
+        {
+            if (cells == null || cells.Count == 0) return null;
+            HashSet<IntVec3> set = new HashSet<IntVec3>(cells);
+            List<Vector3> vertices = new List<Vector3>(cells.Count * 8);
+            List<Color32> colors = new List<Color32>(cells.Count * 8);
+            List<int> triangles = new List<int>(cells.Count * 12);
+            float y = AltitudeLayer.MetaOverlays.AltitudeFor() + 0.08f;
+            foreach (IntVec3 cell in set)
+            {
+                float left = cell.x;
+                float right = cell.x + 1f;
+                float bottom = cell.z;
+                float top = cell.z + 1f;
+                if (!set.Contains(new IntVec3(cell.x - 1, 0, cell.z)))
+                    AddPlacementPreviewQuad(vertices, colors, triangles,
+                        new Vector3(left, y, bottom), new Vector3(left, y, top),
+                        new Vector3(left + width, y, top), new Vector3(left + width, y, bottom), color);
+                if (!set.Contains(new IntVec3(cell.x + 1, 0, cell.z)))
+                    AddPlacementPreviewQuad(vertices, colors, triangles,
+                        new Vector3(right - width, y, bottom), new Vector3(right - width, y, top),
+                        new Vector3(right, y, top), new Vector3(right, y, bottom), color);
+                if (!set.Contains(new IntVec3(cell.x, 0, cell.z - 1)))
+                    AddPlacementPreviewQuad(vertices, colors, triangles,
+                        new Vector3(left, y, bottom), new Vector3(left, y, bottom + width),
+                        new Vector3(right, y, bottom + width), new Vector3(right, y, bottom), color);
+                if (!set.Contains(new IntVec3(cell.x, 0, cell.z + 1)))
+                    AddPlacementPreviewQuad(vertices, colors, triangles,
+                        new Vector3(left, y, top - width), new Vector3(left, y, top),
+                        new Vector3(right, y, top), new Vector3(right, y, top - width), color);
+            }
+            if (vertices.Count == 0) return null;
+            Mesh mesh = new Mesh { name = "RimHistory Blueprint placement outline" };
+            mesh.SetVertices(vertices);
+            mesh.SetColors(colors);
+            mesh.SetTriangles(triangles, 0, true);
+            mesh.RecalculateNormals();
+            mesh.UploadMeshData(false);
+            return mesh;
+        }
+
+        private static void AddPlacementPreviewQuad(List<Vector3> vertices, List<Color32> colors,
+            List<int> triangles, Vector3 a, Vector3 b, Vector3 c, Vector3 d, Color32 color)
+        {
+            int index = vertices.Count;
+            vertices.Add(a); vertices.Add(b); vertices.Add(c); vertices.Add(d);
+            colors.Add(color); colors.Add(color); colors.Add(color); colors.Add(color);
+            triangles.Add(index); triangles.Add(index + 1); triangles.Add(index + 2);
+            triangles.Add(index); triangles.Add(index + 2); triangles.Add(index + 3);
+        }
 
         public static HistoricalBuildingPlanInstance CreatePlan(HistoricalBuildingPlanDef def, Map map, string sourceTaskId = null,
             string sourceHistoricalEventId = null, bool debugInstance = false)
@@ -614,6 +786,7 @@ namespace RimHistory.Core
             if (zoneOverlay != null && placementPlan != null)
                 zoneOverlay.FocusMarkersUntilTargetingEnds(new[] { placementPlan.requiredMarkerId, placementPlan.advisoryMarkerId });
             TargetingParameters targeting = TargetingParameters.ForCell();
+            BeginPlacementPreview(map, instance, placementPlan, rotation);
             Find.Targeter.BeginTargeting(targeting,
                 target => Place(instance, map, target.Cell, rotation, terrainOverrideName, requiredMarkerCells),
                 null,
@@ -641,6 +814,7 @@ namespace RimHistory.Core
                             {
                                 rotation.Rotate(RotationDirection.Clockwise);
                                 preview = BuildSketch(instance, rotation, terrainOverrideName);
+                                UpdatePlacementPreviewRotation(rotation);
                                 Messages.Message("蓝图朝向：" + RotationLabel(rotation) + "（松开 R 后可再次旋转）", MessageTypeDefOf.NeutralEvent, false);
                             }
                         }
@@ -674,6 +848,7 @@ namespace RimHistory.Core
                     MessageTypeDefOf.NeutralEvent, false);
             else
             {
+                ClearPlacementPreview();
                 Log.Error("[RimHistory] Building-plan Targeter.BeginTargeting returned without an active targeter. plan="
                     + instance.planDefName + ", map=" + map.uniqueID + ", targeter=" + (Find.Targeter == null ? "null" : Find.Targeter.GetType().FullName));
                 Messages.Message("游戏没有启动地图瞄准模式。蓝图内容已准备好，请查看开发者日志。", MessageTypeDefOf.RejectInput, false);
@@ -731,6 +906,11 @@ namespace RimHistory.Core
 
         private static void ScheduleRoofPlans(HistoricalBuildingPlanInstance instance, HistoricalBuildingPlanDef plan, Map map, IntVec3 center, Rot4 rotation)
         {
+            if (plan?.isVillageBlueprint == true)
+            {
+                DisableVillageRoofPlanning(instance, map);
+                return;
+            }
             if (instance == null || plan?.roofPatches == null || map == null) return;
             instance.requiredRoofCells = new List<IntVec3>();
             instance.pendingRoofCells = new List<IntVec3>();
@@ -757,6 +937,24 @@ namespace RimHistory.Core
                 }
             }
             TryApplyPendingRoofPlans(instance, map);
+        }
+
+        private static void DisableVillageRoofPlanning(HistoricalBuildingPlanInstance instance, Map map)
+        {
+            if (instance == null || map == null) return;
+            if (!instance.villageRoofPlanCleanupComplete)
+            {
+                Area_BuildRoof buildRoofArea = map.areaManager?.BuildRoof;
+                if (buildRoofArea != null)
+                {
+                    foreach (IntVec3 cell in (instance.requiredRoofCells ?? new List<IntVec3>())
+                        .Concat(instance.pendingRoofCells ?? new List<IntVec3>()).Distinct())
+                        if (cell.InBounds(map) && map.roofGrid.RoofAt(cell) == null) buildRoofArea[cell] = false;
+                }
+                instance.villageRoofPlanCleanupComplete = true;
+            }
+            instance.requiredRoofCells?.Clear();
+            instance.pendingRoofCells?.Clear();
         }
 
         private static void TryApplyPendingRoofPlans(HistoricalBuildingPlanInstance instance, Map map)
@@ -840,7 +1038,9 @@ namespace RimHistory.Core
                 for (int z = 0; z < def.height; z++)
                     for (int x = 0; x < def.width; x++)
                     {
-                        IntVec3 cell = center + RotateOffset(x, z, rotation);
+                        int localX = x - (def.width - 1) / 2;
+                        int localZ = z - (def.height - 1) / 2;
+                        IntVec3 cell = center + RotateOffset(localX, localZ, rotation);
                         if (!cell.InBounds(map) || !requiredMarkerCells.Contains(map.cellIndices.CellToIndex(cell))) return false;
                     }
             }
@@ -886,6 +1086,25 @@ namespace RimHistory.Core
         {
             HistoricalBuildingPlanInstance instance = Get(instanceId);
             return instance != null && RequiredEntriesComplete(instance) && QualityRequirementsMet(instance);
+        }
+
+        public static bool LocateFirstMissingEntry(string instanceId)
+        {
+            HistoricalBuildingPlanInstance instance = Get(instanceId);
+            Map map = MapFor(instance);
+            if (instance == null || map == null) return false;
+            HistoricalBuildingPlanProgress progress = GetProgress(instanceId);
+            string missingId = progress.missingEntries.FirstOrDefault();
+            HistoricalBuildingPlanEntrySnapshot entry = instance.layout?.FirstOrDefault(item => item?.entryId == missingId);
+            if (entry == null) return false;
+            IntVec3 cell = PositionFor(instance, entry);
+            if (!cell.InBounds(map)) return false;
+            if (Find.CurrentMap == map) Find.CameraDriver.JumpToCurrentMapLoc(cell);
+            else CameraJumper.TryJump(new GlobalTargetInfo(cell, map), CameraJumper.MovementMode.Pan);
+            Messages.Message("已定位到首个缺失的蓝图项目：" + entry.entryId + "（"
+                + (!entry.thingDefName.NullOrEmpty() ? entry.thingDefName : entry.terrainDefName) + "）。",
+                MessageTypeDefOf.NeutralEvent, false);
+            return true;
         }
 
         public static HistoricalBuildingPlanProgress GetProgress(string instanceId)
@@ -952,6 +1171,20 @@ namespace RimHistory.Core
                     || instance.state == HistoricalBuildingPlanState.Unavailable) continue;
                 Map map = MapFor(instance);
                 if (map == null) continue;
+                HistoricalBuildingPlanDef plan = instance.planDefName.NullOrEmpty()
+                    ? null : DefDatabase<HistoricalBuildingPlanDef>.GetNamedSilentFail(instance.planDefName);
+                if (plan?.isVillageBlueprint == true)
+                {
+                    DisableVillageRoofPlanning(instance, map);
+                    int now = Find.TickManager?.TicksGame ?? 0;
+                    // Village blueprints are deliberately checked less often than ordinary
+                    // construction events, but a 2,500-tick cache made a completed hall
+                    // appear unfinished for roughly 42 seconds. One check per 600-tick
+                    // world-component pass keeps the status responsive without scanning
+                    // the plan every frame.
+                    if (instance.lastVillageIntegrityCheckTick >= 0 && now - instance.lastVillageIntegrityCheckTick < 600) continue;
+                    instance.lastVillageIntegrityCheckTick = now;
+                }
                 TryApplyPendingRoofPlans(instance, map);
                 MonumentMarker marker = MarkerFor(instance);
                 if (marker == null && !instance.markerThingId.NullOrEmpty())
@@ -959,7 +1192,10 @@ namespace RimHistory.Core
                     instance.state = HistoricalBuildingPlanState.Unavailable;
                     continue;
                 }
+                long integrityStartedAt = VillagePerformanceDiagnostics.Begin();
                 bool complete = RequiredEntriesComplete(instance) && QualityRequirementsMet(instance);
+                VillagePerformanceDiagnostics.Report("HistoricalBuildingPlan.Integrity", map, integrityStartedAt,
+                    "plan=" + instance.planDefName + ", entries=" + (instance.layout?.Count ?? 0));
                 bool wasComplete = instance.currentlyMeetsRequirements;
                 instance.currentlyMeetsRequirements = complete;
                 if (wasComplete != complete) OnHistoricalBuildingPlanIntegrityChanged?.Invoke(instance, complete);
@@ -978,6 +1214,8 @@ namespace RimHistory.Core
                     }
                 }
                 else instance.state = HistoricalBuildingPlanState.UnderConstruction;
+                if (plan?.isVillageBlueprint == true)
+                    HistoricalVillageBlueprintService.RefreshState(map, VillageConstructionService.GetProject(map));
             }
         }
 
@@ -1047,8 +1285,9 @@ namespace RimHistory.Core
             if (!entry.requiredStuffName.NullOrEmpty() && building.Stuff?.defName != entry.requiredStuffName) return false;
             if (entry.materialMode == HistoricalPlanMaterialMode.Allowed && entry.allowedStuffNames.Count > 0
                 && !entry.allowedStuffNames.Contains(building.Stuff?.defName)) return false;
-            Rot4 expectedRotation = RotateEntry(entry.rotation, instance.rotation);
-            if (building.Rotation != expectedRotation) return false;
+            // Completion is based on the expected cell and thing type. Rotation is a
+            // placement preference, and manually rebuilt structures may retain another
+            // valid orientation without being functionally missing from the blueprint.
             if (instance.requirePlayerOwnership && building.Faction != Faction.OfPlayer) return false;
             if (entry.hasMinimumQuality)
             {

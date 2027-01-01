@@ -8,13 +8,10 @@
       <li>
         <id>CeremonyGround</id>
         <title>仪式场地</title>
-        <description>读取仪式区域最近一次周期统计。评价阈值沿用现有即位仪式配置。</description>
+        <description>追踪完整即位礼院蓝图的施工状态；完成蓝图全部必需项目后即记为建成，不检查建筑朝向。</description>
         <displayOrder>10</displayOrder>
         <entries>
-          <li><id>floor_coverage</id><label>人工地板覆盖率</label><metricId>floor_coverage</metricId></li>
-          <li><id>cleanliness</id><label>场地洁净度</label><metricId>cleanliness</metricId></li>
-          <li><id>dirty_cells</id><label>场地问题统计</label><metricId>dirty_cells</metricId></li>
-          <li><id>active_lights</id><label>有效古代照明</label><metricId>active_lights</metricId></li>
+          <li><id>accession_blueprint</id><label>即位场地蓝图</label><metricId>accession_blueprint</metricId></li>
         </entries>
       </li>
       <li>

@@ -81,9 +81,9 @@ namespace RimHistory.Core
             var data = new HistoricalSubQuestDisplayData
             {
                 stableId = "village_housing", title = "安居之所", optional = true,
-                shortDescription = "在指定区域内放置并完成暖居合院标准蓝图，再于四间住宅中提供睡眠位置。主体启用后，村民将按有效容量陆续入住。",
-                background = "郑邑将有一批村民陆续迁入。暖居合院提供四间住宅和公共生活空间，床铺由玩家自行建造。",
-                completionGuide = "请在指定村庄建设区内完成暖居合院蓝图。主体启用后，只有蓝图指定的四间住宅可吸引新村民；全部目标村民实际入住后任务完成。",
+                shortDescription = "完成暖居合院蓝图后，院落范围内可用床位的容量决定村民入住人数。",
+                background = "郑邑将有一批村民陆续迁入。暖居合院建成后，院落范围内的单人床、双人床及豪华双人床会直接提供入住容量。",
+                completionGuide = "先完成暖居合院标准蓝图，再在院落范围内放置可用床铺。住宅房间面积、房间划分、封闭情况及屋顶不再作为入住容量判定条件；村民按院内有效床位数量分批入住。",
                 status = completed ? "已完成" : closed ? "已结束，未全部完成" : project?.VillageState switch
                 {
                     HistoricalVillageConstructionState.Active => available && task.Status == VillageHousingSubQuestStatus.ReceivingVillagers ? "村民正在入住" : "村庄已启用",
@@ -93,7 +93,7 @@ namespace RimHistory.Core
                     _ => available ? "等待放置标准蓝图" : "可选，尚未激活"
                 },
                 completed = completed, closed = closed,
-                progressAvailable = available,
+                progressAvailable = true,
                 availabilityNote = project?.StandardBlueprintRegistered == true
                     ? "村庄身份与建设状态已登记。地图及居民仍依赖原版存档保存，本阶段没有实现抛弃地图后的独立恢复。"
                     : "放置暖居合院前不会创建正式村庄实例。",
@@ -105,36 +105,43 @@ namespace RimHistory.Core
                     : completed || closed ? "暂无完整历史人数记录。" : null
             };
             data.requirements.Add("计划安置村民：" + target + "人。");
-            data.requirements.Add("必须先完成暖居合院标准蓝图的结构、地板、屋顶和基础家具。床铺、食物及燃料库存不属于村庄启用条件。");
-            data.requirements.Add("新入住床位只在标准蓝图指定的四间住宅中计入；大厅及村庄外围自建房不吸引新村民。旧存档居民会保留。");
-            if (definition.requiredRoofCoverage > 0f)
-                data.requirements.Add("屋顶覆盖率至少为 " + Mathf.RoundToInt(definition.requiredRoofCoverage * 100f) + "%。");
-            data.requirements.Add("住宅内须有完整建成、可用且能够抵达的单人床、双人床或豪华双人床。");
-            data.requirements.Add(definition.requireArtificialFloor ? "住宅地面必须铺设人工地板。" : "住宅不要求铺设人工地板。");
-            if (definition.requireTemperatureComfort) data.requirements.Add("住宅温度必须满足现有舒适范围要求。");
+            data.requirements.Add("暖居合院标准蓝图必须完成，之后才会启用村庄并安排新村民入住。");
+            data.requirements.Add("入住容量只按暖居合院占地范围内可用床位计算，不检查房间面积、房间划分、封闭情况或屋顶。");
+            data.requirements.Add("床位必须是完整且未受损的单人床、双人床或豪华双人床，并且不能分配给玩家或其他非本村 Pawn。");
             data.requirements.Add("单人床接纳一名单身成年居民；双人床及豪华双人床各接纳一对成年夫妻，夫妻会建立真实配偶关系并作为完整家庭入住。");
             data.requirements.Add("睡眠点、睡袋、医疗床、囚犯床、动物床及其他未列入白名单的床铺均不计入入住容量。新建床铺优先重新安置已有居民。");
             if (DefDatabase<VillageFoodSupplyDef>.AllDefsListForReading.Any(item => item?.villageId == definition.villageId))
                 data.requirements.Add("额外食物供应属于自愿帮助，不是完成安置的条件；村民也可依靠自备干粮生活。");
+            HistoricalBuildingPlanInstance planInstance = project?.BlueprintInstanceId.NullOrEmpty() == false
+                ? HistoricalBuildingPlanService.Get(project.BlueprintInstanceId) : null;
+            bool blueprintBuilt = planInstance?.currentlyMeetsRequirements == true;
+            data.progress.Add(new HistoricalSubQuestProgressItem
+            {
+                label = "暖居合院已建成",
+                value = blueprintBuilt ? 1 : 0,
+                target = 1
+            });
             if (project?.StandardBlueprintRegistered == true)
             {
                 data.progress.Add(new HistoricalSubQuestProgressItem
                 {
-                    label = "主体建设",
+                    label = "蓝图建造进度",
                     value = project.BlueprintRequiredComplete,
                     target = project.BlueprintRequiredTotal
                 });
                 if (project.VillageState == HistoricalVillageConstructionState.Damaged)
                     data.diagnostics.Add("村庄主体部分受损，现有居民及历史任务记录保留。修复蓝图必需结构后可恢复运行。");
-                else if (project.VillageState == HistoricalVillageConstructionState.UnderConstruction)
-                    data.diagnostics.AddRange((project.BlueprintMissingEntries ?? new List<string>()).Take(4).Select(item => "蓝图尚缺：" + item));
+                if (!blueprintBuilt && project.VillageState != HistoricalVillageConstructionState.Damaged)
+                    data.diagnostics.AddRange((project.BlueprintMissingEntries ?? new List<string>()).Take(6)
+                        .Select(item => "蓝图尚缺：" + DescribeMissingBlueprintEntry(planInstance, item)));
+                if (!blueprintBuilt && (project.BlueprintMissingEntries == null || project.BlueprintMissingEntries.Count == 0))
+                    data.diagnostics.Add("当前完整性检查没有缓存到缺项明细，请稍等下一次检查后再查看。");
             }
             else data.diagnostics.Add("尚未放置暖居合院标准蓝图。预览或取消操作不会登记村庄。");
             if (!available) return data;
 
             data.progress.Add(new HistoricalSubQuestProgressItem { label = "已入住村民", value = task.HousedVillagerCount, target = target });
-            data.progress.Add(new HistoricalSubQuestProgressItem { label = "有效睡眠位置", value = task.TotalValidSleepingSlots, target = target });
-            data.progress.Add(new HistoricalSubQuestProgressItem { label = "有效住宅", value = task.ValidHouseCount, target = 0 });
+            data.progress.Add(new HistoricalSubQuestProgressItem { label = "院内床位（双人床计2）", value = task.TotalValidSleepingSlots, target = target });
             data.progress.Add(new HistoricalSubQuestProgressItem { label = "已抵达村民", value = task.ArrivedVillagerCount, target = target });
             data.progress.Add(new HistoricalSubQuestProgressItem { label = "尚未抵达村民", value = Math.Max(0, target - task.ArrivedVillagerCount), target = 0 });
             data.progress.Add(new HistoricalSubQuestProgressItem { label = "正在前往住宅", value = task.PendingArrivalCount, target = 0 });
@@ -151,15 +158,44 @@ namespace RimHistory.Core
                 .Select(record => record.HouseholdId).Distinct(StringComparer.Ordinal).Count();
             data.progress.Add(new HistoricalSubQuestProgressItem { label = "单身村民", value = singles, target = 0 });
             data.progress.Add(new HistoricalSubQuestProgressItem { label = "夫妻家庭", value = couples, target = 0 });
-            data.diagnostics.AddRange(task.DiagnosticNotes ?? new List<string>());
+            data.diagnostics.AddRange((task.DiagnosticNotes ?? new List<string>())
+                .Where(note => !IsObsoleteRoomRequirementNote(note)));
             if (data.diagnostics.Count == 0 && task.ValidHouseCount <= 0)
-                data.diagnostics.Add("目前没有记录到有效住宅。请检查住宅位置、封闭性、屋顶、室内面积和入口条件。");
+                data.diagnostics.Add("目前没有记录到院落范围内可用的床具。请完成暖居合院蓝图，并检查床型、损坏情况及床位分配。");
             else if (data.diagnostics.Count == 0 && task.TotalValidSleepingSlots < target)
                 data.diagnostics.Add("还需要 " + (target - task.TotalValidSleepingSlots) + " 个有效睡眠位置。");
             else if (data.diagnostics.Count == 0 && task.PendingArrivalCount > 0) data.diagnostics.Add("已有村民正在前往住宅，请等待他们完成入住。");
             else if (data.diagnostics.Count == 0 && task.HousedVillagerCount < target) data.diagnostics.Add("有效睡眠位置已足够，村民会按现有到达间隔陆续出现。");
+            string blueprintStatus = blueprintBuilt ? "已建成"
+                : project?.StandardBlueprintRegistered == true ? "尚未建成" : "尚未放置";
+            data.diagnostics.Insert(0, "暖居合院是否建成：" + blueprintStatus);
+            data.diagnostics.Insert(1, "院内床位（双人床计2）：" + task.TotalValidSleepingSlots + " / " + target);
+            data.diagnostics.Insert(2, "当前可供新村民入住的睡眠位置：" + task.AvailableSleepingSlots);
+            if (task.AvailableSleepingSlots <= 0)
+                data.diagnostics.Insert(3, "目前没有空闲的有效床位，因此暂不会安排新的村民抵达。已入住村民占用的床位不会重复分配。");
             return data;
         }
+
+        private static string DescribeMissingBlueprintEntry(HistoricalBuildingPlanInstance instance, string entryId)
+        {
+            HistoricalBuildingPlanEntrySnapshot entry = instance?.layout?.FirstOrDefault(item => item?.entryId == entryId);
+            if (entry == null) return entryId;
+            string defName = !entry.terrainDefName.NullOrEmpty() ? entry.terrainDefName : entry.thingDefName;
+            return entryId + "（" + (defName.NullOrEmpty() ? "未知项目" : defName)
+                + "，蓝图坐标 " + entry.x + ", " + entry.z + "）";
+        }
+
+        private static bool IsObsoleteRoomRequirementNote(string note) => !note.NullOrEmpty()
+            && (note.StartsWith("室内面积小于", StringComparison.Ordinal)
+                || note.StartsWith("房间缺少通向室外的门", StringComparison.Ordinal)
+                || note.StartsWith("房间未形成完整封闭的室内空间", StringComparison.Ordinal)
+                || note.StartsWith("房间不属于标准蓝图住宅区域", StringComparison.Ordinal)
+                || note.StartsWith("房间有部分格子位于住宅建设区域之外", StringComparison.Ordinal)
+                || note.StartsWith("屋顶覆盖率低于", StringComparison.Ordinal)
+                || note.StartsWith("房间内仍有未铺设人工地板的格子", StringComparison.Ordinal)
+                || note.StartsWith("当前室外温度超出住宅任务要求范围", StringComparison.Ordinal)
+                || note.StartsWith("村民无法从入口抵达房间", StringComparison.Ordinal)
+                || note.StartsWith("村民无法从入口抵达床铺", StringComparison.Ordinal));
 
         private static HistoricalSubQuestDisplayData ForRelief(HistoricalEventInstance instance)
         {

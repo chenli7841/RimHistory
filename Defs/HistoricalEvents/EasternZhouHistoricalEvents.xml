@@ -236,9 +236,9 @@
     <detailTemplateId>HED_ZhengWuGongAccession</detailTemplateId>
     <description>《史记·郑世家》记载，郑桓公死于西周之乱后，郑人拥立其子掘突为君，是为郑武公。本事件呈现郑国在王室动荡中迎立新君的场景。游戏中的日期、地点与仪式细节属于剧情演绎，并非史料所载的确切时间和仪式。</description>
     <scenarioName>先秦</scenarioName>
-    <!-- 771 BC October 1. This is a game-calendar date, not a source-confirmed accession date. -->
+    <!-- 771 BC October 2. This is a game-calendar date, not a source-confirmed accession date. -->
     <historicalYear>771</historicalYear>
-    <dayOfYear>46</dayOfYear>
+    <dayOfYear>47</dayOfYear>
     <hourOfDay>14</hourOfDay>
     <locationId>HR_Landmark_Zhengyi</locationId>
     <eventType>HistoricalMilestone</eventType>

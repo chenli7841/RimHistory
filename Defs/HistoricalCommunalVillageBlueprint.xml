@@ -73,9 +73,6 @@
       <li><terrainDef>TileSandstone</terrainDef><minX>4</minX><minZ>16</minZ><maxX>4</maxX><maxZ>16</maxZ></li>
       <li><terrainDef>TileSandstone</terrainDef><minX>14</minX><minZ>16</minZ><maxX>14</maxX><maxZ>16</maxZ></li>
     </terrainPatches>
-    <roofPatches>
-      <li><minX>0</minX><minZ>0</minZ><maxX>18</maxX><maxZ>22</maxZ></li>
-    </roofPatches>
     <symbols>
       <li><symbol>D</symbol><thingDef>Door</thingDef><materialMode>PlayerChoice</materialMode></li>
       <li><symbol>C</symbol><thingDef>Column</thingDef><materialMode>PlayerChoice</materialMode></li>

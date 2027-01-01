@@ -130,6 +130,7 @@ namespace RimHistory.Core.DynamicPopulation
         private List<Thing> identifiedBuildings = new List<Thing>();
         private List<string> identifiedBuildingIds = new List<string>();
         private readonly Dictionary<string, Thing> buildingsById = new Dictionary<string, Thing>();
+        private string lastHousingScanGateState;
         public CivilianSettlementState SettlementState { get; private set; }
         public ProtectedSettlementArea ProtectedArea { get; private set; }
         public bool HasProtectedSettlement => ProtectedArea != null;
@@ -174,7 +175,20 @@ namespace RimHistory.Core.DynamicPopulation
         {
             base.MapComponentTick();
             VillageConstructionProject project = SettlementState?.VillageProject;
-            if (project == null || !project.Enabled || Find.TickManager == null) return;
+            string gateState = project == null ? "no-project"
+                : !project.Enabled ? "project-disabled"
+                : Find.TickManager == null ? "no-tick-manager"
+                : "ready";
+            if (gateState != lastHousingScanGateState)
+            {
+                lastHousingScanGateState = gateState;
+                Log.Message("[RimHistory][VillageHousing][MapTickGate] tile=" + (int)map.Tile
+                    + ", map=" + map.uniqueID + ", state=" + gateState
+                    + ", settlement=" + (SettlementState?.SettlementId ?? "<none>")
+                    + ", project=" + (project?.VillageId ?? "<none>")
+                    + ", enabled=" + (project?.Enabled.ToString() ?? "<none>"));
+            }
+            if (gateState != "ready") return;
             VillageConstructionService.Scan(map);
             if (!project.DiscoveredNoticeSent && Find.TickManager.TicksGame > 0)
             {

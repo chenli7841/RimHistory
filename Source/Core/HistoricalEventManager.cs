@@ -11,6 +11,9 @@ namespace RimHistory.Core
     {
         public string eventId;
         public long scheduledTick;
+        // Set only for an intentional save-specific schedule override. Normally the
+        // date is owned by the event Def and migrated from XML when the save loads.
+        public bool useSavedSchedule;
         public long actualStartTick = -1;
         public long actualEndTick = -1;
         public HistoricalEventState state = HistoricalEventState.Scheduled;
@@ -61,6 +64,7 @@ namespace RimHistory.Core
         {
             Scribe_Values.Look(ref eventId, "eventId");
             Scribe_Values.Look(ref scheduledTick, "scheduledTick");
+            Scribe_Values.Look(ref useSavedSchedule, "useSavedSchedule", false);
             Scribe_Values.Look(ref actualStartTick, "actualStartTick", -1L);
             Scribe_Values.Look(ref actualEndTick, "actualEndTick", -1L);
             Scribe_Values.Look(ref state, "state", HistoricalEventState.Scheduled);
@@ -414,7 +418,6 @@ namespace RimHistory.Core
             HistoricalPopulationController.Tick(this, now);
             HistoricalReliefUtility.Tick(this, now);
             HistoricalBurialUtility.Tick(this, now);
-            HistoricalCeremonyPreparationService.Tick(this);
             HistoricalCeremonySeatingService.TickPreview(this);
             HistoricalBanquetService.TickPreview(this);
             HistoricalAccessionDialogueService.EnsureFoodListener();
@@ -786,7 +789,7 @@ namespace RimHistory.Core
                 // Scheduled historical dates are configuration-owned. Migrate an
                 // upcoming event in an existing save when its Def date changes,
                 // while leaving events already in progress or completed untouched.
-                if (saved.state == HistoricalEventState.Scheduled && savedDef != null
+                if (saved.state == HistoricalEventState.Scheduled && !saved.useSavedSchedule && savedDef != null
                     && savedDef.scenarioName == scenarioName)
                 {
                     long configuredTick = HistoricalCalendar.TicksAt(savedDef.historicalYear,
@@ -968,7 +971,6 @@ namespace RimHistory.Core
             instance.actualEndTick = now;
             HistoricalEventTimelineService.RecordEventCompletion(instance, def, now);
             bool sceneWasRun = instance.accessionScene?.started == true;
-            string preparationSummary = sceneWasRun ? HistoricalCeremonyPreparationService.Finalize(instance) : string.Empty;
             string seatingSummary = sceneWasRun ? HistoricalCeremonySeatingService.Finalize(instance) : string.Empty;
             string banquetSummary = sceneWasRun ? HistoricalBanquetService.Finalize(instance) : string.Empty;
             HistoricalEventFinalReport finalReport = HistoricalEventFinalizationService.Finalize(instance, def, now, witnessStatus);
@@ -981,7 +983,6 @@ namespace RimHistory.Core
                         + HistoricalCalendar.FormatDateTime(instance.scheduledTick)
                         + "\n地点：" + GetLocationLabel(instance)
                         + "\n见证状态：" + WitnessLabel(witnessStatus)
-                        + (preparationSummary ?? string.Empty)
                         + (seatingSummary ?? string.Empty)
                         + (banquetSummary ?? string.Empty);
                 SendLetter(accessionReport ? def.label + "：庆典结束" : "历史事件结算：" + def.label, text, "NeutralEvent");

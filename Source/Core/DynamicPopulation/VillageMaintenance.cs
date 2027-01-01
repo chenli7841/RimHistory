@@ -75,7 +75,8 @@ namespace RimHistory.Core.DynamicPopulation
                 allowed.UnionWith(HistoricalVillageBlueprintService.GetAreas(project, map, type));
             if (project.StandardBlueprintRegistered)
             {
-                HistoricalBuildingPlanDef plan = DefDatabase<HistoricalBuildingPlanDef>.GetNamedSilentFail(project.BlueprintDefName);
+                HistoricalBuildingPlanDef plan = project.BlueprintDefName.NullOrEmpty()
+                    ? null : DefDatabase<HistoricalBuildingPlanDef>.GetNamedSilentFail(project.BlueprintDefName);
                 string markerId = plan?.activityAreaMarkerId;
                 if (markerId.NullOrEmpty()) markerId = "zw_village_activity_area";
                 EasternZhouLocalTerrainLayoutWorldComponent layout = Find.World?.GetComponent<EasternZhouLocalTerrainLayoutWorldComponent>();
@@ -83,9 +84,15 @@ namespace RimHistory.Core.DynamicPopulation
                     if (cell.InBounds(map)) allowed.Add(cell);
             }
             EasternZhouLocalTerrainLayoutWorldComponent markers = Find.World?.GetComponent<EasternZhouLocalTerrainLayoutWorldComponent>();
+            HashSet<IntVec3> excluded = HistoricalBanquetService.ReservedFoodAreaCells(map);
+            IEnumerable<string> excludedMarkerIds = markerExclusions ?? policy.excludedMarkerIds
+                ?? new List<string> { "zw_accession_event_area", "zw_accession_feast_area" };
+            foreach (string markerId in excludedMarkerIds.Where(id => !id.NullOrEmpty()).Distinct())
+                foreach (IntVec3 cell in markers?.GetZoneCells(map, markerId) ?? new List<IntVec3>())
+                    if (cell.InBounds(map)) excluded.Add(cell);
             return new HashSet<IntVec3>(allowed.Where(cell => cell.InBounds(map)
                 && (allowOutdoor || map.roofGrid.Roofed(cell))
-                && !IsHistoricalEventExcludedArea(map, cell, policy, markers, markerExclusions)));
+                && !excluded.Contains(cell)));
         }
 
         public static bool IsHistoricalEventExcludedArea(Map map, IntVec3 cell,
@@ -126,6 +133,8 @@ namespace RimHistory.Core.DynamicPopulation
         private readonly List<Building> buildings = new List<Building>();
         private readonly List<Fire> fires = new List<Fire>();
         private readonly HashSet<int> knownFireIds = new HashSet<int>();
+        private HashSet<IntVec3> fireScopeCells = new HashSet<IntVec3>();
+        private int nextFireScopeRefreshTick;
         private int nextCleaningScanTick;
         private int nextRepairScanTick;
         private int nextFireScanTick;
@@ -136,7 +145,8 @@ namespace RimHistory.Core.DynamicPopulation
         public override void FinalizeInit()
         {
             base.FinalizeInit();
-            filth.Clear(); buildings.Clear(); fires.Clear(); knownFireIds.Clear();
+            filth.Clear(); buildings.Clear(); fires.Clear(); knownFireIds.Clear(); fireScopeCells.Clear();
+            nextFireScopeRefreshTick = 0;
             nextCleaningScanTick = nextRepairScanTick = nextFireScanTick = nextBudgetTick = 0;
         }
 
@@ -145,7 +155,8 @@ namespace RimHistory.Core.DynamicPopulation
             base.ExposeData();
             if (Scribe.mode == LoadSaveMode.PostLoadInit)
             {
-                filth.Clear(); buildings.Clear(); fires.Clear(); knownFireIds.Clear();
+                filth.Clear(); buildings.Clear(); fires.Clear(); knownFireIds.Clear(); fireScopeCells.Clear();
+                nextFireScopeRefreshTick = 0;
                 nextCleaningScanTick = nextRepairScanTick = nextFireScanTick = nextBudgetTick = 0;
             }
         }
@@ -158,7 +169,8 @@ namespace RimHistory.Core.DynamicPopulation
             HistoricalVillageMaintenancePolicyDef policy = VillageMaintenanceService.PolicyForMap(map);
             if (policy == null)
             {
-                filth.Clear(); buildings.Clear(); fires.Clear(); knownFireIds.Clear();
+                filth.Clear(); buildings.Clear(); fires.Clear(); knownFireIds.Clear(); fireScopeCells.Clear();
+                nextFireScopeRefreshTick = 0;
                 return;
             }
             if (now >= nextCleaningScanTick)
@@ -187,7 +199,7 @@ namespace RimHistory.Core.DynamicPopulation
         internal IEnumerable<Filth> FilthTargets(string villageId) => filth.Where(item => item?.Spawned == true && item.Map == map);
         internal IEnumerable<Building> RepairTargets(string villageId) => buildings.Where(item => item?.Spawned == true && item.Map == map);
         internal IEnumerable<Fire> FireTargets(string villageId) => fires.Where(item => item?.Spawned == true
-            && item.Map == map && VillageMaintenanceService.IsSafeFireTarget(item, villageId));
+            && item.Map == map && VillageMaintenanceService.IsSafeFireTarget(item, villageId, fireScopeCells));
         internal bool ContainsFilthTarget(Filth target, string villageId) => map != null && target?.Map == map
             && filth.Contains(target) && VillageMaintenanceScopeService.IsVillageMap(map, villageId, out _, out _);
         internal bool ContainsRepairTarget(Building target, string villageId) => map != null && target?.Map == map
@@ -195,32 +207,46 @@ namespace RimHistory.Core.DynamicPopulation
 
         private void RebuildFilth(HistoricalVillageMaintenancePolicyDef policy)
         {
+            long scanStartedAt = VillagePerformanceDiagnostics.Begin();
             filth.Clear();
             if (!VillageMaintenanceScopeService.IsVillageMap(map, policy.villageId, out VillageConstructionProject project, out _)) return;
             HashSet<IntVec3> cells = VillageMaintenanceScopeService.GetCells(map, project, policy, policy.allowOutdoorCleaning);
             foreach (Thing thing in map.listerThings.ThingsInGroup(ThingRequestGroup.Filth))
                 if (thing is Filth dirt && dirt.Spawned && cells.Contains(dirt.Position)
                     && !VillageMaintenanceScopeService.IsHistoricalEventExcludedArea(map, dirt.Position, policy)) filth.Add(dirt);
+            VillagePerformanceDiagnostics.Report("VillageMaintenance.RebuildFilth", map, scanStartedAt,
+                "scopeCells=" + cells.Count + ", targets=" + filth.Count);
         }
 
         private void RebuildBuildings(HistoricalVillageMaintenancePolicyDef policy)
         {
+            long scanStartedAt = VillagePerformanceDiagnostics.Begin();
             buildings.Clear();
             if (!VillageMaintenanceScopeService.IsVillageMap(map, policy.villageId, out VillageConstructionProject project, out _)) return;
             HashSet<IntVec3> cells = VillageMaintenanceScopeService.GetCells(map, project, policy, policy.allowOutdoorRepair);
             foreach (Thing thing in map.listerThings.ThingsInGroup(ThingRequestGroup.BuildingArtificial))
                 if (thing is Building building && building.Spawned && cells.Contains(building.Position)
                     && VillageMaintenanceService.IsAllowedRepairDef(building.def.defName, policy)) buildings.Add(building);
+            VillagePerformanceDiagnostics.Report("VillageMaintenance.RebuildBuildings", map, scanStartedAt,
+                "scopeCells=" + cells.Count + ", targets=" + buildings.Count);
         }
 
         private void RebuildFires(HistoricalVillageMaintenancePolicyDef policy)
         {
+            long scanStartedAt = VillagePerformanceDiagnostics.Begin();
+            int now = Find.TickManager?.TicksGame ?? 0;
+            if (now >= nextFireScopeRefreshTick)
+            {
+                fireScopeCells = VillageMaintenanceScopeService.IsVillageMap(map, policy.villageId,
+                    out VillageConstructionProject project, out _)
+                    ? VillageMaintenanceScopeService.GetCells(map, project, policy, true)
+                    : new HashSet<IntVec3>();
+                nextFireScopeRefreshTick = now + 1250;
+            }
             fires.Clear();
-            if (!VillageMaintenanceScopeService.IsVillageMap(map, policy.villageId, out VillageConstructionProject project, out _)) return;
-            HashSet<IntVec3> cells = VillageMaintenanceScopeService.GetCells(map, project, policy, true);
             foreach (Thing thing in map.listerThings.ThingsInGroup(ThingRequestGroup.Fire))
             {
-                if (!(thing is Fire fire) || !fire.Spawned || !cells.Contains(fire.Position)) continue;
+                if (!(thing is Fire fire) || !fire.Spawned || !fireScopeCells.Contains(fire.Position)) continue;
                 fires.Add(fire);
                 if (knownFireIds.Add(fire.thingIDNumber))
                     VillageMaintenanceService.Publish(new VillageMaintenanceEventArgs
@@ -231,6 +257,8 @@ namespace RimHistory.Core.DynamicPopulation
                     });
             }
             knownFireIds.RemoveWhere(id => fires.All(fire => fire.thingIDNumber != id));
+            VillagePerformanceDiagnostics.Report("VillageMaintenance.RebuildFires", map, scanStartedAt,
+                "scopeCells=" + fireScopeCells.Count + ", targets=" + fires.Count);
         }
 
         private void UpdateMaintenanceBudgets(HistoricalVillageMaintenancePolicyDef policy, int now)
@@ -327,14 +355,13 @@ namespace RimHistory.Core.DynamicPopulation
             return VillageMaintenanceScopeService.GetCells(building.Map, project, policy, policy.allowOutdoorRepair).Contains(building.Position);
         }
 
-        public static bool IsSafeFireTarget(Fire fire, string villageId)
+        public static bool IsSafeFireTarget(Fire fire, string villageId, HashSet<IntVec3> cachedAreaCells = null)
         {
             if (fire == null || !fire.Spawned || fire.Destroyed || fire.Map == null
                 || !VillageMaintenanceScopeService.IsVillageMap(fire.Map, villageId, out VillageConstructionProject project,
                     out HistoricalVillageMaintenancePolicyDef policy)
-                || fire.fireSize > policy.maximumSafeFireSize
-                || VillageMaintenanceScopeService.IsHistoricalEventExcludedArea(fire.Map, fire.Position, policy)) return false;
-            HashSet<IntVec3> cells = VillageMaintenanceScopeService.GetCells(fire.Map, project, policy, true);
+                || fire.fireSize > policy.maximumSafeFireSize) return false;
+            HashSet<IntVec3> cells = cachedAreaCells ?? VillageMaintenanceScopeService.GetCells(fire.Map, project, policy, true);
             if (!cells.Contains(fire.Position)) return false;
             Room room = fire.Position.GetRoom(fire.Map);
             bool inFunctionalArea = project.FunctionalAreas?.Any(area => area != null

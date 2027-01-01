@@ -1,6 +1,7 @@
 using HarmonyLib;
 using RimWorld;
 using RimWorld.Planet;
+using RimHistory.Core.DynamicPopulation;
 using System;
 using Verse;
 
@@ -14,39 +15,50 @@ namespace RimHistory.Core
             out TreeCutState __state)
         {
             __state = null;
-            if (__instance == null || by?.Faction == null || !by.Faction.IsPlayer
-                || plantDestructionMode != PlantDestructionMode.Chop
+            if (__instance == null || plantDestructionMode != PlantDestructionMode.Chop
                 || __instance.def?.plant?.IsTree != true
                 || __instance.Map == null || __instance.PositionHeld == IntVec3.Invalid)
                 return;
 
+            bool playerChop = by?.Faction?.IsPlayer == true;
+            bool villageMap = VillageConstructionService.GetProject(__instance.Map)?.Enabled == true;
+            if (!playerChop && !villageMap) return;
+
             int tileId = __instance.Map.Tile;
             EasternZhouLocalTerrainLayoutWorldComponent component = Find.World?.GetComponent<
                 EasternZhouLocalTerrainLayoutWorldComponent>();
-            if (component?.IsMineralizedForestTile(tileId) != true) return;
+            bool mineralizedBonus = playerChop && component?.IsMineralizedForestTile(tileId) == true;
+            if (!mineralizedBonus && !villageMap) return;
 
             __state = new TreeCutState(__instance.Map, __instance.PositionHeld,
-                Math.Max(1, __instance.YieldNow()));
+                Math.Max(1, __instance.YieldNow()), mineralizedBonus, VillagePerformanceDiagnostics.Begin());
         }
 
         private static void Postfix(Plant __instance, TreeCutState __state)
         {
-            if (__state == null || __instance == null || !__instance.Destroyed) return;
+            if (__state == null) return;
 
-            int roll = Rand.Range(0, 100);
-            ThingDef mineral;
-            float outputRatio;
-            if (roll < 45) { mineral = Resource("Steel"); outputRatio = 1f / 4f; }
-            else if (roll < 85) { mineral = Resource("Plasteel"); outputRatio = 1f / 4f; }
-            else if (roll < 95) { mineral = Resource("Uranium"); outputRatio = 1f / 6f; }
-            else { mineral = Resource("Gold"); outputRatio = 1f / 8f; }
+            if (__state.MineralizedBonus && __instance?.Destroyed == true)
+            {
+                int roll = Rand.Range(0, 100);
+                ThingDef mineral;
+                float outputRatio;
+                if (roll < 45) { mineral = Resource("Steel"); outputRatio = 1f / 4f; }
+                else if (roll < 85) { mineral = Resource("Plasteel"); outputRatio = 1f / 4f; }
+                else if (roll < 95) { mineral = Resource("Uranium"); outputRatio = 1f / 6f; }
+                else { mineral = Resource("Gold"); outputRatio = 1f / 8f; }
 
-            if (mineral == null) return;
-            int count = Math.Max(1, (int)Math.Round(__state.WoodYield * outputRatio,
-                MidpointRounding.AwayFromZero));
-            Thing bonus = ThingMaker.MakeThing(mineral);
-            bonus.stackCount = count;
-            GenPlace.TryPlaceThing(bonus, __state.Cell, __state.Map, ThingPlaceMode.Near);
+                if (mineral != null)
+                {
+                    int count = Math.Max(1, (int)Math.Round(__state.WoodYield * outputRatio,
+                        MidpointRounding.AwayFromZero));
+                    Thing bonus = ThingMaker.MakeThing(mineral);
+                    bonus.stackCount = count;
+                    GenPlace.TryPlaceThing(bonus, __state.Cell, __state.Map, ThingPlaceMode.Near);
+                }
+            }
+            VillagePerformanceDiagnostics.Report("TreeHarvest", __state.Map, __state.StartedAt,
+                "cell=" + __state.Cell + ", mineralBonus=" + __state.MineralizedBonus);
         }
 
         private static ThingDef Resource(string defName)
@@ -63,12 +75,16 @@ namespace RimHistory.Core
             public readonly Map Map;
             public readonly IntVec3 Cell;
             public readonly int WoodYield;
+            public readonly bool MineralizedBonus;
+            public readonly long StartedAt;
 
-            public TreeCutState(Map map, IntVec3 cell, int woodYield)
+            public TreeCutState(Map map, IntVec3 cell, int woodYield, bool mineralizedBonus, long startedAt)
             {
                 Map = map;
                 Cell = cell;
                 WoodYield = woodYield;
+                MineralizedBonus = mineralizedBonus;
+                StartedAt = startedAt;
             }
         }
     }

@@ -131,6 +131,7 @@ namespace RimHistory.Core
             runtime.lastTick = Find.TickManager?.TicksGame ?? 0;
             try
             {
+                HistoricalFactionDiplomacy.EnforceNow();
                 SpawnParticipants(manager, instance, scene, map, runtime);
                 runtime.phase = 0;
                 HistoricalEventTimelineService.RecordScenePhase(instance, runtime, 0, runtime.lastTick);
@@ -211,7 +212,6 @@ namespace RimHistory.Core
                 MoveToMarker(runtime.successor, map, scene.mainPositionMarkerId, scene.eventAreaMarkerId);
                 Face(runtime.host, runtime.successor);
                 foreach (Pawn pawn in runtime.officials) Face(pawn, runtime.successor);
-                HistoricalCeremonyPreparationService.CaptureSnapshot(instance, map);
                 runtime.phase = 3; runtime.phaseTicks = 0;
                 HistoricalEventTimelineService.RecordScenePhase(instance, runtime, 3, currentTick);
                 HistoricalAccessionDialogueService.OnScenePhaseEntered(instance, runtime.phase);

@@ -479,91 +479,7 @@ namespace RimHistory.Core
 
         private static float DrawCeremonyPreparationDetails(float width, float y, HistoricalEventInstance instance)
         {
-            HistoricalCeremonyPreparationRuntime runtime = instance.preparationAchievements;
-            HistoricalCeremonyPreparationDef definition = HistoricalCeremonyPreparationService.ConfigurationFor(instance);
-            HistoricalCeremonyPreparationResult result = HistoricalCeremonyPreparationService.ResultFor(instance);
-            Widgets.Label(new Rect(0f, y, width, 30f), "即位仪式筹备");
-            y += 30f;
-            float lifecycleHeight = Mathf.Max(25f, Text.CalcHeight(HistoricalCeremonyPreparationService.LifecycleLabel(runtime), width));
-            Widgets.Label(new Rect(0f, y, width, lifecycleHeight), HistoricalCeremonyPreparationService.LifecycleLabel(runtime));
-            y += lifecycleHeight + 4f;
-            if (runtime?.lifecycle == HistoricalPreparationLifecycle.Unavailable)
-            {
-                if (!runtime.unavailableReason.NullOrEmpty())
-                {
-                    float reasonHeight = Mathf.Max(24f, Text.CalcHeight(runtime.unavailableReason, width));
-                    Widgets.Label(new Rect(0f, y, width, reasonHeight), runtime.unavailableReason);
-                    y += reasonHeight + 4f;
-                }
-                return y + 4f;
-            }
-            if (runtime?.lifecycle == HistoricalPreparationLifecycle.Inactive || result == null
-                || !result.EvaluationAvailable)
-            {
-                string preparationGuide = "评价会在正式仪式开始时锁定。\n"
-                    + "礼乐未绝：人工地板覆盖率达50% / 80% / 100%，依次获得铜 / 银 / 金级。\n"
-                    + "一尘不染：洁净地格达90% / 98% / 100%；场地不得有暴露遗体。\n"
-                    + "礼火长明：场地内正常燃烧的火把或火盆达4 / 8 / 12座。";
-                float guideHeight = Mathf.Max(60f, Text.CalcHeight(preparationGuide, width));
-                Widgets.Label(new Rect(0f, y, width, guideHeight), preparationGuide);
-                y += guideHeight + 4f;
-            }
-            else
-            {
-                string preparationResultLabel = runtime.lifecycle == HistoricalPreparationLifecycle.Preparing
-                    ? "当前预计评价" : runtime.lifecycle == HistoricalPreparationLifecycle.Finalized ? "最终评价" : "锁定评价";
-                DrawPreparationAchievement(width, ref y, "礼乐未绝", preparationResultLabel,
-                    "人工地板：" + result.ArtificialFloorCellCount + " / " + result.EligibleFloorCellCount + "格 · "
-                        + (result.ArtificialFloorCoverage * 100f).ToString("0.0") + "% · "
-                        + RemainingRatioText(result.ArtificialFloorCellCount, result.EligibleFloorCellCount,
-                            definition.floorBronzeThreshold, definition.floorSilverThreshold, definition.floorGoldThreshold, "块地板"),
-                    HistoricalCeremonyPreparationService.TierLabel(result.FloorTier), result.ArtificialFloorCoverage,
-                    "铜级 ≥50%　银级 ≥80%　金级 =100%\n地板以实际 TerrainDef.IsFloor 且非自然地形判定。建筑、家具及墙壁不会减少评价分母。");
-                DrawPreparationAchievement(width, ref y, "一尘不染", preparationResultLabel,
-                    "洁净地格：" + result.CleanCellCount + " / " + result.EvaluatedCellCount + "格 · "
-                        + (result.CleanCellRatio * 100f).ToString("0.0") + "%；污物 " + result.FilthThingCount
-                        + " 处；血迹 " + result.BloodFilthCount + " 处；暴露尸体 " + result.CorpseCount + "；"
-                        + (result.CorpseCount > 0 ? "需清除尸体" : RemainingRatioText(result.CleanCellCount,
-                            result.EvaluatedCellCount, definition.cleanBronzeThreshold, definition.cleanSilverThreshold,
-                            definition.cleanGoldThreshold, "格"))
-                        + (result.FilthThingCount > 0 && result.CleanCellRatio >= definition.cleanGoldThreshold
-                            ? "；金级还需清除全部污物" : string.Empty),
-                    HistoricalCeremonyPreparationService.TierLabel(result.CleanlinessTier), result.CleanCellRatio,
-                    "铜级 ≥90%　银级 ≥98%　金级 100% 且无污物；默认各级都要求没有暴露尸体。已安葬在墓穴或石棺中的遗体不属于地面尸体。");
-                string lightsByDef = result.ActiveCountByThingDef.Count == 0 ? "无"
-                    : string.Join("、", result.ActiveCountByThingDef.Select(item =>
-                        (DefDatabase<ThingDef>.GetNamedSilentFail(item.ThingDefName)?.LabelCap.ToString() ?? item.ThingDefName)
-                        + " " + item.Count));
-                DrawPreparationAchievement(width, ref y, "礼火长明", preparationResultLabel,
-                    "正常燃烧：" + result.ActiveLightingBuildingCount + " / " + result.TotalEligibleLightingBuildings
-                        + "座；火把 / 火盆明细：" + lightsByDef + "；"
-                        + RemainingCountText(result.ActiveLightingBuildingCount, definition.lightsBronzeCount,
-                            definition.lightsSilverCount, definition.lightsGoldCount),
-                    HistoricalCeremonyPreparationService.TierLabel(result.LightingTier),
-                    definition.lightsGoldCount <= 0 ? 0f : Mathf.Min(1f, (float)result.ActiveLightingBuildingCount / definition.lightsGoldCount),
-                    "铜级 ≥" + definition.lightsBronzeCount + "座　银级 ≥" + definition.lightsSilverCount
-                        + "座　金级 ≥" + definition.lightsGoldCount + "座。仅统计场地内白名单建筑且当前有光、未关闭并有燃料的设施。");
-            }
-
-            Map map = Find.Maps?.FirstOrDefault(candidate => candidate != null && !candidate.IsPocketMap
-                && candidate.Tile.Valid && (int)candidate.Tile == instance.targetTileId);
-            if (map != null && runtime?.evaluationAreaCells?.Count > 0)
-            {
-                if (Widgets.ButtonText(new Rect(0f, y, width, 30f), "定位并标出即位仪式场地"))
-                {
-                    IntVec3 center = runtime.evaluationAreaCells[runtime.evaluationAreaCells.Count / 2];
-                    HistoricalCeremonyPreparationService.ShowEvaluationArea(map, instance);
-                    if (Find.CurrentMap == map) Find.CameraDriver.JumpToCurrentMapLoc(center);
-                    else CameraJumper.TryJump(new GlobalTargetInfo(center, map), CameraJumper.MovementMode.Pan);
-                }
-                y += 34f;
-            }
-            else
-            {
-                Widgets.Label(new Rect(0f, y, width, 26f), "载入郑邑地图后，可查看并标记仪式场地。");
-                y += 28f;
-            }
-            return y + 4f;
+            return HistoricalOnSitePreparationRenderer.Draw(width, y, instance, false, "CeremonyGround");
         }
 
         private static float DrawCeremonySeatingDetails(float width, float y, HistoricalEventInstance instance)
@@ -668,40 +584,6 @@ namespace RimHistory.Core
                 y += 28f;
             }
             return y + 4f;
-        }
-
-        private static string RemainingRatioText(int current, int total, float bronze, float silver, float gold, string unit)
-        {
-            if (total <= 0) return "无可评价地格";
-            float target = current / (float)total < bronze ? bronze
-                : current / (float)total < silver ? silver
-                : current / (float)total < gold ? gold : 1f;
-            int remaining = Math.Max(0, (int)Math.Ceiling(target * total - current - 0.00001f));
-            return remaining == 0 ? "已达金级" : "距下一等级还需 " + remaining + unit;
-        }
-
-        private static string RemainingCountText(int current, int bronze, int silver, int gold)
-        {
-            int target = current < bronze ? bronze : current < silver ? silver : current < gold ? gold : current;
-            return target <= current ? "已达金级" : "距下一等级还需 " + (target - current) + "座";
-        }
-
-        private static void DrawPreparationAchievement(float width, ref float y, string title, string tierHeading,
-            string metrics, string tier, float progress, string tooltip)
-        {
-            Rect heading = new Rect(0f, y, width, 25f);
-            Widgets.Label(heading, title + "　" + tierHeading + "：" + tier);
-            TooltipHandler.TipRegion(heading, tooltip + "\n最终评价以正式即位开始时的场地状态为准。");
-            y += 24f;
-            float metricHeight = Mathf.Max(24f, Text.CalcHeight(metrics, width));
-            Widgets.Label(new Rect(0f, y, width, metricHeight), metrics);
-            y += metricHeight + 2f;
-            Rect bar = new Rect(0f, y, width, 7f);
-            Widgets.DrawBoxSolid(bar, new Color(0.12f, 0.13f, 0.14f, 1f));
-            Widgets.DrawBoxSolid(new Rect(bar.x, bar.y, bar.width * Mathf.Clamp01(progress), bar.height),
-                new Color(0.71f, 0.54f, 0.25f, 1f));
-            y += 12f;
-            y += 5f;
         }
 
         private static void DrawCeremonialBurialDetails(Rect rect, HistoricalEventInstance instance, HistoricalCeremonialBurialTask task,

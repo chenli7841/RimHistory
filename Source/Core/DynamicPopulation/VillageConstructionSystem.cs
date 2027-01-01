@@ -269,6 +269,7 @@ namespace RimHistory.Core.DynamicPopulation
             }
             ConfigError = null;
             long cellCount = (long)TemplateWidth * TemplateHeight;
+            RepairEntranceCellIfOutsideConstruction(cellCount);
             if (SchemaVersion != 1) ConfigError = "不支持的村庄配置版本 " + SchemaVersion;
             else if (string.IsNullOrWhiteSpace(VillageId)) ConfigError = "村庄 ID 为空";
             else if (TemplateWidth <= 0 || TemplateHeight <= 0 || cellCount > 1000000) ConfigError = "模板地图尺寸无效";
@@ -284,6 +285,32 @@ namespace RimHistory.Core.DynamicPopulation
                 || BedsPerHome < 1 || StableTicksRequired < 1 || RequiredBeds < Population) ConfigError = "住宅、床位、人口或稳定时间参数无效";
             if (ConfigError != null) Status = VillageConstructionStatus.ConfigurationError;
             return ConfigError == null;
+        }
+
+        private void RepairEntranceCellIfOutsideConstruction(long cellCount)
+        {
+            if (TemplateWidth <= 0 || TemplateHeight <= 0 || cellCount <= 0 || cellCount > int.MaxValue
+                || ConstructionCells == null || ConstructionCells.Count == 0
+                || (EntranceCell >= 0 && EntranceCell < cellCount && ConstructionCells.Contains(EntranceCell))) return;
+
+            bool oldCellValid = EntranceCell >= 0 && EntranceCell < cellCount;
+            int targetX = oldCellValid ? EntranceCell % TemplateWidth : TemplateWidth / 2;
+            int targetZ = oldCellValid ? EntranceCell / TemplateWidth : TemplateHeight / 2;
+            int repairedCell = ConstructionCells.Where(index => index >= 0 && index < cellCount)
+                .OrderBy(index =>
+                {
+                    int dx = index % TemplateWidth - targetX;
+                    int dz = index / TemplateWidth - targetZ;
+                    return dx * dx + dz * dz;
+                })
+                .DefaultIfEmpty(-1)
+                .First();
+            if (repairedCell < 0) return;
+
+            int previousCell = EntranceCell;
+            EntranceCell = repairedCell;
+            Log.Message("[RimHistory][VillageHousing] Repaired village entrance cell outside construction area. village="
+                + (VillageId ?? "<unknown>") + ", previousCell=" + previousCell + ", newCell=" + repairedCell);
         }
 
         public List<IntVec3> MapCells(Map map, List<int> source)
@@ -348,6 +375,7 @@ namespace RimHistory.Core.DynamicPopulation
 
     public static class VillageConstructionService
     {
+        private static readonly HashSet<string> reportedScanGateStates = new HashSet<string>(StringComparer.Ordinal);
         public const int ScanInterval = 2500;
         private static readonly Color ConstructionColor = new Color(0.95f, 0.72f, 0.2f, 0.9f);
         private static readonly Color PublicColor = new Color(0.25f, 0.85f, 0.45f, 0.9f);
@@ -468,22 +496,70 @@ namespace RimHistory.Core.DynamicPopulation
         public static void Scan(Map map, bool force = false)
         {
             VillageConstructionProject project = GetProject(map);
-            if (project == null || !project.Enabled || !project.Validate()) return;
+            if (project == null)
+            {
+                ReportScanGateOnce(map, null, "no-world-project", "World registry returned no project");
+                return;
+            }
+            if (!project.Enabled)
+            {
+                ReportScanGateOnce(map, project, "disabled", "project.Enabled=false");
+                return;
+            }
+            if (!project.Validate())
+            {
+                ReportScanGateOnce(map, project, "invalid", "ConfigError=" + (project.ConfigError ?? "<none>"));
+                return;
+            }
+            int now = Find.TickManager?.TicksGame ?? 0;
+            int previousCheckTick = project.LastCheckTick;
+            bool scanDue = force || now - previousCheckTick >= ScanInterval;
+            if (!scanDue)
+            {
+                ReportScanGateOnce(map, project, "not-due", "tick=" + now + ", previousTick=" + previousCheckTick
+                    + ", elapsed=" + (now - previousCheckTick) + ", interval=" + ScanInterval);
+                return;
+            }
+
+            bool housingProject = VillageHousingSubQuestService.TryGetConfiguration(project, out _);
+            Log.Message("[RimHistory][VillageHousing][ScanSchedule] entered map scan; tile=" + (int)map.Tile
+                + ", map=" + map.uniqueID + ", tick=" + now + ", previousTick=" + previousCheckTick
+                + ", forced=" + force + ", housingProject=" + housingProject
+                + ", blueprint=" + project.BlueprintInstanceId);
+            long scanStartedAt = VillagePerformanceDiagnostics.Begin();
+            try
+            {
+            // RefreshState validates blueprint requirements and enclosed rooms. Running it
+            // every map tick made large communal blueprints repeatedly walk room cells and
+            // perform reachability checks, causing periodic frame stalls.
             HistoricalVillageBlueprintService.RefreshState(map, project);
+            project.LastCheckTick = now;
             if (VillageHousingSubQuestService.TryGetConfiguration(project, out HistoricalVillageHousingSubQuestDef housingDef))
             {
                 VillageHousingSubQuestService.Scan(map, project, housingDef, force);
                 return;
             }
-            int now = Find.TickManager?.TicksGame ?? 0;
-            if (!force && now - project.LastCheckTick < ScanInterval) return;
-            int delta = project.LastCheckTick < 0 ? 0 : Math.Min(ScanInterval * 4, now - project.LastCheckTick);
-            project.LastCheckTick = now;
+            int delta = previousCheckTick < 0 ? 0 : Math.Min(ScanInterval * 4, now - previousCheckTick);
             Evaluate(map, project, delta);
             AssignBeds(map, project);
             RefreshMaintenanceMetrics(map, project);
             if (project.Status == VillageConstructionStatus.ArrivalPending || project.Status == VillageConstructionStatus.Arriving)
                 TryAdvanceArrival(map, project);
+            }
+            finally
+            {
+                VillagePerformanceDiagnostics.Report("VillageConstructionService.Scan", map, scanStartedAt,
+                    "blueprint=" + (project.BlueprintDefName ?? "<none>"));
+            }
+        }
+
+        private static void ReportScanGateOnce(Map map, VillageConstructionProject project, string state, string details)
+        {
+            string key = (map?.uniqueID ?? -1) + ":" + (project?.VillageId ?? "<none>") + ":" + state;
+            if (!reportedScanGateStates.Add(key)) return;
+            Log.Message("[RimHistory][VillageHousing][ScanGate] tile=" + (map?.Tile.Valid == true ? (int)map.Tile : -1)
+                + ", map=" + (map?.uniqueID ?? -1) + ", project=" + (project?.VillageId ?? "<none>")
+                + ", state=" + state + ", " + details);
         }
 
         public static void Evaluate(Map map, VillageConstructionProject project, int elapsedTicks)
@@ -518,8 +594,6 @@ namespace RimHistory.Core.DynamicPopulation
                 List<Building_Bed> beds = cells.SelectMany(c => map.thingGrid.ThingsListAtFast(c))
                     .OfType<Building_Bed>().Where(b => IsSupportedBed(b, project.VillageId)).Distinct().ToList();
                 if (beds.Count == 0) { roomReasons.Add("缺少有效床位"); continue; }
-                bool hasOutsideDoor = HasExternalDoor(room, map, entranceValid ? entrance : IntVec3.Invalid);
-                if (!hasOutsideDoor) { roomReasons.Add("缺少合格对外门"); continue; }
                 bool reachable = entranceValid && beds.All(b => map.reachability.CanReach(entrance,
                     b.InteractionCell, PathEndMode.OnCell, TraverseParms.For(TraverseMode.PassDoors, Danger.Deadly)));
                 if (!reachable) { roomReasons.Add("无法从入口到达住宅"); continue; }
@@ -601,33 +675,6 @@ namespace RimHistory.Core.DynamicPopulation
                 || !string.Equals(occupantVillage, villageId, StringComparison.Ordinal))) return false;
             if (bed.OwnersForReading?.Any(owner => owner?.Faction?.IsPlayer == true) == true) return false;
             return true;
-        }
-
-        private static bool HasExternalDoor(Room room, Map map, IntVec3 entrance)
-        {
-            foreach (IntVec3 cell in room.Cells)
-            foreach (IntVec3 adjacent in GenAdj.CardinalDirections.Select(direction => cell + direction))
-            {
-                if (!adjacent.InBounds(map) || room.Cells.Contains(adjacent)) continue;
-                Building_Door door = adjacent.GetEdifice(map) as Building_Door;
-                if (door == null || door.IsForbidden(Faction.OfPlayer)) continue;
-                bool connectsRoom = GenAdj.CardinalDirections.Any(direction =>
-                {
-                    IntVec3 side = door.Position + direction;
-                    return side.InBounds(map) && RegionAndRoomQuery.RoomAt(side, map, RegionType.Set_Passable) == room;
-                });
-                if (!connectsRoom) continue;
-                foreach (IntVec3 direction in GenAdj.CardinalDirections)
-                {
-                    IntVec3 side = door.Position + direction;
-                    if (!side.InBounds(map) || side == door.Position) continue;
-                    Room sideRoom = RegionAndRoomQuery.RoomAt(side, map, RegionType.Set_Passable);
-                    if (sideRoom == room || !side.Standable(map) || sideRoom?.PsychologicallyOutdoors == false) continue;
-                    if (!entrance.IsValid || map.reachability.CanReach(entrance, side, PathEndMode.OnCell,
-                        TraverseParms.For(TraverseMode.PassDoors, Danger.Deadly))) return true;
-                }
-            }
-            return false;
         }
 
         private static bool IsClear(Map map, HashSet<IntVec3> cells)
@@ -859,13 +906,17 @@ namespace RimHistory.Core.DynamicPopulation
         {
             Building_Bed bed = __instance?.parent as Building_Bed;
             if (bed == null || pawn?.Faction?.IsPlayer != true || bed.Map == null) return true;
-            CivilianSettlementState state = VillageConstructionServiceState(bed.Map);
-            if (state?.VillageProject == null) return true;
-            bool villageBed = state.Facilities?.Any(f => f?.FacilityType == SettlementFacilityType.Bed
-                && f.CellIndex == bed.Map.cellIndices.CellToIndex(bed.Position)) == true;
-            if (!villageBed) return true;
+            if (!IsVillageHousingBed(bed)) return true;
             Messages.Message("这张床由村庄居民使用。", MessageTypeDefOf.RejectInput, false);
             return false;
+        }
+
+        internal static bool IsVillageHousingBed(Building_Bed bed)
+        {
+            if (bed?.Map == null || !bed.Map.Tile.Valid) return false;
+            CivilianSettlementState state = VillageConstructionServiceState(bed.Map);
+            return state?.VillageProject != null && state.Facilities?.Any(f => f?.FacilityType == SettlementFacilityType.Bed
+                && f.CellIndex == bed.Map.cellIndices.CellToIndex(bed.Position)) == true;
         }
 
         private static CivilianSettlementState VillageConstructionServiceState(Map map) => map.Tile.Valid
@@ -878,12 +929,29 @@ namespace RimHistory.Core.DynamicPopulation
         private static bool Prefix(CompAssignableToPawn __instance, Pawn pawn)
         {
             Building_Bed bed = __instance?.parent as Building_Bed;
-            if (bed == null || pawn?.Faction?.IsPlayer != true || bed.Map == null || !bed.Map.Tile.Valid) return true;
-            CivilianSettlementState state = Find.World?.GetComponent<WorldComponent_DynamicPopulation>()?.GetByTile((int)bed.Map.Tile);
-            bool villageBed = state?.VillageProject != null && state.Facilities?.Any(f => f?.FacilityType == SettlementFacilityType.Bed
-                && f.CellIndex == bed.Map.cellIndices.CellToIndex(bed.Position)) == true;
-            if (!villageBed) return true;
+            if (bed == null || pawn?.Faction?.IsPlayer != true || !VillageBedAssignmentPatch.IsVillageHousingBed(bed)) return true;
             Messages.Message("这张床由村庄居民使用。", MessageTypeDefOf.RejectInput, false);
+            return false;
+        }
+    }
+
+    [HarmonyPatch(typeof(JobGiver_GetRest), "TryGiveJob")]
+    internal static class VillageBedRestJobPatch
+    {
+        private static void Postfix(Pawn pawn, ref Job __result)
+        {
+            if (pawn?.Faction?.IsPlayer == true && __result?.targetA.Thing is Building_Bed bed
+                && VillageBedAssignmentPatch.IsVillageHousingBed(bed)) __result = null;
+        }
+    }
+
+    [HarmonyPatch(typeof(Building_Bed), nameof(Building_Bed.GetBedRestFloatMenuOption))]
+    internal static class VillageBedManualRestPatch
+    {
+        private static bool Prefix(Building_Bed __instance, Pawn myPawn, ref FloatMenuOption __result)
+        {
+            if (myPawn?.Faction?.IsPlayer != true || !VillageBedAssignmentPatch.IsVillageHousingBed(__instance)) return true;
+            __result = null;
             return false;
         }
     }

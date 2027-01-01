@@ -575,6 +575,15 @@ namespace RimHistory.Core.DynamicPopulation
 
         private static void Prefix(Thing __instance, out FacilityDespawnContext __state)
         {
+            // Plant.DeSpawn is called for every harvested tree. The data below is only
+            // needed for buildings, and FunctionalAreaIdFor walks the village's mapped
+            // functional-area cells. Keep ordinary plant/wood harvesting out of that path.
+            if (!(__instance is Building))
+            {
+                __state = null;
+                return;
+            }
+
             Map map = __instance?.Map;
             __state = new FacilityDespawnContext
             {

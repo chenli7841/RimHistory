@@ -280,15 +280,24 @@ namespace RimHistory.Core.DynamicPopulation
             if (now >= nextHistoricalKnowledgeScanTick)
             {
                 nextHistoricalKnowledgeScanTick = now + 2500;
+                long knowledgeScanStartedAt = VillagePerformanceDiagnostics.Begin();
                 SyncCompletedHistoricalKnowledge(now);
+                VillagePerformanceDiagnostics.Report("VillageDialogue.SyncKnowledge", map, knowledgeScanStartedAt);
             }
             AdvanceSessions(now);
             if (now >= nextAmbientEvaluationTick)
             {
                 nextAmbientEvaluationTick = now + AmbientIntervalTicks();
+                long ambientStartedAt = VillagePerformanceDiagnostics.Begin();
                 EvaluateAmbient(now);
+                VillagePerformanceDiagnostics.Report("VillageDialogue.EvaluateAmbient", map, ambientStartedAt);
             }
-            ProcessPending(now);
+            if (pending.Count > 0)
+            {
+                long pendingStartedAt = VillagePerformanceDiagnostics.Begin();
+                ProcessPending(now);
+                VillagePerformanceDiagnostics.Report("VillageDialogue.ProcessPending", map, pendingStartedAt);
+            }
         }
 
         public void Enqueue(VillageDialogueTriggerEvent trigger)

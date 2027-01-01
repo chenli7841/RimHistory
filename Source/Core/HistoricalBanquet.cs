@@ -359,6 +359,22 @@ namespace RimHistory.Core
             return false;
         }
 
+        public static HashSet<IntVec3> ReservedFoodAreaCells(Map map)
+        {
+            var cells = new HashSet<IntVec3>();
+            if (map == null || map.Disposed) return cells;
+            EasternZhouLocalTerrainLayoutWorldComponent layouts = Find.World?.GetComponent<EasternZhouLocalTerrainLayoutWorldComponent>();
+            foreach (HistoricalEventInstance instance in HistoricalEventManager.Current?.AllInstances
+                ?? Enumerable.Empty<HistoricalEventInstance>())
+            {
+                HistoricalBanquetDef def = ConfigurationFor(instance);
+                if (def == null || instance.state == HistoricalEventState.Completed || def.foodAreaMarkerId.NullOrEmpty()) continue;
+                foreach (IntVec3 cell in layouts?.GetZoneCells(map, def.foodAreaMarkerId) ?? new List<IntVec3>())
+                    if (cell.InBounds(map)) cells.Add(cell);
+            }
+            return cells;
+        }
+
         public static void ReleaseControls(HistoricalEventInstance instance)
         {
             HistoricalBanquetRuntime runtime = instance?.accessionScene?.banquet;

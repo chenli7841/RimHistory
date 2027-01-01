@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 <Defs>
   <RimHistory.Core.DynamicPopulation.VillageDialogueDef>
     <defName>HRW_VLS010_Scholarly_Feeling_1</defName>
@@ -17,13 +17,8 @@
     <eventExpirationTicks>1800</eventExpirationTicks>
     <lines>
       <li>
-        <speakerRole>I</speakerRole>
-        <fallbackText>n</fallbackText>
-        <displayDurationTicks>180</displayDurationTicks>
-      </li>
-      <li>
-        <speakerRole>闲</speakerRole>
-        <fallbackText>暇</fallbackText>
+        <speakerRole>Initiator</speakerRole>
+        <fallbackText>闲暇读些书，倒不觉时日漫长。</fallbackText>
         <displayDurationTicks>180</displayDurationTicks>
       </li>
     </lines>
@@ -45,13 +40,8 @@
     <eventExpirationTicks>1800</eventExpirationTicks>
     <lines>
       <li>
-        <speakerRole>I</speakerRole>
-        <fallbackText>n</fallbackText>
-        <displayDurationTicks>180</displayDurationTicks>
-      </li>
-      <li>
-        <speakerRole>有</speakerRole>
-        <fallbackText>些</fallbackText>
+        <speakerRole>Initiator</speakerRole>
+        <fallbackText>有些道理，愈思量愈觉有趣。</fallbackText>
         <displayDurationTicks>180</displayDurationTicks>
       </li>
     </lines>
@@ -76,13 +66,8 @@
     <eventExpirationTicks>1800</eventExpirationTicks>
     <lines>
       <li>
-        <speakerRole>I</speakerRole>
-        <fallbackText>n</fallbackText>
-        <displayDurationTicks>180</displayDurationTicks>
-      </li>
-      <li>
-        <speakerRole>方</speakerRole>
-        <fallbackText>才</fallbackText>
+        <speakerRole>Initiator</speakerRole>
+        <fallbackText>方才读过的内容，仍值得慢慢回味。</fallbackText>
         <displayDurationTicks>180</displayDurationTicks>
       </li>
     </lines>
@@ -107,13 +92,8 @@
     <eventExpirationTicks>1800</eventExpirationTicks>
     <lines>
       <li>
-        <speakerRole>I</speakerRole>
-        <fallbackText>n</fallbackText>
-        <displayDurationTicks>180</displayDurationTicks>
-      </li>
-      <li>
-        <speakerRole>静</speakerRole>
-        <fallbackText>下</fallbackText>
+        <speakerRole>Initiator</speakerRole>
+        <fallbackText>静下来观察一阵，也能发现许多细节。</fallbackText>
         <displayDurationTicks>180</displayDurationTicks>
       </li>
     </lines>
@@ -166,12 +146,12 @@
     <lines>
       <li>
         <speakerRole>Initiator</speakerRole>
-        <fallbackText>你平日似乎颇喜欢读书。</fallbackText>
+        <fallbackText>闲暇时读些书，心中便觉充实。</fallbackText>
         <displayDurationTicks>180</displayDurationTicks>
       </li>
       <li>
         <speakerRole>Recipient</speakerRole>
-        <fallbackText>闲暇时读些书，心中便觉充实。</fallbackText>
+        <fallbackText>你平日似乎颇喜欢读书。</fallbackText>
         <displayDurationTicks>180</displayDurationTicks>
       </li>
     </lines>
@@ -195,13 +175,8 @@
     <eventExpirationTicks>1800</eventExpirationTicks>
     <lines>
       <li>
-        <speakerRole>I</speakerRole>
-        <fallbackText>n</fallbackText>
-        <displayDurationTicks>180</displayDurationTicks>
-      </li>
-      <li>
-        <speakerRole>闲</speakerRole>
-        <fallbackText>来</fallbackText>
+        <speakerRole>Initiator</speakerRole>
+        <fallbackText>闲来下一局，倒也有趣。</fallbackText>
         <displayDurationTicks>180</displayDurationTicks>
       </li>
     </lines>
@@ -223,13 +198,8 @@
     <eventExpirationTicks>1800</eventExpirationTicks>
     <lines>
       <li>
-        <speakerRole>I</speakerRole>
-        <fallbackText>n</fallbackText>
-        <displayDurationTicks>180</displayDurationTicks>
-      </li>
-      <li>
-        <speakerRole>棋</speakerRole>
-        <fallbackText>局</fallbackText>
+        <speakerRole>Initiator</speakerRole>
+        <fallbackText>棋局变化甚多，值得慢慢思量。</fallbackText>
         <displayDurationTicks>180</displayDurationTicks>
       </li>
     </lines>
@@ -254,13 +224,8 @@
     <eventExpirationTicks>1800</eventExpirationTicks>
     <lines>
       <li>
-        <speakerRole>I</speakerRole>
-        <fallbackText>n</fallbackText>
-        <displayDurationTicks>180</displayDurationTicks>
-      </li>
-      <li>
-        <speakerRole>方</speakerRole>
-        <fallbackText>才</fallbackText>
+        <speakerRole>Initiator</speakerRole>
+        <fallbackText>方才这一局，倒让人想再琢磨一阵。</fallbackText>
         <displayDurationTicks>180</displayDurationTicks>
       </li>
     </lines>
@@ -285,13 +250,8 @@
     <eventExpirationTicks>1800</eventExpirationTicks>
     <lines>
       <li>
-        <speakerRole>I</speakerRole>
-        <fallbackText>n</fallbackText>
-        <displayDurationTicks>180</displayDurationTicks>
-      </li>
-      <li>
-        <speakerRole>和</speakerRole>
-        <fallbackText>众</fallbackText>
+        <speakerRole>Initiator</speakerRole>
+        <fallbackText>和众人玩上一局，闲暇也过得快些。</fallbackText>
         <displayDurationTicks>180</displayDurationTicks>
       </li>
     </lines>
@@ -344,12 +304,12 @@
     <lines>
       <li>
         <speakerRole>Initiator</speakerRole>
-        <fallbackText>今日可有闲暇再下一局？</fallbackText>
+        <fallbackText>待手头的事做完，再来便好。</fallbackText>
         <displayDurationTicks>180</displayDurationTicks>
       </li>
       <li>
         <speakerRole>Recipient</speakerRole>
-        <fallbackText>待手头的事做完，再来便好。</fallbackText>
+        <fallbackText>今日可有闲暇再下一局？</fallbackText>
         <displayDurationTicks>180</displayDurationTicks>
       </li>
     </lines>
@@ -373,13 +333,8 @@
     <eventExpirationTicks>1800</eventExpirationTicks>
     <lines>
       <li>
-        <speakerRole>I</speakerRole>
-        <fallbackText>n</fallbackText>
-        <displayDurationTicks>180</displayDurationTicks>
-      </li>
-      <li>
-        <speakerRole>在</speakerRole>
-        <fallbackText>屋</fallbackText>
+        <speakerRole>Initiator</speakerRole>
+        <fallbackText>在屋中坐久了，倒想活动活动。</fallbackText>
         <displayDurationTicks>180</displayDurationTicks>
       </li>
     </lines>
@@ -401,13 +356,8 @@
     <eventExpirationTicks>1800</eventExpirationTicks>
     <lines>
       <li>
-        <speakerRole>I</speakerRole>
-        <fallbackText>n</fallbackText>
-        <displayDurationTicks>180</displayDurationTicks>
-      </li>
-      <li>
-        <speakerRole>偶</speakerRole>
-        <fallbackText>尔</fallbackText>
+        <speakerRole>Initiator</speakerRole>
+        <fallbackText>偶尔走动一阵，身上也自在些。</fallbackText>
         <displayDurationTicks>180</displayDurationTicks>
       </li>
     </lines>
@@ -432,13 +382,8 @@
     <eventExpirationTicks>1800</eventExpirationTicks>
     <lines>
       <li>
-        <speakerRole>I</speakerRole>
-        <fallbackText>n</fallbackText>
-        <displayDurationTicks>180</displayDurationTicks>
-      </li>
-      <li>
-        <speakerRole>方</speakerRole>
-        <fallbackText>才</fallbackText>
+        <speakerRole>Initiator</speakerRole>
+        <fallbackText>方才活动一阵，精神舒展了不少。</fallbackText>
         <displayDurationTicks>180</displayDurationTicks>
       </li>
     </lines>
@@ -463,13 +408,8 @@
     <eventExpirationTicks>1800</eventExpirationTicks>
     <lines>
       <li>
-        <speakerRole>I</speakerRole>
-        <fallbackText>n</fallbackText>
-        <displayDurationTicks>180</displayDurationTicks>
-      </li>
-      <li>
-        <speakerRole>出</speakerRole>
-        <fallbackText>来</fallbackText>
+        <speakerRole>Initiator</speakerRole>
+        <fallbackText>出来走走，看看周围景色也好。</fallbackText>
         <displayDurationTicks>180</displayDurationTicks>
       </li>
     </lines>
@@ -522,12 +462,12 @@
     <lines>
       <li>
         <speakerRole>Initiator</speakerRole>
-        <fallbackText>今日天气尚可，不妨走动一阵。</fallbackText>
+        <fallbackText>好，活动过后再回去歇息。</fallbackText>
         <displayDurationTicks>180</displayDurationTicks>
       </li>
       <li>
         <speakerRole>Recipient</speakerRole>
-        <fallbackText>好，活动过后再回去歇息。</fallbackText>
+        <fallbackText>今日天气尚可，不妨走动一阵。</fallbackText>
         <displayDurationTicks>180</displayDurationTicks>
       </li>
     </lines>
@@ -551,13 +491,8 @@
     <eventExpirationTicks>1800</eventExpirationTicks>
     <lines>
       <li>
-        <speakerRole>I</speakerRole>
-        <fallbackText>n</fallbackText>
-        <displayDurationTicks>180</displayDurationTicks>
-      </li>
-      <li>
-        <speakerRole>草</speakerRole>
-        <fallbackText>木</fallbackText>
+        <speakerRole>Initiator</speakerRole>
+        <fallbackText>草木之间，细看各有其趣。</fallbackText>
         <displayDurationTicks>180</displayDurationTicks>
       </li>
     </lines>
@@ -579,13 +514,8 @@
     <eventExpirationTicks>1800</eventExpirationTicks>
     <lines>
       <li>
-        <speakerRole>I</speakerRole>
-        <fallbackText>n</fallbackText>
-        <displayDurationTicks>180</displayDurationTicks>
-      </li>
-      <li>
-        <speakerRole>雕</speakerRole>
-        <fallbackText>工</fallbackText>
+        <speakerRole>Initiator</speakerRole>
+        <fallbackText>雕工之妙，往往要慢慢看才知。</fallbackText>
         <displayDurationTicks>180</displayDurationTicks>
       </li>
     </lines>
@@ -610,13 +540,8 @@
     <eventExpirationTicks>1800</eventExpirationTicks>
     <lines>
       <li>
-        <speakerRole>I</speakerRole>
-        <fallbackText>n</fallbackText>
-        <displayDurationTicks>180</displayDurationTicks>
-      </li>
-      <li>
-        <speakerRole>这</speakerRole>
-        <fallbackText>件</fallbackText>
+        <speakerRole>Initiator</speakerRole>
+        <fallbackText>这件作品的细处，确实值得多看一会儿。</fallbackText>
         <displayDurationTicks>180</displayDurationTicks>
       </li>
     </lines>
@@ -641,13 +566,8 @@
     <eventExpirationTicks>1800</eventExpirationTicks>
     <lines>
       <li>
-        <speakerRole>I</speakerRole>
-        <fallbackText>n</fallbackText>
-        <displayDurationTicks>180</displayDurationTicks>
-      </li>
-      <li>
-        <speakerRole>这</speakerRole>
-        <fallbackText>些</fallbackText>
+        <speakerRole>Initiator</speakerRole>
+        <fallbackText>这些草木看久了，倒也觉得赏心悦目。</fallbackText>
         <displayDurationTicks>180</displayDurationTicks>
       </li>
     </lines>
@@ -700,12 +620,12 @@
     <lines>
       <li>
         <speakerRole>Initiator</speakerRole>
-        <fallbackText>你也留意到这处装饰了吗？</fallbackText>
+        <fallbackText>看得仔细些，确有不少讲究。</fallbackText>
         <displayDurationTicks>180</displayDurationTicks>
       </li>
       <li>
         <speakerRole>Recipient</speakerRole>
-        <fallbackText>看得仔细些，确有不少讲究。</fallbackText>
+        <fallbackText>你也留意到这处装饰了吗？</fallbackText>
         <displayDurationTicks>180</displayDurationTicks>
       </li>
     </lines>
@@ -729,13 +649,8 @@
     <eventExpirationTicks>1800</eventExpirationTicks>
     <lines>
       <li>
-        <speakerRole>I</speakerRole>
-        <fallbackText>n</fallbackText>
-        <displayDurationTicks>180</displayDurationTicks>
-      </li>
-      <li>
-        <speakerRole>闲</speakerRole>
-        <fallbackText>来</fallbackText>
+        <speakerRole>Initiator</speakerRole>
+        <fallbackText>闲来听些乐声，倒能忘却时日。</fallbackText>
         <displayDurationTicks>180</displayDurationTicks>
       </li>
     </lines>
@@ -757,13 +672,8 @@
     <eventExpirationTicks>1800</eventExpirationTicks>
     <lines>
       <li>
-        <speakerRole>I</speakerRole>
-        <fallbackText>n</fallbackText>
-        <displayDurationTicks>180</displayDurationTicks>
-      </li>
-      <li>
-        <speakerRole>乐</speakerRole>
-        <fallbackText>声</fallbackText>
+        <speakerRole>Initiator</speakerRole>
+        <fallbackText>乐声之趣，原不必时时言说。</fallbackText>
         <displayDurationTicks>180</displayDurationTicks>
       </li>
     </lines>
@@ -788,13 +698,8 @@
     <eventExpirationTicks>1800</eventExpirationTicks>
     <lines>
       <li>
-        <speakerRole>I</speakerRole>
-        <fallbackText>n</fallbackText>
-        <displayDurationTicks>180</displayDurationTicks>
-      </li>
-      <li>
-        <speakerRole>方</speakerRole>
-        <fallbackText>才</fallbackText>
+        <speakerRole>Initiator</speakerRole>
+        <fallbackText>方才的演奏听来颇为舒畅。</fallbackText>
         <displayDurationTicks>180</displayDurationTicks>
       </li>
     </lines>
@@ -819,13 +724,8 @@
     <eventExpirationTicks>1800</eventExpirationTicks>
     <lines>
       <li>
-        <speakerRole>I</speakerRole>
-        <fallbackText>n</fallbackText>
-        <displayDurationTicks>180</displayDurationTicks>
-      </li>
-      <li>
-        <speakerRole>有</speakerRole>
-        <fallbackText>人</fallbackText>
+        <speakerRole>Initiator</speakerRole>
+        <fallbackText>有人奏乐时，停下来听一阵也好。</fallbackText>
         <displayDurationTicks>180</displayDurationTicks>
       </li>
     </lines>
@@ -878,12 +778,12 @@
     <lines>
       <li>
         <speakerRole>Initiator</speakerRole>
-        <fallbackText>方才那段乐声，你听见了吗？</fallbackText>
+        <fallbackText>听见了，余音还在耳边。</fallbackText>
         <displayDurationTicks>180</displayDurationTicks>
       </li>
       <li>
         <speakerRole>Recipient</speakerRole>
-        <fallbackText>听见了，余音还在耳边。</fallbackText>
+        <fallbackText>方才那段乐声，你听见了吗？</fallbackText>
         <displayDurationTicks>180</displayDurationTicks>
       </li>
     </lines>
@@ -907,13 +807,8 @@
     <eventExpirationTicks>1800</eventExpirationTicks>
     <lines>
       <li>
-        <speakerRole>I</speakerRole>
-        <fallbackText>n</fallbackText>
-        <displayDurationTicks>180</displayDurationTicks>
-      </li>
-      <li>
-        <speakerRole>众</speakerRole>
-        <fallbackText>人</fallbackText>
+        <speakerRole>Initiator</speakerRole>
+        <fallbackText>众人聚在一处，倒也热闹。</fallbackText>
         <displayDurationTicks>180</displayDurationTicks>
       </li>
     </lines>
@@ -935,13 +830,8 @@
     <eventExpirationTicks>1800</eventExpirationTicks>
     <lines>
       <li>
-        <speakerRole>I</speakerRole>
-        <fallbackText>n</fallbackText>
-        <displayDurationTicks>180</displayDurationTicks>
-      </li>
-      <li>
-        <speakerRole>闲</speakerRole>
-        <fallbackText>来</fallbackText>
+        <speakerRole>Initiator</speakerRole>
+        <fallbackText>闲来与邻里说几句话，时日也过得快些。</fallbackText>
         <displayDurationTicks>180</displayDurationTicks>
       </li>
     </lines>
@@ -966,13 +856,8 @@
     <eventExpirationTicks>1800</eventExpirationTicks>
     <lines>
       <li>
-        <speakerRole>I</speakerRole>
-        <fallbackText>n</fallbackText>
-        <displayDurationTicks>180</displayDurationTicks>
-      </li>
-      <li>
-        <speakerRole>同</speakerRole>
-        <fallbackText>众</fallbackText>
+        <speakerRole>Initiator</speakerRole>
+        <fallbackText>同众人一起活动，气氛倒是不错。</fallbackText>
         <displayDurationTicks>180</displayDurationTicks>
       </li>
     </lines>
@@ -997,13 +882,8 @@
     <eventExpirationTicks>1800</eventExpirationTicks>
     <lines>
       <li>
-        <speakerRole>I</speakerRole>
-        <fallbackText>n</fallbackText>
-        <displayDurationTicks>180</displayDurationTicks>
-      </li>
-      <li>
-        <speakerRole>在</speakerRole>
-        <fallbackText>公</fallbackText>
+        <speakerRole>Initiator</speakerRole>
+        <fallbackText>在公共厅中歇息，身边有人也不冷清。</fallbackText>
         <displayDurationTicks>180</displayDurationTicks>
       </li>
     </lines>
@@ -1056,12 +936,12 @@
     <lines>
       <li>
         <speakerRole>Initiator</speakerRole>
-        <fallbackText>今日厅中倒有不少人。</fallbackText>
+        <fallbackText>大家各自闲谈，倒也自在。</fallbackText>
         <displayDurationTicks>180</displayDurationTicks>
       </li>
       <li>
         <speakerRole>Recipient</speakerRole>
-        <fallbackText>大家各自闲谈，倒也自在。</fallbackText>
+        <fallbackText>今日厅中倒有不少人。</fallbackText>
         <displayDurationTicks>180</displayDurationTicks>
       </li>
     </lines>
@@ -1085,13 +965,8 @@
     <eventExpirationTicks>1800</eventExpirationTicks>
     <lines>
       <li>
-        <speakerRole>I</speakerRole>
-        <fallbackText>n</fallbackText>
-        <displayDurationTicks>180</displayDurationTicks>
-      </li>
-      <li>
-        <speakerRole>独</speakerRole>
-        <fallbackText>自</fallbackText>
+        <speakerRole>Initiator</speakerRole>
+        <fallbackText>独自在此坐坐，也是一件乐事。</fallbackText>
         <displayDurationTicks>180</displayDurationTicks>
       </li>
     </lines>
@@ -1113,13 +988,8 @@
     <eventExpirationTicks>1800</eventExpirationTicks>
     <lines>
       <li>
-        <speakerRole>I</speakerRole>
-        <fallbackText>n</fallbackText>
-        <displayDurationTicks>180</displayDurationTicks>
-      </li>
-      <li>
-        <speakerRole>有</speakerRole>
-        <fallbackText>时</fallbackText>
+        <speakerRole>Initiator</speakerRole>
+        <fallbackText>有时不必言语，静静歇息便好。</fallbackText>
         <displayDurationTicks>180</displayDurationTicks>
       </li>
     </lines>
@@ -1144,13 +1014,8 @@
     <eventExpirationTicks>1800</eventExpirationTicks>
     <lines>
       <li>
-        <speakerRole>I</speakerRole>
-        <fallbackText>n</fallbackText>
-        <displayDurationTicks>180</displayDurationTicks>
-      </li>
-      <li>
-        <speakerRole>读</speakerRole>
-        <fallbackText>过</fallbackText>
+        <speakerRole>Initiator</speakerRole>
+        <fallbackText>读过一阵书，心里也安静下来。</fallbackText>
         <displayDurationTicks>180</displayDurationTicks>
       </li>
     </lines>
@@ -1175,13 +1040,8 @@
     <eventExpirationTicks>1800</eventExpirationTicks>
     <lines>
       <li>
-        <speakerRole>I</speakerRole>
-        <fallbackText>n</fallbackText>
-        <displayDurationTicks>180</displayDurationTicks>
-      </li>
-      <li>
-        <speakerRole>四</speakerRole>
-        <fallbackText>下</fallbackText>
+        <speakerRole>Initiator</speakerRole>
+        <fallbackText>四下清静，正好坐一会儿。</fallbackText>
         <displayDurationTicks>180</displayDurationTicks>
       </li>
     </lines>
@@ -1234,12 +1094,12 @@
     <lines>
       <li>
         <speakerRole>Initiator</speakerRole>
-        <fallbackText>此处倒清静得很。</fallbackText>
+        <fallbackText>是啊，安静歇息一阵正好。</fallbackText>
         <displayDurationTicks>180</displayDurationTicks>
       </li>
       <li>
         <speakerRole>Recipient</speakerRole>
-        <fallbackText>是啊，安静歇息一阵正好。</fallbackText>
+        <fallbackText>此处倒清静得很。</fallbackText>
         <displayDurationTicks>180</displayDurationTicks>
       </li>
     </lines>
@@ -1263,13 +1123,8 @@
     <eventExpirationTicks>1800</eventExpirationTicks>
     <lines>
       <li>
-        <speakerRole>I</speakerRole>
-        <fallbackText>n</fallbackText>
-        <displayDurationTicks>180</displayDurationTicks>
-      </li>
-      <li>
-        <speakerRole>闲</speakerRole>
-        <fallbackText>来</fallbackText>
+        <speakerRole>Initiator</speakerRole>
+        <fallbackText>闲来能与家人相伴，便已很好。</fallbackText>
         <displayDurationTicks>180</displayDurationTicks>
       </li>
     </lines>
@@ -1291,13 +1146,8 @@
     <eventExpirationTicks>1800</eventExpirationTicks>
     <lines>
       <li>
-        <speakerRole>I</speakerRole>
-        <fallbackText>n</fallbackText>
-        <displayDurationTicks>180</displayDurationTicks>
-      </li>
-      <li>
-        <speakerRole>归</speakerRole>
-        <fallbackText>家</fallbackText>
+        <speakerRole>Initiator</speakerRole>
+        <fallbackText>归家歇息，也自有一份安稳。</fallbackText>
         <displayDurationTicks>180</displayDurationTicks>
       </li>
     </lines>
@@ -1322,13 +1172,8 @@
     <eventExpirationTicks>1800</eventExpirationTicks>
     <lines>
       <li>
-        <speakerRole>I</speakerRole>
-        <fallbackText>n</fallbackText>
-        <displayDurationTicks>180</displayDurationTicks>
-      </li>
-      <li>
-        <speakerRole>能</speakerRole>
-        <fallbackText>与</fallbackText>
+        <speakerRole>Initiator</speakerRole>
+        <fallbackText>能与家人一同坐坐，便觉舒心。</fallbackText>
         <displayDurationTicks>180</displayDurationTicks>
       </li>
     </lines>
@@ -1353,13 +1198,8 @@
     <eventExpirationTicks>1800</eventExpirationTicks>
     <lines>
       <li>
-        <speakerRole>I</speakerRole>
-        <fallbackText>n</fallbackText>
-        <displayDurationTicks>180</displayDurationTicks>
-      </li>
-      <li>
-        <speakerRole>在</speakerRole>
-        <fallbackText>家</fallbackText>
+        <speakerRole>Initiator</speakerRole>
+        <fallbackText>在家中安静歇息，时光也很平和。</fallbackText>
         <displayDurationTicks>180</displayDurationTicks>
       </li>
     </lines>
@@ -1412,12 +1252,12 @@
     <lines>
       <li>
         <speakerRole>Initiator</speakerRole>
-        <fallbackText>闲暇时能在一处坐坐，甚好。</fallbackText>
+        <fallbackText>是啊，寻常相伴便已足够。</fallbackText>
         <displayDurationTicks>180</displayDurationTicks>
       </li>
       <li>
         <speakerRole>Recipient</speakerRole>
-        <fallbackText>是啊，寻常相伴便已足够。</fallbackText>
+        <fallbackText>闲暇时能在一处坐坐，甚好。</fallbackText>
         <displayDurationTicks>180</displayDurationTicks>
       </li>
     </lines>
@@ -1441,13 +1281,8 @@
     <eventExpirationTicks>1800</eventExpirationTicks>
     <lines>
       <li>
-        <speakerRole>I</speakerRole>
-        <fallbackText>n</fallbackText>
-        <displayDurationTicks>180</displayDurationTicks>
-      </li>
-      <li>
-        <speakerRole>世</speakerRole>
-        <fallbackText>间</fallbackText>
+        <speakerRole>Initiator</speakerRole>
+        <fallbackText>世间器物甚多，未曾见过的想来还有不少。</fallbackText>
         <displayDurationTicks>180</displayDurationTicks>
       </li>
     </lines>
@@ -1469,13 +1304,8 @@
     <eventExpirationTicks>1800</eventExpirationTicks>
     <lines>
       <li>
-        <speakerRole>I</speakerRole>
-        <fallbackText>n</fallbackText>
-        <displayDurationTicks>180</displayDurationTicks>
-      </li>
-      <li>
-        <speakerRole>遇</speakerRole>
-        <fallbackText>到</fallbackText>
+        <speakerRole>Initiator</speakerRole>
+        <fallbackText>遇到新鲜事物，总想多看几眼。</fallbackText>
         <displayDurationTicks>180</displayDurationTicks>
       </li>
     </lines>
@@ -1500,13 +1330,8 @@
     <eventExpirationTicks>1800</eventExpirationTicks>
     <lines>
       <li>
-        <speakerRole>I</speakerRole>
-        <fallbackText>n</fallbackText>
-        <displayDurationTicks>180</displayDurationTicks>
-      </li>
-      <li>
-        <speakerRole>方</speakerRole>
-        <fallbackText>才</fallbackText>
+        <speakerRole>Initiator</speakerRole>
+        <fallbackText>方才试过这件设施，确有些新意。</fallbackText>
         <displayDurationTicks>180</displayDurationTicks>
       </li>
     </lines>
@@ -1531,13 +1356,8 @@
     <eventExpirationTicks>1800</eventExpirationTicks>
     <lines>
       <li>
-        <speakerRole>I</speakerRole>
-        <fallbackText>n</fallbackText>
-        <displayDurationTicks>180</displayDurationTicks>
-      </li>
-      <li>
-        <speakerRole>这</speakerRole>
-        <fallbackText>处</fallbackText>
+        <speakerRole>Initiator</speakerRole>
+        <fallbackText>这处陈设还有些细节值得留意。</fallbackText>
         <displayDurationTicks>180</displayDurationTicks>
       </li>
     </lines>
@@ -1590,12 +1410,12 @@
     <lines>
       <li>
         <speakerRole>Initiator</speakerRole>
-        <fallbackText>此物你先前用过吗？</fallbackText>
+        <fallbackText>还没有，改日倒想仔细看看。</fallbackText>
         <displayDurationTicks>180</displayDurationTicks>
       </li>
       <li>
         <speakerRole>Recipient</speakerRole>
-        <fallbackText>还没有，改日倒想仔细看看。</fallbackText>
+        <fallbackText>此物你先前用过吗？</fallbackText>
         <displayDurationTicks>180</displayDurationTicks>
       </li>
     </lines>
@@ -1619,13 +1439,8 @@
     <eventExpirationTicks>1800</eventExpirationTicks>
     <lines>
       <li>
-        <speakerRole>I</speakerRole>
-        <fallbackText>n</fallbackText>
-        <displayDurationTicks>180</displayDurationTicks>
-      </li>
-      <li>
-        <speakerRole>饭</speakerRole>
-        <fallbackText>食</fallbackText>
+        <speakerRole>Initiator</speakerRole>
+        <fallbackText>饭食之趣，也在于细细品尝。</fallbackText>
         <displayDurationTicks>180</displayDurationTicks>
       </li>
     </lines>
@@ -1647,13 +1462,8 @@
     <eventExpirationTicks>1800</eventExpirationTicks>
     <lines>
       <li>
-        <speakerRole>I</speakerRole>
-        <fallbackText>n</fallbackText>
-        <displayDurationTicks>180</displayDurationTicks>
-      </li>
-      <li>
-        <speakerRole>寻</speakerRole>
-        <fallbackText>常</fallbackText>
+        <speakerRole>Initiator</speakerRole>
+        <fallbackText>寻常食材若能做得可口，也是一门技艺。</fallbackText>
         <displayDurationTicks>180</displayDurationTicks>
       </li>
     </lines>
@@ -1678,13 +1488,8 @@
     <eventExpirationTicks>1800</eventExpirationTicks>
     <lines>
       <li>
-        <speakerRole>I</speakerRole>
-        <fallbackText>n</fallbackText>
-        <displayDurationTicks>180</displayDurationTicks>
-      </li>
-      <li>
-        <speakerRole>今</speakerRole>
-        <fallbackText>日</fallbackText>
+        <speakerRole>Initiator</speakerRole>
+        <fallbackText>今日这顿饭食，滋味确实不错。</fallbackText>
         <displayDurationTicks>180</displayDurationTicks>
       </li>
     </lines>
@@ -1709,13 +1514,8 @@
     <eventExpirationTicks>1800</eventExpirationTicks>
     <lines>
       <li>
-        <speakerRole>I</speakerRole>
-        <fallbackText>n</fallbackText>
-        <displayDurationTicks>180</displayDurationTicks>
-      </li>
-      <li>
-        <speakerRole>饭</speakerRole>
-        <fallbackText>后</fallbackText>
+        <speakerRole>Initiator</speakerRole>
+        <fallbackText>饭后坐上一阵，回味方才的滋味。</fallbackText>
         <displayDurationTicks>180</displayDurationTicks>
       </li>
     </lines>
@@ -1768,12 +1568,12 @@
     <lines>
       <li>
         <speakerRole>Initiator</speakerRole>
-        <fallbackText>今日饭食可还合口？</fallbackText>
+        <fallbackText>甚好，寻常饭食也能吃得舒心。</fallbackText>
         <displayDurationTicks>180</displayDurationTicks>
       </li>
       <li>
         <speakerRole>Recipient</speakerRole>
-        <fallbackText>甚好，寻常饭食也能吃得舒心。</fallbackText>
+        <fallbackText>今日饭食可还合口？</fallbackText>
         <displayDurationTicks>180</displayDurationTicks>
       </li>
     </lines>
@@ -1797,13 +1597,8 @@
     <eventExpirationTicks>1800</eventExpirationTicks>
     <lines>
       <li>
-        <speakerRole>I</speakerRole>
-        <fallbackText>n</fallbackText>
-        <displayDurationTicks>180</displayDurationTicks>
-      </li>
-      <li>
-        <speakerRole>草</speakerRole>
-        <fallbackText>木</fallbackText>
+        <speakerRole>Initiator</speakerRole>
+        <fallbackText>草木之间，自有许多意趣。</fallbackText>
         <displayDurationTicks>180</displayDurationTicks>
       </li>
     </lines>
@@ -1825,13 +1620,8 @@
     <eventExpirationTicks>1800</eventExpirationTicks>
     <lines>
       <li>
-        <speakerRole>I</speakerRole>
-        <fallbackText>n</fallbackText>
-        <displayDurationTicks>180</displayDurationTicks>
-      </li>
-      <li>
-        <speakerRole>闲</speakerRole>
-        <fallbackText>来</fallbackText>
+        <speakerRole>Initiator</speakerRole>
+        <fallbackText>闲来望望山林，心中也觉开阔。</fallbackText>
         <displayDurationTicks>180</displayDurationTicks>
       </li>
     </lines>
@@ -1856,13 +1646,8 @@
     <eventExpirationTicks>1800</eventExpirationTicks>
     <lines>
       <li>
-        <speakerRole>I</speakerRole>
-        <fallbackText>n</fallbackText>
-        <displayDurationTicks>180</displayDurationTicks>
-      </li>
-      <li>
-        <speakerRole>方</speakerRole>
-        <fallbackText>才</fallbackText>
+        <speakerRole>Initiator</speakerRole>
+        <fallbackText>方才细看周围草木，发现些新变化。</fallbackText>
         <displayDurationTicks>180</displayDurationTicks>
       </li>
     </lines>
@@ -1887,13 +1672,8 @@
     <eventExpirationTicks>1800</eventExpirationTicks>
     <lines>
       <li>
-        <speakerRole>I</speakerRole>
-        <fallbackText>n</fallbackText>
-        <displayDurationTicks>180</displayDurationTicks>
-      </li>
-      <li>
-        <speakerRole>盆</speakerRole>
-        <fallbackText>栽</fallbackText>
+        <speakerRole>Initiator</speakerRole>
+        <fallbackText>盆栽长势不错，看着也令人舒心。</fallbackText>
         <displayDurationTicks>180</displayDurationTicks>
       </li>
     </lines>
@@ -1946,12 +1726,12 @@
     <lines>
       <li>
         <speakerRole>Initiator</speakerRole>
-        <fallbackText>近旁草木看起来颇有生气。</fallbackText>
+        <fallbackText>是啊，细看时总能发现些变化。</fallbackText>
         <displayDurationTicks>180</displayDurationTicks>
       </li>
       <li>
         <speakerRole>Recipient</speakerRole>
-        <fallbackText>是啊，细看时总能发现些变化。</fallbackText>
+        <fallbackText>近旁草木看起来颇有生气。</fallbackText>
         <displayDurationTicks>180</displayDurationTicks>
       </li>
     </lines>
@@ -1975,13 +1755,8 @@
     <eventExpirationTicks>1800</eventExpirationTicks>
     <lines>
       <li>
-        <speakerRole>I</speakerRole>
-        <fallbackText>n</fallbackText>
-        <displayDurationTicks>180</displayDurationTicks>
-      </li>
-      <li>
-        <speakerRole>闲</speakerRole>
-        <fallbackText>来</fallbackText>
+        <speakerRole>Initiator</speakerRole>
+        <fallbackText>闲来安坐片刻，便觉舒坦。</fallbackText>
         <displayDurationTicks>180</displayDurationTicks>
       </li>
     </lines>
@@ -2003,13 +1778,8 @@
     <eventExpirationTicks>1800</eventExpirationTicks>
     <lines>
       <li>
-        <speakerRole>I</speakerRole>
-        <fallbackText>n</fallbackText>
-        <displayDurationTicks>180</displayDurationTicks>
-      </li>
-      <li>
-        <speakerRole>忙</speakerRole>
-        <fallbackText>过</fallbackText>
+        <speakerRole>Initiator</speakerRole>
+        <fallbackText>忙过一日，能安然歇息便好。</fallbackText>
         <displayDurationTicks>180</displayDurationTicks>
       </li>
     </lines>
@@ -2034,13 +1804,8 @@
     <eventExpirationTicks>1800</eventExpirationTicks>
     <lines>
       <li>
-        <speakerRole>I</speakerRole>
-        <fallbackText>n</fallbackText>
-        <displayDurationTicks>180</displayDurationTicks>
-      </li>
-      <li>
-        <speakerRole>在</speakerRole>
-        <fallbackText>此</fallbackText>
+        <speakerRole>Initiator</speakerRole>
+        <fallbackText>在此坐上一阵，身上轻松了些。</fallbackText>
         <displayDurationTicks>180</displayDurationTicks>
       </li>
     </lines>
@@ -2065,13 +1830,8 @@
     <eventExpirationTicks>1800</eventExpirationTicks>
     <lines>
       <li>
-        <speakerRole>I</speakerRole>
-        <fallbackText>n</fallbackText>
-        <displayDurationTicks>180</displayDurationTicks>
-      </li>
-      <li>
-        <speakerRole>围</speakerRole>
-        <fallbackText>炉</fallbackText>
+        <speakerRole>Initiator</speakerRole>
+        <fallbackText>围炉歇息一阵，确实暖和舒适。</fallbackText>
         <displayDurationTicks>180</displayDurationTicks>
       </li>
     </lines>
@@ -2124,12 +1884,12 @@
     <lines>
       <li>
         <speakerRole>Initiator</speakerRole>
-        <fallbackText>此处坐着倒很安稳。</fallbackText>
+        <fallbackText>是啊，歇上一阵正合适。</fallbackText>
         <displayDurationTicks>180</displayDurationTicks>
       </li>
       <li>
         <speakerRole>Recipient</speakerRole>
-        <fallbackText>是啊，歇上一阵正合适。</fallbackText>
+        <fallbackText>此处坐着倒很安稳。</fallbackText>
         <displayDurationTicks>180</displayDurationTicks>
       </li>
     </lines>

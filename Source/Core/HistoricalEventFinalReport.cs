@@ -211,21 +211,6 @@ namespace RimHistory.Core
 
         private static void CaptureAccessionAchievements(HistoricalEventFinalReport report, HistoricalEventInstance instance)
         {
-            HistoricalCeremonyPreparationSnapshot prep = instance.preparationAchievements?.snapshot;
-            HistoricalCeremonyPreparationRuntime prepRuntime = instance.preparationAchievements;
-            HistoricalCeremonyPreparationResult prepResult = prep?.result
-                ?? (prepRuntime?.lifecycle == HistoricalPreparationLifecycle.Finalized ? prepRuntime.current : null);
-            int prepVersion = prep?.evaluationVersion ?? (prepResult == null ? 0 : 1);
-            int prepTick = prep?.capturedTick ?? prepRuntime?.finalizedTick ?? -1;
-            AddPreparationResult(report, "ZW_Accession_Floor", "礼乐未绝", prepResult, prepResult?.FloorTier ?? HistoricalAchievementTier.NotEvaluated, prepVersion, prepTick,
-                Metric("人工地板", prepResult == null ? "原始评价数据未保存" : prepResult.ArtificialFloorCellCount + " / " + prepResult.EligibleFloorCellCount + "格"),
-                Metric("覆盖率", prepResult == null ? "原始评价数据未保存" : (prepResult.ArtificialFloorCoverage * 100f).ToString("0.0") + "%"));
-            AddPreparationResult(report, "ZW_Accession_Cleanliness", "一尘不染", prepResult, prepResult?.CleanlinessTier ?? HistoricalAchievementTier.NotEvaluated, prepVersion, prepTick,
-                Metric("洁净地格", prepResult == null ? "原始评价数据未保存" : prepResult.CleanCellCount + " / " + prepResult.EvaluatedCellCount + "格"),
-                Metric("污物 / 血迹 / 暴露尸体", prepResult == null ? "原始评价数据未保存" : prepResult.FilthThingCount + " / " + prepResult.BloodFilthCount + " / " + prepResult.CorpseCount));
-            AddPreparationResult(report, "ZW_Accession_Lighting", "礼火长明", prepResult, prepResult?.LightingTier ?? HistoricalAchievementTier.NotEvaluated, prepVersion, prepTick,
-                Metric("有效古代照明", prepResult == null ? "原始评价数据未保存" : prepResult.ActiveLightingBuildingCount + " / " + prepResult.TotalEligibleLightingBuildings + "座"));
-
             HistoricalCeremonySeatingSnapshot seating = instance.accessionScene?.seating?.snapshot;
             AddSnapshotResult(report, "ZW_Accession_Seating", "宾至如归", seating?.evaluationAvailable == true,
                 seating?.tier ?? HistoricalAchievementTier.NotEvaluated, seating?.evaluationVersion ?? 0,
@@ -257,7 +242,7 @@ namespace RimHistory.Core
             report.achievements.Add(new HistoricalAchievementReportResult
             {
                 achievementId = "ZW_Accession_BuildingPlan",
-                label = "礼院落成",
+                label = "即位场地蓝图建成",
                 state = completedHall != null ? HistoricalReportEvaluationState.Awarded : HistoricalReportEvaluationState.NotAwarded,
                 evaluationVersion = 1,
                 evaluatedTick = completedHall?.completedTick ?? Find.TickManager?.TicksGame ?? -1,
@@ -267,15 +252,6 @@ namespace RimHistory.Core
                     Metric("完工时间", completedHall == null ? "未完工" : completedHall.completedTick.ToString(CultureInfo.InvariantCulture))
                 }
             });
-        }
-
-        private static void AddPreparationResult(HistoricalEventFinalReport report, string id, string label,
-            HistoricalCeremonyPreparationResult result, HistoricalAchievementTier tier, int version, int tick,
-            params HistoricalReportMetric[] metrics)
-        {
-            AddSnapshotResult(report, id, label, result?.EvaluationAvailable == true,
-                tier, version, tick,
-                result == null ? "正式评价快照未保存" : "评价数据不可用", metrics);
         }
 
         private static void AddSnapshotResult(HistoricalEventFinalReport report, string id, string label,

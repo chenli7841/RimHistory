@@ -55,8 +55,18 @@ namespace RimHistory.Core
         public static bool CanPlayerAttackTarget(Thing target, Thing attacker)
         {
             if (target == null || attacker?.Faction != Faction.OfPlayer) return true;
-            if (target is Pawn pawn && IsHistoricalArmyPawn(pawn)) return false;
+            if (target is Pawn pawn && (IsHistoricalArmyPawn(pawn) || IsProtectedAccessionPawn(pawn))) return false;
             return true;
+        }
+
+        private static bool IsProtectedAccessionPawn(Pawn pawn)
+        {
+            if (pawn?.Map == null || pawn.Map.IsPocketMap || !pawn.Map.Tile.Valid
+                || !HistoricalPopulationController.IsHistoricalPawn(pawn)) return false;
+            HistoricalEventInstance instance = HistoricalEventManager.Current?.GetLiveEventForTile((int)pawn.Map.Tile);
+            return instance?.eventId == "HE_ZhengWuGongAccession"
+                && instance.accessionScene?.started == true
+                && !instance.accessionScene.resultApplied;
         }
 
         private static HistoricalEventInstance GetActiveBattle(Map map)
@@ -282,6 +292,19 @@ namespace RimHistory.Core
             }
         }
 
+        [HarmonyPatch(typeof(AttackTargetFinder), nameof(AttackTargetFinder.BestAttackTarget))]
+        private static class HistoricalPlayerAttackTargetSearchPatch
+        {
+            private static void Prefix(object[] __args, ref Predicate<Thing> validator)
+            {
+                Thing attacker = __args?.OfType<IAttackTargetSearcher>().FirstOrDefault()?.Thing;
+                if (attacker?.Faction != Faction.OfPlayer) return;
+                Predicate<Thing> previous = validator;
+                validator = target => CanPlayerAttackTarget(target, attacker)
+                    && (previous == null || previous(target));
+            }
+        }
+
         [HarmonyPatch]
         private static class HistoricalPlayerAttackCastPatch
         {
@@ -318,7 +341,8 @@ namespace RimHistory.Core
         private static class HistoricalPlayerTrapPatch
         {
             private static bool Prefix(Building_Trap __instance, Pawn p) =>
-                !(__instance.Faction == Faction.OfPlayer && IsHistoricalArmyPawn(p));
+                !(__instance.Faction == Faction.OfPlayer
+                    && (IsHistoricalArmyPawn(p) || IsProtectedAccessionPawn(p)));
         }
 
         [HarmonyPatch(typeof(Thing), nameof(Thing.TakeDamage))]
@@ -327,7 +351,7 @@ namespace RimHistory.Core
             private static bool Prefix(Thing __instance, DamageInfo dinfo,
                 ref DamageWorker.DamageResult __result)
             {
-                if (!(__instance is Pawn target) || !IsHistoricalArmyPawn(target)
+                if (!(__instance is Pawn target) || !(IsHistoricalArmyPawn(target) || IsProtectedAccessionPawn(target))
                     || dinfo.Instigator?.Faction != Faction.OfPlayer) return true;
                 __result = default(DamageWorker.DamageResult);
                 return false;

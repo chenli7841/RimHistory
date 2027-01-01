@@ -122,6 +122,7 @@ namespace RimHistory.Core.DynamicPopulation
                 return;
             }
 
+            long rebuildStartedAt = VillagePerformanceDiagnostics.Begin();
             HashSet<IntVec3> allowedCells = VillageFuelMaintenanceService.BuildMaintenanceCells(map, project, policy);
             HashSet<string> supported = new HashSet<string>(policy.supportedFacilityDefs ?? new List<string>(), StringComparer.Ordinal);
             HashSet<int> seen = new HashSet<int>();
@@ -143,6 +144,8 @@ namespace RimHistory.Core.DynamicPopulation
                 seen.Add(building.thingIDNumber);
             }
             foreach (int staleId in facilities.Keys.Where(id => !seen.Contains(id)).ToList()) facilities.Remove(staleId);
+            VillagePerformanceDiagnostics.Report("VillageFuelMaintenance.RebuildIndex", map, rebuildStartedAt,
+                "indexed=" + facilities.Count + ", scopeCells=" + allowedCells.Count);
         }
 
         private void TryPublishCommunalLightingPrepared(HistoricalVillageFuelPolicyDef policy)

@@ -185,24 +185,35 @@ namespace RimHistory.Core
                 HistoricalVillageHousingSubQuestDef housing = DynamicPopulation.VillageHousingSubQuestService.ConfigurationFor(instance);
                 if (housing == null) return null;
                 if (key == "housing.targetPopulation") return housing.targetPopulation + "人";
-                if (key == "housing.sleepingSlots") return housing.targetPopulation + "个有效睡眠位置";
-                return "目标为安置 " + housing.targetPopulation + " 名村民并提供至少 " + housing.targetPopulation
-                    + " 个有效睡眠位置；每间房屋至少 " + housing.minimumRoomArea
-                    + " 格室内空间。单人床接纳单身居民，双人床和豪华双人床接纳已建立配偶关系的夫妻。"
-                    + "睡眠点、睡袋、医疗床、囚犯床及动物床不计入入住容量。";
+                VillageConstructionProject project = DynamicPopulation.VillageHousingSubQuestService.ProjectFor(instance);
+                HistoricalBuildingPlanInstance plan = project?.BlueprintInstanceId.NullOrEmpty() == false
+                    ? HistoricalBuildingPlanService.Get(project.BlueprintInstanceId) : null;
+                string built = plan?.currentlyMeetsRequirements == true ? "已建成" : "尚未建成";
+                return "暖居合院" + built + "；目标为安置 " + housing.targetPopulation + " 名村民并提供至少 "
+                    + housing.targetPopulation + " 个院内有效床位。床位不按房间面积或屋顶判定。"
+                    + "单人床接纳单身居民，双人床和豪华双人床接纳夫妻；睡眠点、睡袋、医疗床、囚犯床及动物床不计入容量。";
             }
             if (key.StartsWith("ceremony.", StringComparison.Ordinal))
             {
-                HistoricalCeremonyPreparationDef preparation = HistoricalCeremonyPreparationService.ConfigurationFor(instance);
-                if (preparation == null) return null;
-                if (key == "ceremony.floor") return "人工地板覆盖率：铜级 " + Percent(preparation.floorBronzeThreshold)
-                    + "、银级 " + Percent(preparation.floorSilverThreshold) + "、金级 " + Percent(preparation.floorGoldThreshold);
-                if (key == "ceremony.cleanliness") return "清洁度：铜级 " + Percent(preparation.cleanBronzeThreshold)
-                    + "、银级 " + Percent(preparation.cleanSilverThreshold) + "、金级 " + Percent(preparation.cleanGoldThreshold)
-                    + (preparation.requireNoCorpses ? "，各级均不得有暴露遗体" : string.Empty)
-                    + (preparation.goldRequiresNoFilth ? "，金级还要求没有污物" : string.Empty);
-                if (key == "ceremony.lighting") return "符合评价规则的照明设施：铜级 " + preparation.lightsBronzeCount
-                    + " 座、银级 " + preparation.lightsSilverCount + " 座、金级 " + preparation.lightsGoldCount + " 座";
+                if (key != "ceremony.blueprint") return null;
+                List<HistoricalBuildingPlanInstance> plans = WorldComponent_HistoricalBuildingPlans.Current?.instances
+                    ?.Where(plan => plan != null && plan.planDefName == "HBP_ZW_009_FullAccessionHall"
+                        && plan.targetTileId == instance?.targetTileId
+                        && (plan.sourceHistoricalEventId == instance.eventId
+                            || plan.sourceHistoricalEventId == "HE_ZhengWuGongAccession"))
+                    .OrderByDescending(plan => plan.createdTick).ToList() ?? new List<HistoricalBuildingPlanInstance>();
+                HistoricalBuildingPlanInstance complete = plans.FirstOrDefault(plan => plan.hasEverCompleted
+                    || plan.currentlyMeetsRequirements || plan.state == HistoricalBuildingPlanState.Completed
+                    || HistoricalBuildingPlanService.IsCurrentlyComplete(plan.instanceId));
+                if (complete != null) return "完整即位礼院蓝图：已建成。判定只核对必需项目，不检查建筑朝向。";
+                HistoricalBuildingPlanInstance active = plans.FirstOrDefault(plan => plan.state != HistoricalBuildingPlanState.Cancelled
+                    && plan.state != HistoricalBuildingPlanState.Unavailable);
+                if (active == null) return "完整即位礼院蓝图：尚未放置。判定只核对必需项目，不检查建筑朝向。";
+                if (active.state == HistoricalBuildingPlanState.Available)
+                    return "完整即位礼院蓝图：等待在地图上放置。判定只核对必需项目，不检查建筑朝向。";
+                HistoricalBuildingPlanProgress progress = HistoricalBuildingPlanService.GetProgress(active.instanceId);
+                return "完整即位礼院蓝图：必需项目 " + progress.requiredComplete + " / " + progress.requiredTotal
+                    + " 已完成。判定只核对必需项目，不检查建筑朝向。";
             }
             if (key == "witness.requirement")
             {

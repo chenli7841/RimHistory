@@ -114,14 +114,30 @@ namespace RimHistory.Core.DynamicPopulation
                 VillageConstructionProject project = VillageConstructionService.GetProject(pawn.Map);
                 List<IntVec3> hall = HistoricalVillageBlueprintService.GetAreas(project, pawn.Map, "DiningArea");
                 List<IntVec3> safeDiningCells = hall.Where(cell => cell.InBounds(pawn.Map) && cell.Standable(pawn.Map)
-                        && CivilianLife.SafeToUse(pawn, cell))
+                        && CivilianLife.SafeToUse(pawn, cell)
+                        && pawn.CanReserveAndReach(cell, PathEndMode.OnCell, Danger.Some))
                     .OrderBy(cell => cell.DistanceToSquared(pawn.Position)).ToList();
                 if (safeDiningCells.Count > 0) diningCell = safeDiningCells[0];
                 else
-                    diningCell = pawn.Position;
+                {
+                    List<IntVec3> nearbyCells = GenRadial.RadialCellsAround(pawn.Position, 8f, true)
+                        .Where(cell => cell.InBounds(pawn.Map) && cell.Standable(pawn.Map)
+                            && CivilianLife.SafeToUse(pawn, cell)
+                            && pawn.CanReserveAndReach(cell, PathEndMode.OnCell, Danger.Some))
+                        .OrderBy(cell => cell.DistanceToSquared(pawn.Position)).ToList();
+                    if (nearbyCells.Count == 0)
+                    {
+                        resident.NextAllowedFoodSearchTick = Find.TickManager.TicksGame + config.mealSearchCooldownTicks;
+                        return null;
+                    }
+                    diningCell = nearbyCells[0];
+                }
             }
 
-            if (!pawn.CanReach(diningCell, PathEndMode.OnCell, Danger.Some))
+            // A destination can become occupied or reserved between candidate selection and
+            // job creation. Do not create a virtual-meal job that will fail its start-time
+            // reservation and produce a noisy StartJob warning.
+            if (!pawn.CanReserveAndReach(diningCell, PathEndMode.OnCell, Danger.Some))
             {
                 resident.NextAllowedFoodSearchTick = Find.TickManager.TicksGame + config.mealSearchCooldownTicks;
                 return null;

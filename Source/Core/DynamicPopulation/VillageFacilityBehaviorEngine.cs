@@ -198,6 +198,7 @@ namespace RimHistory.Core.DynamicPopulation
 
     public sealed class MapComponent_VillageFacilityBehaviorIndex : MapComponent
     {
+        private const int DirtyRefreshDelayTicks = 300;
         private readonly Dictionary<int, VillageFacilityRuntimeRecord> facilities = new Dictionary<int, VillageFacilityRuntimeRecord>();
         private List<VillageFacilityFirstUseRecord> firstUses = new List<VillageFacilityFirstUseRecord>();
         private List<VillageFacilityUsageEventArgs> recentEvents = new List<VillageFacilityUsageEventArgs>();
@@ -240,22 +241,32 @@ namespace RimHistory.Core.DynamicPopulation
             base.MapComponentTick();
             if (map == null || map.Disposed || Find.TickManager == null) return;
             int now = Find.TickManager.TicksGame;
-            if (dirty || now >= nextScanTick) Rebuild(now);
+            if (dirty && now >= nextScanTick) Rebuild(now);
         }
 
-        public void MarkDirty() => dirty = true;
+        public void MarkDirty()
+        {
+            if (!dirty)
+            {
+                int now = Find.TickManager?.TicksGame ?? 0;
+                nextScanTick = Math.Min(nextScanTick, now + DirtyRefreshDelayTicks);
+                dirty = true;
+            }
+        }
 
         public void EnsureFresh()
         {
             int now = Find.TickManager?.TicksGame ?? 0;
-            if (dirty || now >= nextScanTick) Rebuild(now);
+            if (now >= nextScanTick) Rebuild(now);
         }
 
         private void Rebuild(int now)
         {
             facilities.Clear();
             dirty = false;
-            nextScanTick = now + 2500;
+            // Facilities are added and removed through Thing.SpawnSetup/DeSpawn hooks.
+            // A periodic full map walk is unnecessary and caused regular frame spikes.
+            nextScanTick = int.MaxValue;
             VillageConstructionProject project = VillageConstructionService.GetProject(map);
             MapComponent_ProtectedSettlement settlement = map.GetComponent<MapComponent_ProtectedSettlement>();
             string villageId = settlement?.SettlementState?.SettlementId;
@@ -265,6 +276,7 @@ namespace RimHistory.Core.DynamicPopulation
             List<VillageFacilityBehaviorDef> defs = DefDatabase<VillageFacilityBehaviorDef>.AllDefsListForReading
                 .Where(def => def?.enabled == true && def.DlcAvailable).ToList();
             if (defs.Count == 0) return;
+            long rebuildStartedAt = VillagePerformanceDiagnostics.Begin();
             foreach (Thing thing in map.listerThings.ThingsInGroup(ThingRequestGroup.BuildingArtificial))
             {
                 if (!(thing is Building building) || !building.Spawned || building.Destroyed
@@ -289,6 +301,8 @@ namespace RimHistory.Core.DynamicPopulation
                     AvailabilityState = VillageFacilityAvailabilityState.Available
                 };
             }
+            VillagePerformanceDiagnostics.Report("VillageFacilityIndex.Rebuild", map, rebuildStartedAt,
+                "indexed=" + facilities.Count);
         }
 
         public IEnumerable<VillageFacilityRuntimeRecord> ForVillage(string villageId)
@@ -517,8 +531,9 @@ namespace RimHistory.Core.DynamicPopulation
                     if (!behavior.enabled || !behavior.DlcAvailable || !PhaseAllowed(behavior, context)
                         || !WeatherAllowed(behavior, context) || !AreaAndBuildingAllowed(behavior, record.Facility, context, out string area)) continue;
                     string failKey = resident.ResidentId + ":" + resident.SettlementId + ":" + record.FacilityThingId + ":" + behavior.defName;
-                    VillageFacilityBehaviorDef previousBehavior = DefDatabase<VillageFacilityBehaviorDef>.GetNamedSilentFail(
-                        resident.LastVillageFacilityBehaviorDef);
+                    string previousBehaviorDefName = resident.LastVillageFacilityBehaviorDef;
+                    VillageFacilityBehaviorDef previousBehavior = previousBehaviorDefName.NullOrEmpty() ? null
+                        : DefDatabase<VillageFacilityBehaviorDef>.GetNamedSilentFail(previousBehaviorDefName);
                     bool sameRecentCategory = previousBehavior?.activityType == behavior.activityType
                         && now - resident.LastVillageFacilityUseTick < behavior.activityCategoryCooldownTicks;
                     bool sameRecentFacility = resident.LastVillageFacilityId == record.FacilityThingId
@@ -861,6 +876,7 @@ namespace RimHistory.Core.DynamicPopulation
         public override bool TryCreateJob(Thing facility, VillageFacilityBehaviorDef behavior, VillageLifeContext context, out Job job)
         {
             job = null;
+            if (behavior.vanillaJoyGiverDef.NullOrEmpty()) return false;
             JoyGiverDef giverDef = DefDatabase<JoyGiverDef>.GetNamedSilentFail(behavior.vanillaJoyGiverDef);
             if (giverDef?.Worker == null) return false;
             Job candidate = giverDef.Worker.TryGiveJob(context.Pawn);
@@ -886,6 +902,7 @@ namespace RimHistory.Core.DynamicPopulation
         public override bool TryCreateJob(Thing facility, VillageFacilityBehaviorDef behavior, VillageLifeContext context, out Job job)
         {
             job = null;
+            if (behavior.vanillaJoyGiverDef.NullOrEmpty()) return false;
             JoyGiverDef giver = DefDatabase<JoyGiverDef>.GetNamedSilentFail(behavior.vanillaJoyGiverDef);
             Job candidate = giver?.Worker?.TryGiveJob(context.Pawn);
             Thing book = candidate?.targetA.Thing;
@@ -911,16 +928,32 @@ namespace RimHistory.Core.DynamicPopulation
     internal static class VillageFacilitySpawnIndexPatch
     {
         private static MethodBase TargetMethod() => AccessTools.Method(typeof(Thing), "SpawnSetup", new[] { typeof(Map), typeof(bool) });
-        private static void Postfix(Thing __instance, Map map) =>
-            map?.GetComponent<MapComponent_VillageFacilityBehaviorIndex>()?.MarkDirty();
+        private static void Postfix(Thing __instance, Map map)
+        {
+            if (!AffectsVillageFacilityIndex(__instance, map)) return;
+            map.GetComponent<MapComponent_VillageFacilityBehaviorIndex>()?.MarkDirty();
+        }
+
+        internal static bool AffectsVillageFacilityIndex(Thing thing, Map map)
+        {
+            if (!(thing is Building) || map == null || map.Disposed) return false;
+            VillageConstructionProject project = VillageConstructionService.GetProject(map);
+            if (project?.Enabled != true) return false;
+            MapComponent_ProtectedSettlement settlement = map.GetComponent<MapComponent_ProtectedSettlement>();
+            return settlement?.ProtectedArea?.Contains(thing.Position) == true;
+        }
     }
 
     [HarmonyPatch]
     internal static class VillageFacilityDespawnIndexPatch
     {
         private static MethodBase TargetMethod() => AccessTools.Method(typeof(Thing), "DeSpawn", new[] { typeof(DestroyMode) });
-        private static void Prefix(Thing __instance) =>
-            __instance?.Map?.GetComponent<MapComponent_VillageFacilityBehaviorIndex>()?.MarkDirty();
+        private static void Prefix(Thing __instance)
+        {
+            Map map = __instance?.Map;
+            if (!VillageFacilitySpawnIndexPatch.AffectsVillageFacilityIndex(__instance, map)) return;
+            map.GetComponent<MapComponent_VillageFacilityBehaviorIndex>()?.MarkDirty();
+        }
     }
 
     public sealed class JobDriver_VillageFacilityObserve : JobDriver

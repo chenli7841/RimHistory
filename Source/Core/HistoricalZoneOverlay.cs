@@ -200,20 +200,24 @@ namespace RimHistory.Core
         public override void MapComponentDraw()
         {
             base.MapComponentDraw();
-            if (!CanDraw()) return;
-            EnsureCache();
-            foreach (HistoricalZoneOverlayRuntime zone in VisibleZones())
+            if (CanDraw())
             {
-                if (zone.Mesh == null) continue;
-                float opacity = mode == HistoricalZoneOverlayMode.Focused ? zone.Definition.fillOpacity * 1.75f
-                    : mode == HistoricalZoneOverlayMode.Detailed && zone.Definition.Overview ? zone.Definition.fillOpacity * 0.5f
-                    : mode == HistoricalZoneOverlayMode.Detailed ? zone.Definition.fillOpacity * 0.75f : zone.Definition.fillOpacity;
-                float multiplier = Mathf.Clamp(RimHistory.RimHistoryMod.CurrentSettings.HistoricalZoneFillOpacityMultiplier, 0.25f, 2f);
-                UpdateMeshAlpha(zone, opacity, zone.Definition.borderOpacity, multiplier);
-                Graphics.DrawMesh(zone.Mesh, Matrix4x4.identity, GetMaterial(), 0);
-                if (RimHistory.RimHistoryMod.CurrentSettings.ShowHistoricalZoneBorders && zone.BorderMesh != null)
-                    Graphics.DrawMesh(zone.BorderMesh, Matrix4x4.identity, GetMaterial(), 0);
+                EnsureCache();
+                foreach (HistoricalZoneOverlayRuntime zone in VisibleZones())
+                {
+                    if (zone.Mesh == null) continue;
+                    float opacity = mode == HistoricalZoneOverlayMode.Focused ? zone.Definition.fillOpacity * 1.75f
+                        : mode == HistoricalZoneOverlayMode.Detailed && zone.Definition.Overview ? zone.Definition.fillOpacity * 0.5f
+                        : mode == HistoricalZoneOverlayMode.Detailed ? zone.Definition.fillOpacity * 0.75f : zone.Definition.fillOpacity;
+                    float multiplier = Mathf.Clamp(RimHistory.RimHistoryMod.CurrentSettings.HistoricalZoneFillOpacityMultiplier, 0.25f, 2f);
+                    UpdateMeshAlpha(zone, opacity, zone.Definition.borderOpacity, multiplier);
+                    Graphics.DrawMesh(zone.Mesh, Matrix4x4.identity, GetMaterial(), 0);
+                    if (RimHistory.RimHistoryMod.CurrentSettings.ShowHistoricalZoneBorders && zone.BorderMesh != null)
+                        Graphics.DrawMesh(zone.BorderMesh, Matrix4x4.identity, GetMaterial(), 0);
+                }
             }
+            if (map != null && !map.Disposed && Find.CurrentMap == map)
+                HistoricalBuildingPlanService.DrawPlacementPreviewOutline(map);
         }
 
         public override void MapComponentOnGUI()

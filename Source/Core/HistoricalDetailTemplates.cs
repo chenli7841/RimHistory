@@ -914,6 +914,33 @@ namespace RimHistory.Core
                             else CameraJumper.TryJump(context.HistoricalTile, CameraJumper.MovementMode.Pan);
                         }) : null };
                 }
+                if (id == "locate_missing_blueprint")
+                {
+                    VillageConstructionProject project = VillageHousingSubQuestService.ProjectFor(context.HistoricalEventInstance);
+                    HistoricalBuildingPlanInstance instance = project?.BlueprintInstanceId.NullOrEmpty() == false
+                        ? HistoricalBuildingPlanService.Get(project.BlueprintInstanceId) : null;
+                    Map map = context.HistoricalMap ?? Find.Maps?.FirstOrDefault(candidate => candidate != null
+                        && !candidate.Disposed && context.HistoricalTile.Valid && candidate.Tile == context.HistoricalTile);
+                    bool isHousing = context.SelectedSubQuest is VillageHousingSubQuestRuntime
+                        || context.SelectedSubQuest is HistoricalVillageHousingSubQuestDef;
+                    bool valid = isHousing && instance != null && map != null
+                        && instance.mapUniqueId == map.uniqueID && !instance.currentlyMeetsRequirements;
+                    return new HistoricalDetailAction { ActionId = id,
+                        Label = Resolve(config.label.NullOrEmpty() ? "定位首个缺失蓝图项目" : config.label),
+                        IsVisible = isHousing,
+                        IsEnabled = valid,
+                        DisabledReason = valid ? null : Resolve(config.disabledReason.NullOrEmpty()
+                            ? "放置暖居合院并生成地图后，才可定位缺失项目。" : config.disabledReason),
+                        Tooltip = "跳转到当前检查结果中的首个缺失位置。",
+                        Execute = valid ? (Action)(() =>
+                        {
+                            // The quest tab is an opaque main-tab window. Close it before
+                            // moving the camera so the target cell is visible immediately.
+                            Find.MainTabsRoot?.EscapeCurrentTab(false);
+                            if (!HistoricalBuildingPlanService.LocateFirstMissingEntry(instance.instanceId))
+                                Messages.Message("当前没有可定位的缺失蓝图项目。", MessageTypeDefOf.NeutralEvent, false);
+                        }) : null };
+                }
                 if (id == "historical_zone")
                 {
                     List<string> markerIds = (config.markerIds ?? new List<string>()).Where(marker => !marker.NullOrEmpty()).ToList();
@@ -1192,7 +1219,7 @@ namespace RimHistory.Core
                     HistoricalDetailActionConfig invalidAction = config.actions?.FirstOrDefault(action => action != null
                         && action.actionId != "world_map" && action.actionId != "return_parent"
                         && action.actionId != "housing_zone" && action.actionId != "historical_zone"
-                        && action.actionId != "building_plan");
+                        && action.actionId != "building_plan" && action.actionId != "locate_missing_blueprint");
                     if (invalidAction != null)
                     {
                         reason = "unknown actionId '" + invalidAction.actionId + "'";
@@ -1262,6 +1289,9 @@ namespace RimHistory.Core
         private static bool IsExpanded(HistoricalDetailContext context, HistoricalDetailTemplateDef template,
             HistoricalDetailSectionConfig config, HistoricalDetailUIState state)
         {
+            // Non-collapsible sections are always displayed. Older UI state may still
+            // contain a collapsed value from when this section was collapsible.
+            if (config == null || !config.collapsible) return true;
             string key = StateKey(context, template, config);
             if (!state.Expanded.TryGetValue(key, out bool expanded))
             {

@@ -28,8 +28,8 @@
         <text>按你选择的住宅、睡眠设施、地板、照明和座位方案准备材料。材料种类与总量取决于建筑设计；现有规则没有统一的固定木材数量或房屋栋数要求。</text><requirementLevel>可选</requirementLevel>
       </li>
       <li><id>zw_housing_goal</id><category>村庄建设</category><title>安居之所</title>
-        <text>这项村庄建设完全自愿，不影响郑武公即位或历史见证。当前住宅配置为：{Quantity}。不要求固定住宅栋数；有新的有效睡眠位置后，村民会按现有安置机制分批抵达，无需手动招募或运输。</text>
-        <quantityProviderKey>housing.minimumRoomArea</quantityProviderKey><requirementLevel>可选</requirementLevel>
+        <text>这项村庄建设完全自愿，不影响郑武公即位或历史见证。当前安置目标为：{Quantity}。完成暖居合院后，院内可用床位决定入住容量；无需手动招募或运输村民。</text>
+        <quantityProviderKey>housing.sleepingSlots</quantityProviderKey><requirementLevel>可选</requirementLevel>
         <relatedSubQuestId>ZW_Accession_VillageHousing</relatedSubQuestId><relatedSubQuestLabel>查看安居之所建设要求</relatedSubQuestLabel>
       </li>
       <li><id>zw_food_medicine</id><category>生活与医疗</category><title>口粮与药品</title>
@@ -50,8 +50,8 @@
     </travelPreparation>
     <onSiteActivities>
       <li><id>zw_housing</id><category>建议活动顺序</category><title>安置村民</title>
-        <text>在住宅建设区内建造封闭、有屋顶且可进入的房间，并提供有效睡眠位置。{Quantity} 达到可用容量后，村民会分批抵达并自动入住，不需手动招募或运输。</text>
-        <quantityProviderKey>housing.minimumRoomArea</quantityProviderKey><requirementLevel>可选筹备</requirementLevel>
+        <text>先完成暖居合院，再在院落范围内放置可用床铺。房间面积、房间划分、封闭情况和屋顶不影响入住容量；院内有效床位达到目标后，村民会分批抵达并入住。</text>
+        <quantityProviderKey>housing.sleepingSlots</quantityProviderKey><requirementLevel>可选筹备</requirementLevel>
         <areaActionKey>village_housing</areaActionKey><markerActionLabel>定位住宅建设区</markerActionLabel>
         <relatedSubQuestId>ZW_Accession_VillageHousing</relatedSubQuestId><relatedSubQuestLabel>查看安居之所子任务</relatedSubQuestLabel>
         <deadlineType>VillageHousing</deadlineType><deadlineText>安居之所允许在主事件结束后继续完成，前提是地图与子任务仍开放。</deadlineText>
@@ -61,17 +61,9 @@
         <quantityProviderKey>food.allowedTypes</quantityProviderKey><requirementLevel>可选</requirementLevel><markerId>zw_village_food_supply_area</markerId><markerActionLabel>定位村民食物供应区</markerActionLabel>
       </li>
       <li><id>zw_ceremony_site</id><category>建议活动顺序</category><title>布置即位仪式场地</title>
-        <text>可在评价区域铺设人工地板、清理污物并建造符合规则的古代照明。当前成就门槛为：{Quantity}。评价在正式仪式开始时锁定；之后施工不会改变已锁定结果。</text>
-        <quantityProviderKey>ceremony.floor</quantityProviderKey><requirementLevel>可选</requirementLevel><markerId>zw_accession_event_area</markerId><markerActionLabel>定位仪式场地</markerActionLabel>
+        <text>完成完整即位礼院蓝图后，此项即记为建成。只核对蓝图必需建筑与地砖是否完成，不检查建筑朝向。{Quantity}</text>
+        <quantityProviderKey>ceremony.blueprint</quantityProviderKey><requirementLevel>可选</requirementLevel><markerId>zw_accession_event_area</markerId><markerActionLabel>定位仪式场地</markerActionLabel>
         <deadlineType>BeforeFormalEvent</deadlineType><deadlineText>正式即位仪式开始前。</deadlineText>
-      </li>
-      <li><id>zw_clean</id><category>建议活动顺序</category><title>清洁仪式场地</title>
-        <text>场地清洁度评价规则为：{Quantity}。</text><quantityProviderKey>ceremony.cleanliness</quantityProviderKey>
-        <requirementLevel>可选</requirementLevel><markerId>zw_accession_event_area</markerId><markerActionLabel>定位仪式场地</markerActionLabel><deadlineType>BeforeFormalEvent</deadlineType><deadlineText>正式即位仪式开始前。</deadlineText>
-      </li>
-      <li><id>zw_lighting</id><category>建议活动顺序</category><title>准备古代照明</title>
-        <text>只统计评价规则认可且正常燃烧的照明设施。门槛为：{Quantity}。</text><quantityProviderKey>ceremony.lighting</quantityProviderKey>
-        <requirementLevel>可选</requirementLevel><markerId>zw_accession_event_area</markerId><markerActionLabel>定位仪式场地</markerActionLabel><deadlineType>BeforeFormalEvent</deadlineType><deadlineText>正式即位仪式开始前。</deadlineText>
       </li>
       <li><id>zw_seating</id><category>建议活动顺序</category><title>准备观礼座位</title>
         <text>在指定区域建造符合规则的椅子、凳子或其他座位。宾客会自动安排就座；没有座位时仍可站立观礼，评价看实际就座人数而非建造数量。{Quantity}</text>

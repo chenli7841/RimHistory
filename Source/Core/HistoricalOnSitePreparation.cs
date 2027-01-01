@@ -115,9 +115,7 @@ namespace RimHistory.Core
                 if (data.Entries.Count == 0) continue;
                 data.DeadlineText = group.id switch
                 {
-                    "CeremonyGround" => instance.state == HistoricalEventState.Completed
-                        ? "场地评价时点：正式仪式开始时（已锁定或记录缺失）"
-                        : "筹备统计截止：正式仪式开始，届时锁定场地评价。",
+                    "CeremonyGround" => "只追踪完整即位礼院蓝图是否建成；不检查建筑朝向。",
                     "CeremonySeating" => "座位筹备截止：正式仪式开始；实际就座情况在仪式期间记录。",
                     "AccessionBanquet" when banquet?.active == true => "宴席阶段截止：约 "
                         + (Math.Max(0, banquet.deadlineTick - now) / 2500f).ToString("0.0") + " 游戏小时后。",
@@ -136,6 +134,35 @@ namespace RimHistory.Core
         {
             switch (entry.metricId)
             {
+                case "accession_blueprint":
+                    List<HistoricalBuildingPlanInstance> accessionPlans = WorldComponent_HistoricalBuildingPlans.Current?.instances
+                        ?.Where(plan => plan != null && plan.planDefName == "HBP_ZW_009_FullAccessionHall"
+                            && plan.targetTileId == instance.targetTileId
+                            && (plan.sourceHistoricalEventId == instance.eventId
+                                || plan.sourceHistoricalEventId == "HE_ZhengWuGongAccession"))
+                        .OrderByDescending(plan => plan.createdTick).ToList()
+                        ?? new List<HistoricalBuildingPlanInstance>();
+                    HistoricalBuildingPlanInstance completedPlan = accessionPlans.FirstOrDefault(plan =>
+                        plan.hasEverCompleted || plan.currentlyMeetsRequirements
+                        || plan.state == HistoricalBuildingPlanState.Completed
+                        || HistoricalBuildingPlanService.IsCurrentlyComplete(plan.instanceId));
+                    if (completedPlan != null)
+                        return Simple(entry, "已建成", HistoricalPreparationDataAvailability.Live,
+                            HistoricalPreparationEvaluationState.Finalized,
+                            completedPlan.completedTick >= 0 ? completedPlan.completedTick : now);
+                    HistoricalBuildingPlanInstance currentPlan = accessionPlans.FirstOrDefault(plan =>
+                        plan.state != HistoricalBuildingPlanState.Cancelled
+                            && plan.state != HistoricalBuildingPlanState.Unavailable);
+                    if (currentPlan == null)
+                        return Simple(entry, "尚未放置完整即位礼院蓝图", HistoricalPreparationDataAvailability.Live,
+                            HistoricalPreparationEvaluationState.Preparing, now);
+                    if (currentPlan.state == HistoricalBuildingPlanState.Available)
+                        return Simple(entry, "蓝图已准备，等待在地图上放置", HistoricalPreparationDataAvailability.Live,
+                            HistoricalPreparationEvaluationState.Preparing, now);
+                    HistoricalBuildingPlanProgress blueprintProgress = HistoricalBuildingPlanService.GetProgress(currentPlan.instanceId);
+                    return Simple(entry, "建造中：必需项目 " + blueprintProgress.requiredComplete + " / "
+                        + blueprintProgress.requiredTotal + " 已完成", HistoricalPreparationDataAvailability.Live,
+                        HistoricalPreparationEvaluationState.Preparing, now);
                 case "floor_coverage":
                     if (groundResult?.EvaluationAvailable != true) return MissingOrWaiting(entry, ground, instance,
                         "尚无场地统计记录", groundDef == null ? null : "铜 " + Percent(groundDef.floorBronzeThreshold)
