@@ -35,6 +35,17 @@ namespace RimHistory.Core.DynamicPopulation
     public static class VillageFoodSupplyService
     {
         public static event Action<HistoricalFoodConsumptionRecord> FoodConsumed;
+
+        public static void PublishExternalConsumption(HistoricalFoodConsumptionRecord record)
+        {
+            if (record == null || record.ConsumedUnitCount <= 0) return;
+            try { FoodConsumed?.Invoke(record); }
+            catch (Exception exception)
+            {
+                Log.Warning("[RimHistory][VillageFood] External food-consumption listener failed: "
+                    + exception.GetBaseException().Message);
+            }
+        }
         private static HistoricalFoodConsumptionContext activeConsumptionContext = HistoricalFoodConsumptionContext.VillageDailyFood;
         private static string activeHistoricalEventInstanceId;
 

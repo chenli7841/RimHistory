@@ -314,10 +314,11 @@
     <entranceTicks>833</entranceTicks>
     <acclamationTicks>4167</acclamationTicks>
     <closingTicks>1</closingTicks>
-    <socialReceptionTicks>5000</socialReceptionTicks>
+    <socialReceptionTicks>1250</socialReceptionTicks>
     <privateAudienceTicks>3750</privateAudienceTicks>
-    <privateAudienceWithoutBanquetTicks>7500</privateAudienceWithoutBanquetTicks>
-    <dispersalTicks>2500</dispersalTicks>
+    <privateAudienceWithoutBanquetTicks>8750</privateAudienceWithoutBanquetTicks>
+    <farewellTicks>1250</farewellTicks>
+    <dispersalTicks>1250</dispersalTicks>
   </RimHistory.Core.HistoricalAccessionSceneDef>
 
   <RimHistory.Core.HistoricalBanquetDef>

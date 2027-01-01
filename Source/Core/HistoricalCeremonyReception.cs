@@ -81,6 +81,7 @@ namespace RimHistory.Core
         public int nextTopicTick;
         public bool closingAnnouncementPlayed;
         public bool ended;
+        public bool eveningMode;
         public string currentTopicId;
         public List<string> completedTopicIds = new List<string>();
         public List<HistoricalReceptionActivityGroup> groups = new List<HistoricalReceptionActivityGroup>();
@@ -101,6 +102,7 @@ namespace RimHistory.Core
             Scribe_Values.Look(ref nextTopicTick, "nextTopicTick", 0);
             Scribe_Values.Look(ref closingAnnouncementPlayed, "closingAnnouncementPlayed", false);
             Scribe_Values.Look(ref ended, "ended", false);
+            Scribe_Values.Look(ref eveningMode, "eveningMode", false);
             Scribe_Values.Look(ref currentTopicId, "currentTopicId");
             Scribe_Collections.Look(ref completedTopicIds, "completedTopicIds", LookMode.Value);
             Scribe_Collections.Look(ref groups, "groups", LookMode.Deep);
@@ -153,11 +155,23 @@ namespace RimHistory.Core
                 + "; participants=" + reception.participants.Count + ", on-duty guards=" + reception.dutyGuards.Count + ".");
         }
 
+        public static void BeginEvening(HistoricalEventInstance instance, HistoricalAccessionSceneDef scene,
+            HistoricalAccessionSceneRuntime runtime, Map map, int now)
+        {
+            Begin(instance, scene, runtime, map, now);
+            if (runtime?.reception != null)
+            {
+                runtime.reception.eveningMode = true;
+                runtime.reception.closingAnnouncementPlayed = true;
+            }
+        }
+
         public static void Tick(HistoricalEventInstance instance, HistoricalAccessionSceneDef scene,
             HistoricalAccessionSceneRuntime runtime, Map map, int now)
         {
             HistoricalCeremonyReceptionRuntime reception = runtime?.reception;
-            if (instance?.eventId != EventId || runtime?.phase != 7 || map == null || map.Disposed)
+            if (instance?.eventId != EventId || runtime == null || map == null || map.Disposed
+                || runtime.phase != 7 && !(runtime.phase == 8 && runtime.reception?.eveningMode == true))
                 return;
             if (reception == null || reception.startedTick < 0) Begin(instance, scene, runtime, map, now);
             reception = runtime.reception;
@@ -171,7 +185,7 @@ namespace RimHistory.Core
             TickActiveTopic(instance, runtime, map, reception, now);
             if (reception.currentTopicId.NullOrEmpty() && elapsed >= reception.nextTopicTick && elapsed < duration * 0.85f)
                 TryStartTopic(instance, scene, runtime, map, reception, elapsed, now);
-            if (reception.subphase == 3 && !reception.closingAnnouncementPlayed)
+            if (runtime.phase == 7 && reception.subphase == 3 && !reception.closingAnnouncementPlayed)
             {
                 reception.closingAnnouncementPlayed = true;
                 Pawn speaker = runtime.host != null && IsAvailable(runtime.host, map) ? runtime.host : runtime.successor;
@@ -200,7 +214,8 @@ namespace RimHistory.Core
         public static bool IsControlled(Pawn pawn)
         {
             if (pawn == null) return false;
-            return HistoricalEventManager.Current?.AllInstances?.Any(instance => instance?.accessionScene?.phase == 7
+            return HistoricalEventManager.Current?.AllInstances?.Any(instance => (instance?.accessionScene?.phase == 7
+                || instance?.accessionScene?.phase == 8 && instance.accessionScene.reception?.eveningMode == true)
                 && instance.accessionScene.reception?.ended == false
                 && instance.accessionScene.reception.participants?.Contains(pawn) == true) == true;
         }
@@ -213,7 +228,8 @@ namespace RimHistory.Core
                 || pawn.needs?.food != null && pawn.needs.food.CurLevelPercentage < 0.15f
                 || pawn.needs?.rest != null && pawn.needs.rest.CurLevelPercentage < 0.15f) return false;
             HistoricalEventInstance instance = HistoricalEventManager.Current.AllInstances.First(item =>
-                item?.accessionScene?.phase == 7 && item.accessionScene.reception?.participants?.Contains(pawn) == true);
+                (item?.accessionScene?.phase == 7 || item?.accessionScene?.phase == 8 && item.accessionScene.reception?.eveningMode == true)
+                && item.accessionScene.reception?.participants?.Contains(pawn) == true);
             HistoricalReceptionActivityGroup group = instance.accessionScene.reception.groups.FirstOrDefault(item =>
                 !item.completed && item.participants.Contains(pawn));
             if (group == null) return false;

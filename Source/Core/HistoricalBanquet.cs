@@ -9,7 +9,8 @@ using Verse.AI;
 
 namespace RimHistory.Core
 {
-    public enum HistoricalBanquetMealTier { Unsupported, Fine, Lavish }
+    public enum HistoricalBanquetMealTier { Unsupported, Fine, Lavish, Simple }
+    public enum HistoricalMealComposition { Unknown, Meat, Vegetarian, Mixed }
     public enum HistoricalBanquetParticipantState { NotStarted, MealReserved, Eating, Served, Unserved, Interrupted }
     public enum HistoricalBanquetAchievementTier { NotEvaluated, NotAchieved, Bronze, Silver, Gold }
 
@@ -70,6 +71,7 @@ namespace RimHistory.Core
         public HistoricalBanquetMealTier tier;
         public int consumedCount;
         public int consumedTick;
+        public HistoricalMealComposition composition;
 
         public void ExposeData()
         {
@@ -79,6 +81,7 @@ namespace RimHistory.Core
             Scribe_Values.Look(ref tier, "tier", HistoricalBanquetMealTier.Unsupported);
             Scribe_Values.Look(ref consumedCount, "consumedCount", 0);
             Scribe_Values.Look(ref consumedTick, "consumedTick", 0);
+            Scribe_Values.Look(ref composition, "composition", HistoricalMealComposition.Unknown);
         }
     }
 
@@ -90,13 +93,16 @@ namespace RimHistory.Core
         public int eligibleParticipantCount;
         public int initialFineMeals;
         public int initialLavishMeals;
+        public int initialSimpleMeals;
         public int fineMealsConsumed;
         public int lavishMealsConsumed;
+        public int simpleMealsConsumed;
         public int servedParticipants;
         public int unservedParticipants;
         public int interruptedParticipants;
         public int remainingFineMeals;
         public int remainingLavishMeals;
+        public int remainingSimpleMeals;
         public float mealServiceRatio;
         public float lavishMealServiceRatio;
         public HistoricalBanquetAchievementTier tier = HistoricalBanquetAchievementTier.NotEvaluated;
@@ -110,13 +116,16 @@ namespace RimHistory.Core
             Scribe_Values.Look(ref eligibleParticipantCount, "eligibleParticipantCount", 0);
             Scribe_Values.Look(ref initialFineMeals, "initialFineMeals", 0);
             Scribe_Values.Look(ref initialLavishMeals, "initialLavishMeals", 0);
+            Scribe_Values.Look(ref initialSimpleMeals, "initialSimpleMeals", 0);
             Scribe_Values.Look(ref fineMealsConsumed, "fineMealsConsumed", 0);
             Scribe_Values.Look(ref lavishMealsConsumed, "lavishMealsConsumed", 0);
+            Scribe_Values.Look(ref simpleMealsConsumed, "simpleMealsConsumed", 0);
             Scribe_Values.Look(ref servedParticipants, "servedParticipants", 0);
             Scribe_Values.Look(ref unservedParticipants, "unservedParticipants", 0);
             Scribe_Values.Look(ref interruptedParticipants, "interruptedParticipants", 0);
             Scribe_Values.Look(ref remainingFineMeals, "remainingFineMeals", 0);
             Scribe_Values.Look(ref remainingLavishMeals, "remainingLavishMeals", 0);
+            Scribe_Values.Look(ref remainingSimpleMeals, "remainingSimpleMeals", 0);
             Scribe_Values.Look(ref mealServiceRatio, "mealServiceRatio", 0f);
             Scribe_Values.Look(ref lavishMealServiceRatio, "lavishMealServiceRatio", 0f);
             Scribe_Values.Look(ref tier, "tier", HistoricalBanquetAchievementTier.NotEvaluated);
@@ -137,9 +146,11 @@ namespace RimHistory.Core
         public int lastInventoryScanTick = -1;
         public int preparedFineMeals;
         public int preparedLavishMeals;
+        public int preparedSimpleMeals;
         public int expectedParticipantCount;
         public int initialFineMeals;
         public int initialLavishMeals;
+        public int initialSimpleMeals;
         public string unavailableReason;
         public List<IntVec3> diningCells = new List<IntVec3>();
         public List<IntVec3> foodCells = new List<IntVec3>();
@@ -160,9 +171,11 @@ namespace RimHistory.Core
             Scribe_Values.Look(ref lastInventoryScanTick, "lastInventoryScanTick", -1);
             Scribe_Values.Look(ref preparedFineMeals, "preparedFineMeals", 0);
             Scribe_Values.Look(ref preparedLavishMeals, "preparedLavishMeals", 0);
+            Scribe_Values.Look(ref preparedSimpleMeals, "preparedSimpleMeals", 0);
             Scribe_Values.Look(ref expectedParticipantCount, "expectedParticipantCount", 0);
             Scribe_Values.Look(ref initialFineMeals, "initialFineMeals", 0);
             Scribe_Values.Look(ref initialLavishMeals, "initialLavishMeals", 0);
+            Scribe_Values.Look(ref initialSimpleMeals, "initialSimpleMeals", 0);
             Scribe_Values.Look(ref unavailableReason, "unavailableReason");
             Scribe_Collections.Look(ref diningCells, "diningCells", LookMode.Value);
             Scribe_Collections.Look(ref foodCells, "foodCells", LookMode.Value);
@@ -230,7 +243,7 @@ namespace RimHistory.Core
                 runtime.unavailableReason = null;
                 runtime.foodCells = foodCells;
                 runtime.diningCells = runtime.diningCells ?? new List<IntVec3>();
-                CountMeals(map, foodCells, out runtime.preparedFineMeals, out runtime.preparedLavishMeals);
+                CountMeals(map, foodCells, out runtime.preparedFineMeals, out runtime.preparedLavishMeals, out runtime.preparedSimpleMeals);
             }
         }
 
@@ -256,7 +269,7 @@ namespace RimHistory.Core
                 return false;
             }
             runtime.foodCells = foodCells;
-            CountMeals(map, foodCells, out runtime.initialFineMeals, out runtime.initialLavishMeals);
+            CountMeals(map, foodCells, out runtime.initialFineMeals, out runtime.initialLavishMeals, out runtime.initialSimpleMeals);
             runtime.preparedFineMeals = runtime.initialFineMeals;
             runtime.preparedLavishMeals = runtime.initialLavishMeals;
             runtime.expectedParticipantCount = runtime.participants.Count;
@@ -267,7 +280,7 @@ namespace RimHistory.Core
                 runtime.warningLogged = true;
             }
             WarnAboutVillageFoodOverlap(map, runtime);
-            if (runtime.participants.Count == 0 || runtime.initialFineMeals + runtime.initialLavishMeals == 0
+            if (runtime.participants.Count == 0 || runtime.initialFineMeals + runtime.initialLavishMeals + runtime.initialSimpleMeals == 0
                 || def.durationTicks == 0)
             {
                 Finish(instance, map, def, runtime);
@@ -304,7 +317,7 @@ namespace RimHistory.Core
             int now = Find.TickManager?.TicksGame ?? 0;
             if (now - runtime.lastInventoryScanTick >= def.inventoryRefreshIntervalTicks)
             {
-                CountMeals(map, runtime.foodCells, out runtime.preparedFineMeals, out runtime.preparedLavishMeals);
+                CountMeals(map, runtime.foodCells, out runtime.preparedFineMeals, out runtime.preparedLavishMeals, out runtime.preparedSimpleMeals);
                 runtime.lastInventoryScanTick = now;
             }
             if (now % Math.Max(1, def.retryIntervalTicks) == 0) AssignJobs(instance, map, def, runtime);
@@ -408,6 +421,7 @@ namespace RimHistory.Core
             HistoricalBanquetRuntime runtime = state.instance.accessionScene?.banquet;
             if (runtime == null || runtime.finished || runtime.records.Any(record => record?.pawnId == state.participant.pawn.thingIDNumber)) return;
             int now = Find.TickManager?.TicksGame ?? 0;
+            HistoricalMealComposition composition = MealComposition(food);
             runtime.records.Add(new HistoricalBanquetMealRecord
             {
                 pawnId = state.participant.pawn.thingIDNumber,
@@ -415,10 +429,20 @@ namespace RimHistory.Core
                 foodDefName = state.foodDefName,
                 tier = state.tier,
                 consumedCount = 1,
-                consumedTick = now
+                consumedTick = now,
+                composition = composition
             });
             state.participant.state = HistoricalBanquetParticipantState.Served;
             state.participant.assignedFood = null;
+            VillageFoodSupplyService.PublishExternalConsumption(new HistoricalFoodConsumptionRecord
+            {
+                PawnId = state.participant.pawn.thingIDNumber,
+                FoodDefName = state.foodDefName,
+                ConsumedUnitCount = 1,
+                ConsumptionContext = HistoricalFoodConsumptionContext.HistoricalBanquet,
+                HistoricalEventInstanceId = state.instance.eventId,
+                ConsumedTick = now
+            });
             HistoricalAccessionDialogueService.OnBanquetMealConsumed(state.instance, state.participant.pawn, state.tier);
         }
 
@@ -444,8 +468,13 @@ namespace RimHistory.Core
                 + "\n参与者 " + snapshot.eligibleParticipantCount + " 人；实际进食 " + snapshot.servedParticipants
                 + " 人；未进食 " + snapshot.unservedParticipants + " 人；中断 " + snapshot.interruptedParticipants + " 人。"
                 + "\n精致食物消耗 " + snapshot.fineMealsConsumed + " 份；奢侈食物消耗 " + snapshot.lavishMealsConsumed + " 份。"
+                + "\n简单食物消耗 " + snapshot.simpleMealsConsumed + " 份；肉食 " + runtime.records.Count(record => record.composition == HistoricalMealComposition.Meat)
+                + " 份、素食 " + runtime.records.Count(record => record.composition == HistoricalMealComposition.Vegetarian)
+                + " 份、混合 " + runtime.records.Count(record => record.composition == HistoricalMealComposition.Mixed)
+                + " 份、原料不明 " + runtime.records.Count(record => record.composition == HistoricalMealComposition.Unknown) + " 份。"
                 + "\n宴席开始库存：精致 " + snapshot.initialFineMeals + " 份、奢侈 " + snapshot.initialLavishMeals
-                + " 份；结束时剩余：精致 " + snapshot.remainingFineMeals + " 份、奢侈 " + snapshot.remainingLavishMeals + " 份。"
+                + " 份、简单 " + snapshot.initialSimpleMeals + " 份；结束时剩余：精致 " + snapshot.remainingFineMeals
+                + " 份、奢侈 " + snapshot.remainingLavishMeals + " 份、简单 " + snapshot.remainingSimpleMeals + " 份。"
                 + (snapshot.evaluationAvailable ? "\n宴席供应率 " + (snapshot.mealServiceRatio * 100f).ToString("0")
                     + "%；奢侈食物供应率 " + (snapshot.lavishMealServiceRatio * 100f).ToString("0") + "%。"
                     : "\n无法评价：" + (snapshot.unavailableReason ?? "缺少有效参与者或必需区域。"))
@@ -467,6 +496,7 @@ namespace RimHistory.Core
                 : ExpectedParticipantCount(instance, def, null);
             int fine = runtime?.preparedFineMeals ?? 0;
             int lavish = runtime?.preparedLavishMeals ?? 0;
+            int simple = runtime?.preparedSimpleMeals ?? 0;
             HistoricalBanquetAchievementTier forecast = expected <= 0 ? HistoricalBanquetAchievementTier.NotEvaluated
                 : lavish >= expected ? HistoricalBanquetAchievementTier.Gold
                 : fine + lavish >= expected ? HistoricalBanquetAchievementTier.Silver
@@ -489,8 +519,8 @@ namespace RimHistory.Core
                     + "%；剩余时间约 " + (remainingTicks / 2500f).ToString("0.0") + " 游戏小时。";
             }
             return (runtime?.startAttempted == true ? "宴席已结束" : "筹备阶段")
-                + "\n预计参与者 " + expected + " 人；精致食物 " + fine + " 份；奢侈食物 " + lavish + " 份；预计缺口 "
-                + Math.Max(0, expected - fine - lavish) + " 份；库存可达评价：" + TierLabel(forecast) + "。";
+                + "\n预计参与者 " + expected + " 人；精致食物 " + fine + " 份；奢侈食物 " + lavish + " 份；简单食物 " + simple
+                + " 份；按现有成就口径估算缺口 " + Math.Max(0, expected - fine - lavish) + " 份；库存可达评价：" + TierLabel(forecast) + "。";
         }
 
         public static string TierLabel(HistoricalBanquetAchievementTier tier) => tier switch
@@ -546,7 +576,8 @@ namespace RimHistory.Core
                         && !item.IsForbidden(Faction.OfPlayer) && !item.IsForbidden(pawn)
                         && FoodUtility.WillEat(pawn, item, pawn, false, false)
                         && pawn.CanReserveAndReach(item, PathEndMode.Touch, Danger.Some))
-                    .OrderByDescending(item => MealTier(item) == HistoricalBanquetMealTier.Lavish ? 2 : 1)
+                    .OrderByDescending(item => MealTier(item) == HistoricalBanquetMealTier.Lavish ? 3
+                        : MealTier(item) == HistoricalBanquetMealTier.Fine ? 2 : 1)
                     .ThenBy(item => item.Position.DistanceToSquared(pawn.Position)).FirstOrDefault();
                 if (food == null)
                 {
@@ -645,12 +676,15 @@ namespace RimHistory.Core
             snapshot.eligibleParticipantCount = runtime.participants.Count;
             snapshot.initialFineMeals = runtime.initialFineMeals;
             snapshot.initialLavishMeals = runtime.initialLavishMeals;
+            snapshot.initialSimpleMeals = runtime.initialSimpleMeals;
             snapshot.fineMealsConsumed = runtime.records.Count(record => record.tier == HistoricalBanquetMealTier.Fine);
             snapshot.lavishMealsConsumed = runtime.records.Count(record => record.tier == HistoricalBanquetMealTier.Lavish);
+            snapshot.simpleMealsConsumed = runtime.records.Count(record => record.tier == HistoricalBanquetMealTier.Simple);
             snapshot.servedParticipants = runtime.records.Select(record => record.pawnId).Distinct().Count();
             snapshot.unservedParticipants = runtime.participants.Count(item => item.state == HistoricalBanquetParticipantState.Unserved);
             snapshot.interruptedParticipants = runtime.participants.Count(item => item.state == HistoricalBanquetParticipantState.Interrupted);
-            if (map != null && !map.Disposed) CountMeals(map, runtime.foodCells, out snapshot.remainingFineMeals, out snapshot.remainingLavishMeals);
+            if (map != null && !map.Disposed) CountMeals(map, runtime.foodCells, out snapshot.remainingFineMeals,
+                out snapshot.remainingLavishMeals, out snapshot.remainingSimpleMeals);
             if (snapshot.eligibleParticipantCount > 0)
             {
                 snapshot.mealServiceRatio = snapshot.servedParticipants / (float)snapshot.eligibleParticipantCount;
@@ -682,8 +716,10 @@ namespace RimHistory.Core
                 eligibleParticipantCount = runtime.participants?.Count ?? 0,
                 initialFineMeals = runtime.initialFineMeals,
                 initialLavishMeals = runtime.initialLavishMeals,
+                initialSimpleMeals = runtime.initialSimpleMeals,
                 fineMealsConsumed = runtime.records?.Count(record => record.tier == HistoricalBanquetMealTier.Fine) ?? 0,
                 lavishMealsConsumed = runtime.records?.Count(record => record.tier == HistoricalBanquetMealTier.Lavish) ?? 0,
+                simpleMealsConsumed = runtime.records?.Count(record => record.tier == HistoricalBanquetMealTier.Simple) ?? 0,
                 servedParticipants = runtime.records?.Select(record => record.pawnId).Distinct().Count() ?? 0,
                 unservedParticipants = runtime.participants?.Count(item => item.state == HistoricalBanquetParticipantState.Unserved
                     || item.state == HistoricalBanquetParticipantState.NotStarted) ?? 0,
@@ -749,7 +785,10 @@ namespace RimHistory.Core
             HistoricalAccessionSceneRuntime sceneRuntime, HistoricalBanquetRuntime runtime, HistoricalBanquetDef def)
         {
             IEnumerable<Pawn> participants = new[] { sceneRuntime.successor, sceneRuntime.host }
-                .Concat(sceneRuntime.officials ?? new List<Pawn>()).Concat(sceneRuntime.crowd ?? new List<Pawn>());
+                .Concat(sceneRuntime.officials ?? new List<Pawn>())
+                .Concat(sceneRuntime.royalClanMembers ?? new List<Pawn>())
+                .Concat(sceneRuntime.crowd ?? new List<Pawn>())
+                .Concat(sceneRuntime.attendants ?? new List<Pawn>());
             if (def.includeGuards) participants = participants.Concat(sceneRuntime.guards ?? new List<Pawn>());
             HashSet<IntVec3> attendedArea = new HashSet<IntVec3>(GetZoneCells(
                 Find.World?.GetComponent<EasternZhouLocalTerrainLayoutWorldComponent>(), map, scene.crowdAreaMarkerId));
@@ -757,7 +796,8 @@ namespace RimHistory.Core
                 && CivilianResidentIdentity.IsCivilianResident(pawn) && attendedArea.Contains(pawn.Position)))
                 participants = participants.Append(resident);
             runtime.participants = participants.Where(pawn => pawn != null && !pawn.Dead && !pawn.Destroyed
-                && pawn.Spawned && pawn.Map == map && pawn.Faction?.def?.defName == scene.factionDefName)
+                && pawn.Spawned && pawn.Map == map
+                && (pawn.Faction?.def?.defName == scene.factionDefName || CivilianResidentIdentity.IsCivilianResident(pawn)))
                 .Distinct().Select(pawn => new HistoricalBanquetParticipant { pawn = pawn }).ToList();
         }
 
@@ -766,6 +806,7 @@ namespace RimHistory.Core
             HistoricalAccessionSceneDef scene = DefDatabase<HistoricalAccessionSceneDef>.AllDefsListForReading
                 .FirstOrDefault(item => item?.eventId == instance?.eventId);
             int expected = scene == null ? 0 : 2 + Math.Max(0, scene.officialCount) + Math.Max(0, scene.crowdCount)
+                + Math.Max(0, scene.royalClanMemberCount) + Math.Max(0, scene.attendantCount)
                 + (def.includeGuards ? Math.Max(0, scene.guardCount) : 0);
             if (map != null && scene != null)
             {
@@ -797,10 +838,11 @@ namespace RimHistory.Core
         private static bool IsInFoodArea(Map map, IntVec3 cell, HashSet<IntVec3> cells) =>
             cell.InBounds(map) && cells?.Contains(cell) == true;
 
-        private static void CountMeals(Map map, List<IntVec3> cells, out int fine, out int lavish)
+        private static void CountMeals(Map map, List<IntVec3> cells, out int fine, out int lavish, out int simple)
         {
             fine = 0;
             lavish = 0;
+            simple = 0;
             List<Thing> foods = FindMeals(map, cells);
             if (map != null) mealCaches[map.uniqueID] = new MealCache
             {
@@ -811,6 +853,7 @@ namespace RimHistory.Core
             {
                 if (MealTier(food) == HistoricalBanquetMealTier.Fine) fine += Math.Max(0, food.stackCount);
                 else if (MealTier(food) == HistoricalBanquetMealTier.Lavish) lavish += Math.Max(0, food.stackCount);
+                else if (MealTier(food) == HistoricalBanquetMealTier.Simple) simple += Math.Max(0, food.stackCount);
             }
         }
 
@@ -849,7 +892,19 @@ namespace RimHistory.Core
             FoodPreferability preferability = food?.def?.ingestible?.preferability ?? FoodPreferability.Undefined;
             if (preferability == FoodPreferability.MealLavish) return HistoricalBanquetMealTier.Lavish;
             if (preferability == FoodPreferability.MealFine) return HistoricalBanquetMealTier.Fine;
+            if (preferability == FoodPreferability.MealSimple) return HistoricalBanquetMealTier.Simple;
             return HistoricalBanquetMealTier.Unsupported;
+        }
+
+        private static HistoricalMealComposition MealComposition(Thing food)
+        {
+            List<ThingDef> ingredients = food?.TryGetComp<CompIngredients>()?.ingredients;
+            if (ingredients == null || ingredients.Count == 0) return HistoricalMealComposition.Unknown;
+            bool meat = ingredients.Any(def => def?.IsMeat == true);
+            bool plant = ingredients.Any(def => def != null && !def.IsMeat
+                && def.ingestible != null && (def.ingestible.foodType & FoodTypeFlags.Plant) != 0);
+            return meat && plant ? HistoricalMealComposition.Mixed : meat ? HistoricalMealComposition.Meat
+                : plant ? HistoricalMealComposition.Vegetarian : HistoricalMealComposition.Unknown;
         }
 
         private static IntVec3 FindDropCell(Map map, List<IntVec3> dining, IntVec3 near)

@@ -43,6 +43,7 @@ namespace RimHistory.Core
         public int socialReceptionTicks = 5000;
         public int privateAudienceTicks = 3750;
         public int privateAudienceWithoutBanquetTicks = 7500;
+        public int farewellTicks = 1250;
 
         public override IEnumerable<string> ConfigErrors()
         {
@@ -59,7 +60,7 @@ namespace RimHistory.Core
             if (witnessRadius < 0) yield return "witnessRadius cannot be negative.";
             if (gatheringTicks < 0 || narrationTicks < 0 || entranceTicks < 0
                 || acclamationTicks < 0 || closingTicks < 0 || dispersalTicks < 0
-                || socialReceptionTicks < 0 || privateAudienceTicks < 0 || privateAudienceWithoutBanquetTicks < 0)
+                || socialReceptionTicks < 0 || privateAudienceTicks < 0 || privateAudienceWithoutBanquetTicks < 0 || farewellTicks < 0)
                 yield return "Scene durations cannot be negative.";
         }
     }
@@ -73,6 +74,7 @@ namespace RimHistory.Core
         public int phase;
         public int phaseTicks;
         public int phaseDurationOverrideTicks = -1;
+        public int departureGroupsDispatched;
         public int lastTick = -1;
         public List<HistoricalTimelineEntry> timeline = new List<HistoricalTimelineEntry>();
         public string degradationReason;
@@ -104,6 +106,7 @@ namespace RimHistory.Core
             Scribe_Values.Look(ref phase, "phase", 0);
             Scribe_Values.Look(ref phaseTicks, "phaseTicks", 0);
             Scribe_Values.Look(ref phaseDurationOverrideTicks, "phaseDurationOverrideTicks", -1);
+            Scribe_Values.Look(ref departureGroupsDispatched, "departureGroupsDispatched", 0);
             Scribe_Values.Look(ref lastTick, "lastTick", -1);
             Scribe_Collections.Look(ref timeline, "historicalTimeline", LookMode.Deep);
             Scribe_Values.Look(ref degradationReason, "degradationReason");
@@ -427,12 +430,13 @@ namespace RimHistory.Core
                 if (banquetStarted) HistoricalAccessionDialogueService.OnBanquetStarted(instance);
                 else Log.Message("[RimHistory][HCS] Accession banquet could not start; continuing to the private-audience phase.");
                 runtime.phase = banquetStarted ? 6 : 8;
-                runtime.phaseDurationOverrideTicks = banquetStarted
-                    ? scene.privateAudienceTicks : scene.privateAudienceWithoutBanquetTicks;
+                runtime.phaseDurationOverrideTicks = banquetStarted ? scene.privateAudienceTicks
+                    : Math.Max(0, scene.privateAudienceWithoutBanquetTicks - scene.farewellTicks);
                 runtime.phaseTicks = 0;
                 RecordCeremonyPhase(instance, banquetStarted ? "ZW_Banquet" : "ZW_PrivateAudience", currentTick, runtime);
                 HistoricalEventTimelineService.RecordScenePhase(instance, runtime, runtime.phase, currentTick);
                 HistoricalAccessionDialogueService.OnScenePhaseEntered(instance, runtime.phase);
+                if (!banquetStarted) HistoricalCeremonyReceptionService.BeginEvening(instance, scene, runtime, map, currentTick);
             }
             else if (runtime.phase == 6 && HistoricalBanquetService.Tick(instance, scene, runtime, map))
             {
@@ -444,17 +448,31 @@ namespace RimHistory.Core
                 RecordCeremonyPhase(instance, "ZW_PrivateAudience", currentTick, runtime);
                 HistoricalEventTimelineService.RecordScenePhase(instance, runtime, 8, currentTick);
                 HistoricalAccessionDialogueService.OnScenePhaseEntered(instance, runtime.phase);
+                HistoricalCeremonyReceptionService.BeginEvening(instance, scene, runtime, map, currentTick);
             }
             else if (runtime.phase == 8 && runtime.phaseTicks >= Math.Max(0,
                 runtime.phaseDurationOverrideTicks >= 0 ? runtime.phaseDurationOverrideTicks : scene.privateAudienceTicks))
             {
-                SendNotice("夜间交流结束，宾客开始有序退场。");
+                HistoricalCeremonyReceptionService.End(instance, runtime, map, currentTick);
+                SendNotice("夜间交流结束，宾客开始告别。稍后将分批离场。");
+                runtime.phase = 9;
+                runtime.phaseTicks = 0;
+                runtime.phaseDurationOverrideTicks = scene.farewellTicks;
+                RecordCeremonyPhase(instance, "ZW_Farewell", currentTick, runtime);
+                HistoricalEventTimelineService.RecordScenePhase(instance, runtime, 9, currentTick);
+                HistoricalAccessionDialogueService.OnScenePhaseEntered(instance, runtime.phase);
+            }
+            else if (runtime.phase == 9 && runtime.phaseTicks >= Math.Max(0,
+                runtime.phaseDurationOverrideTicks >= 0 ? runtime.phaseDurationOverrideTicks : scene.farewellTicks))
+            {
                 RecordCeremonyPhase(instance, "ZW_GuestDeparture", currentTick, runtime);
                 runtime.phaseDurationOverrideTicks = -1;
                 BeginDispersal(instance, scene, runtime, map);
             }
-            else if (runtime.phase == 5 && runtime.phaseTicks >= scene.dispersalTicks)
+            else if (runtime.phase == 5)
             {
+                DispatchDepartureGroups(scene, runtime, map);
+                if (runtime.phaseTicks < scene.dispersalTicks) return;
                 foreach (Pawn pawn in runtime.temporaryActors.Concat(new[] { runtime.successor })
                     .Where(pawn => pawn != null && pawn.Spawned && pawn.Map == map).Distinct().ToList())
                     pawn.ExitMap(false, Rot4.Invalid);
@@ -539,13 +557,32 @@ namespace RimHistory.Core
         {
             if (runtime.phase == 5) return;
             HistoricalCeremonySpatialAssignmentService.Release(runtime);
+            HistoricalCeremonyReceptionService.End(instance, runtime, map, Find.TickManager?.TicksGame ?? runtime.lastTick);
             HistoricalBanquetService.ReleaseControls(instance);
-            MoveManyToMarker(runtime.temporaryActors, map, scene.exitPositionMarkerId, scene.eventAreaMarkerId);
-            MoveToMarker(runtime.successor, map, scene.exitPositionMarkerId, scene.eventAreaMarkerId);
+            runtime.departureGroupsDispatched = 0;
             runtime.phase = 5;
             runtime.phaseTicks = 0;
             HistoricalEventTimelineService.RecordScenePhase(instance, runtime, 5, Find.TickManager?.TicksGame ?? runtime.lastTick);
             HistoricalAccessionDialogueService.OnScenePhaseEntered(instance, runtime.phase);
+        }
+
+        private static void DispatchDepartureGroups(HistoricalAccessionSceneDef scene,
+            HistoricalAccessionSceneRuntime runtime, Map map)
+        {
+            int total = Math.Max(1, scene.dispersalTicks);
+            int due = Math.Min(4, 1 + runtime.phaseTicks * 4 / total);
+            while (runtime.departureGroupsDispatched < due)
+            {
+                List<Pawn> group = runtime.departureGroupsDispatched switch
+                {
+                    0 => runtime.crowd.Concat(runtime.attendants).ToList(),
+                    1 => runtime.royalClanMembers.Concat(runtime.guards.Where((pawn, index) => index % 2 == 0)).ToList(),
+                    2 => runtime.officials.Concat(runtime.guards.Where((pawn, index) => index % 2 == 1)).Concat(new[] { runtime.host }).ToList(),
+                    _ => new[] { runtime.successor }.ToList()
+                };
+                MoveManyToMarker(group, map, scene.exitPositionMarkerId, scene.eventAreaMarkerId);
+                runtime.departureGroupsDispatched++;
+            }
         }
 
         private static void SpawnParticipants(HistoricalEventManager manager, HistoricalEventInstance instance,
