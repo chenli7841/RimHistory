@@ -32,6 +32,7 @@ namespace RimHistory.Core
         public List<HistoricalTimelineEntry> timelineEntries = new List<HistoricalTimelineEntry>();
         public List<Pawn> historicalWitnesses = new List<Pawn>();
         public HistoricalAccessionSceneRuntime accessionScene = new HistoricalAccessionSceneRuntime();
+        public HistoricalCeremonyInstance ceremony;
         public List<string> appliedWorldStateChangeIds = new List<string>();
         public List<string> loggedWorldStateChangeErrorIds = new List<string>();
         public bool survivorsOrderedToExit;
@@ -83,6 +84,7 @@ namespace RimHistory.Core
             Scribe_Collections.Look(ref timelineEntries, "historicalTimelineEntries", LookMode.Deep);
             Scribe_Collections.Look(ref historicalWitnesses, "historicalWitnesses", LookMode.Reference);
             Scribe_Deep.Look(ref accessionScene, "accessionScene");
+            Scribe_Deep.Look(ref ceremony, "historicalCeremony");
             Scribe_Collections.Look(ref appliedWorldStateChangeIds, "appliedWorldStateChangeIds", LookMode.Value);
             Scribe_Collections.Look(ref loggedWorldStateChangeErrorIds, "loggedWorldStateChangeErrorIds", LookMode.Value);
             Scribe_Values.Look(ref survivorsOrderedToExit, "survivorsOrderedToExit", false);
@@ -116,6 +118,7 @@ namespace RimHistory.Core
                 historicalWitnesses = historicalWitnesses ?? new List<Pawn>();
                 historicalWitnesses.RemoveAll(pawn => pawn == null);
                 accessionScene = accessionScene ?? new HistoricalAccessionSceneRuntime();
+                ceremony = ceremony ?? new HistoricalCeremonyInstance();
                 dialogueState = dialogueState ?? new HistoricalAccessionDialogueState();
                 reportUpdates = (reportUpdates ?? new List<HistoricalReportUpdateEntry>()).Where(item => item != null)
                     .OrderBy(item => item.recordedTick).ToList();
@@ -439,6 +442,8 @@ namespace RimHistory.Core
 
                 if (instance.state == HistoricalEventState.Scheduled)
                 {
+                    if (!string.IsNullOrWhiteSpace(def.milestoneSceneDefName))
+                        HistoricalAccessionSceneController.TickPreparation(instance, def, now);
                     SendDueReminders(instance, def, now);
                     if (now >= instance.scheduledTick) StartEvent(instance, def, now);
                 }

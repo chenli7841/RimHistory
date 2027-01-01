@@ -301,15 +301,20 @@
     <entrancePositionMarkerId>zw_accession_entrance_position</entrancePositionMarkerId>
     <exitPositionMarkerId>zw_accession_exit_position</exitPositionMarkerId>
     <assemblyPositionMarkerId>zw_accession_assembly_position</assemblyPositionMarkerId>
-    <officialCount>3</officialCount>
-    <guardCount>3</guardCount>
-    <crowdCount>5</crowdCount>
-    <gatheringTicks>2400</gatheringTicks>
-    <narrationTicks>900</narrationTicks>
-    <entranceTicks>2400</entranceTicks>
-    <acclamationTicks>1800</acclamationTicks>
-    <closingTicks>2400</closingTicks>
-    <dispersalTicks>2400</dispersalTicks>
+    <officialCount>6</officialCount>
+    <royalClanMemberCount>8</royalClanMemberCount>
+    <guardCount>12</guardCount>
+    <crowdCount>12</crowdCount>
+    <attendantCount>4</attendantCount>
+    <gatheringTicks>0</gatheringTicks>
+    <narrationTicks>0</narrationTicks>
+    <entranceTicks>0</entranceTicks>
+    <acclamationTicks>5000</acclamationTicks>
+    <closingTicks>1</closingTicks>
+    <socialReceptionTicks>5000</socialReceptionTicks>
+    <privateAudienceTicks>3750</privateAudienceTicks>
+    <privateAudienceWithoutBanquetTicks>7500</privateAudienceWithoutBanquetTicks>
+    <dispersalTicks>2500</dispersalTicks>
   </RimHistory.Core.HistoricalAccessionSceneDef>
 
   <RimHistory.Core.HistoricalBanquetDef>
@@ -320,7 +325,7 @@
     <foodAreaMarkerId>zw_accession_feast_food_area</foodAreaMarkerId>
     <allowEventAreaDiningFallback>true</allowEventAreaDiningFallback>
     <includeGuards>false</includeGuards>
-    <durationTicks>7500</durationTicks>
+    <durationTicks>3750</durationTicks>
     <retryIntervalTicks>120</retryIntervalTicks>
     <inventoryRefreshIntervalTicks>600</inventoryRefreshIntervalTicks>
     <maximumSearchAttempts>3</maximumSearchAttempts>
