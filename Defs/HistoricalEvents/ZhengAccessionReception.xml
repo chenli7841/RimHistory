@@ -44,4 +44,14 @@
       <li><speakerRole>Official</speakerRole><text>礼院附近已有居民安顿下来。</text></li><li><speakerRole>RoyalClanMember</speakerRole><text>乱世之中，能有一处安居之所，已非易事。</text></li><li><speakerRole>LocalResident</speakerRole><text>白日各有所事，晚间家人相聚，日子总算安稳些了。</text></li><li><speakerRole>Official</speakerRole><text>若郑国百姓皆能如此，新君亦可少些忧虑。</text></li>
     </dialogueLines>
   </RimHistory.Core.HistoricalReceptionTopicDef>
+  <RimHistory.Core.HistoricalReceptionTopicDef>
+    <defName>ZW_Reception_ArtworkAppreciation</defName><earliestStartOffsetTicks>1200</earliestStartOffsetTicks><latestStartOffsetTicks>3800</latestStartOffsetTicks><maximumSetupTicks>600</maximumSetupTicks><important>false</important><requiresArtwork>true</requiresArtwork><requiredRoleBindings><li>Official</li><li>RoyalClanMember</li></requiredRoleBindings><dialogueLines>
+      <li><speakerRole>RoyalClanMember</speakerRole><text>这件雕饰的工艺颇见用心，能在动乱之中保存下来，实属不易。</text></li><li><speakerRole>Official</speakerRole><text>工艺之美固然可观，更难得的是有人愿意花心思将其完成。</text></li><li><speakerRole>RoyalClanMember</speakerRole><text>观此一物，倒使人暂且忘却外间纷乱。</text></li>
+    </dialogueLines>
+  </RimHistory.Core.HistoricalReceptionTopicDef>
+  <RimHistory.Core.HistoricalReceptionTopicDef>
+    <defName>ZW_Reception_FirelitEvening</defName><earliestStartOffsetTicks>0</earliestStartOffsetTicks><latestStartOffsetTicks>4200</latestStartOffsetTicks><maximumSetupTicks>600</maximumSetupTicks><important>false</important><requiresFirelight>true</requiresFirelight><requiredRoleBindings><li>Official</li><li>Guard</li></requiredRoleBindings><optionalRoleBindings><li>RoyalClanMember</li></optionalRoleBindings><dialogueLines>
+      <li><speakerRole>Guard</speakerRole><text>夜深了，火光仍在。诸位可在此稍歇，待会儿再回去。</text></li><li><speakerRole>Official</speakerRole><text>礼院今夜有人守候，也有灯火照路，总算不至于摸黑而行。</text></li><li><speakerRole>Guard</speakerRole><text>火若熄了，便该先去添燃料或另寻亮处，不能只顾交谈。</text></li>
+    </dialogueLines>
+  </RimHistory.Core.HistoricalReceptionTopicDef>
 </Defs>

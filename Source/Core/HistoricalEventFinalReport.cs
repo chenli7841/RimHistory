@@ -75,6 +75,7 @@ namespace RimHistory.Core
         public int actualResidents;
         public int validHomes;
         public int validSleepFacilities;
+        public string presentationSummary;
         public List<string> witnessNames = new List<string>();
         public List<HistoricalTimelineEntry> timelineEntries = new List<HistoricalTimelineEntry>();
         public List<HistoricalReportMetric> villageMetrics = new List<HistoricalReportMetric>();
@@ -110,6 +111,7 @@ namespace RimHistory.Core
             Scribe_Values.Look(ref actualResidents, "actualResidents", 0);
             Scribe_Values.Look(ref validHomes, "validHomes", 0);
             Scribe_Values.Look(ref validSleepFacilities, "validSleepFacilities", 0);
+            Scribe_Values.Look(ref presentationSummary, "presentationSummary");
             Scribe_Collections.Look(ref witnessNames, "witnessNames", LookMode.Value);
             Scribe_Collections.Look(ref timelineEntries, "timelineEntries", LookMode.Deep);
             Scribe_Collections.Look(ref villageMetrics, "villageMetrics", LookMode.Deep);
@@ -182,6 +184,7 @@ namespace RimHistory.Core
             {
                 if (captureVillageSnapshot) CaptureVillageSnapshot(report, instance);
                 CaptureAccessionAchievements(report, instance);
+                report.presentationSummary = HistoricalPreparationPresentationService.FinalSummary(instance);
             }
             instance.finalReport = report;
             HistoricalAccessionDialogueService.CaptureFinalReportRecords(instance, report);
@@ -346,7 +349,8 @@ namespace RimHistory.Core
             if (report == null) { Widgets.Label(inRect, "历史报告不可用。\n旧存档没有保存足够的结算资料。"); return; }
             float width = inRect.width - 18f;
             float y = 0f;
-            float height = 500f + report.achievements.Count * 180f + report.villageMetrics.Count * 28f;
+            float height = 500f + report.achievements.Count * 180f + report.villageMetrics.Count * 28f
+                + (string.IsNullOrWhiteSpace(report.presentationSummary) ? 0f : Text.CalcHeight(report.presentationSummary, width) + 50f);
             Rect view = new Rect(0f, 0f, width, height);
             Widgets.BeginScrollView(new Rect(0f, 0f, inRect.width, inRect.height - 42f), ref scroll, view);
             Text.Font = GameFont.Medium;
@@ -373,6 +377,14 @@ namespace RimHistory.Core
                     + "人入住，有效住宅 " + report.validHomes + "座，有效睡眠设施 " + report.validSleepFacilities + "处。"); y += 32f;
                 if (report.villageSubQuestCompletedTick >= 0)
                 { Widgets.Label(new Rect(0f, y, width, 28f), "子任务完成时间：" + HistoricalCalendar.FormatDateTime(report.villageSubQuestCompletedTick)); y += 32f; }
+            }
+            if (!string.IsNullOrWhiteSpace(report.presentationSummary))
+            {
+                Widgets.DrawBox(new Rect(0f, y, width, 2f)); y += 8f;
+                Widgets.Label(new Rect(0f, y, width, 30f), "现场筹备与实际表现"); y += 32f;
+                float summaryHeight = Mathf.Max(60f, Text.CalcHeight(report.presentationSummary, width));
+                Widgets.Label(new Rect(8f, y, width - 8f, summaryHeight), report.presentationSummary);
+                y += summaryHeight + 8f;
             }
             HistoricalEventManager manager = HistoricalEventManager.Current;
             HistoricalEventInstance instance = manager?.GetEvent(report.eventDefName);

@@ -285,6 +285,15 @@ namespace RimHistory.Core
                             : HistoricalPreparationDataAvailability.Live,
                         instance.state == HistoricalEventState.Completed ? HistoricalPreparationEvaluationState.NotEvaluated
                             : HistoricalPreparationEvaluationState.Evaluating, banquet.lastInventoryScanTick);
+                case "presentation_summary":
+                    HistoricalCeremonyPresentationReport presentation = HistoricalPreparationPresentationService.Current(instance);
+                    return Simple(entry, HistoricalPreparationPresentationService.Describe(instance),
+                        presentation == null ? HistoricalPreparationDataAvailability.MissingRecord
+                            : instance.state == HistoricalEventState.Completed ? HistoricalPreparationDataAvailability.LastRecorded
+                                : HistoricalPreparationDataAvailability.Live,
+                        instance.state == HistoricalEventState.Completed ? HistoricalPreparationEvaluationState.Finalized
+                            : HistoricalPreparationEvaluationState.Evaluating,
+                        presentation?.lastUpdatedTick ?? -1);
                 default:
                     return new HistoricalPreparationProgressData { Id = entry.id, Label = entry.label,
                         CurrentText = "此记录不适用于当前事件", Availability = HistoricalPreparationDataAvailability.NotApplicable,

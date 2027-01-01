@@ -38,6 +38,15 @@
           <li><id>lavish_consumed</id><label>奢侈食物实际消耗</label><metricId>lavish_consumed</metricId></li>
         </entries>
       </li>
+      <li>
+        <id>PresentationSummary</id>
+        <title>现场表现摘要</title>
+        <description>汇总现有系统已记录的筹备快照与实际行为，不另设综合礼仪分数，也不补造缺失记录。</description>
+        <displayOrder>40</displayOrder>
+        <entries>
+          <li><id>presentation_summary</id><label>现场表现</label><metricId>presentation_summary</metricId><showThresholds>false</showThresholds></li>
+        </entries>
+      </li>
     </groups>
   </RimHistory.Core.HistoricalPreparationDisplayDef>
 </Defs>

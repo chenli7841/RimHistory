@@ -23,6 +23,8 @@ namespace RimHistory.Core
         public int latestStartOffsetTicks = 5000;
         public int maximumSetupTicks = 600;
         public bool requiresVillage;
+        public bool requiresArtwork;
+        public bool requiresFirelight;
         public bool oncePerCeremony = true;
         public bool important = true;
 
@@ -33,6 +35,8 @@ namespace RimHistory.Core
                 yield return "Reception topics require at least one dialogue line.";
             if (requiredRoleBindings == null || requiredRoleBindings.Count == 0)
                 yield return "Reception topics require at least one role binding.";
+            if (requiresArtwork && requiresFirelight)
+                yield return "A reception topic cannot require both an artwork and a firelight target.";
             if (earliestStartOffsetTicks < 0 || latestStartOffsetTicks < earliestStartOffsetTicks || maximumSetupTicks < 0)
                 yield return "Reception topic timing is invalid.";
             foreach (HistoricalReceptionDialogueLine line in dialogueLines ?? new List<HistoricalReceptionDialogueLine>())
@@ -47,6 +51,8 @@ namespace RimHistory.Core
         public string topicDefName;
         public List<Pawn> participants = new List<Pawn>();
         public List<IntVec3> targetCells = new List<IntVec3>();
+        public Thing presentationTarget;
+        public string presentationKind;
         public int startedTick = -1;
         public int nextLineIndex;
         public int nextLineTick = -1;
@@ -59,6 +65,8 @@ namespace RimHistory.Core
             Scribe_Values.Look(ref topicDefName, "topicDefName");
             Scribe_Collections.Look(ref participants, "participants", LookMode.Reference);
             Scribe_Collections.Look(ref targetCells, "targetCells", LookMode.Value);
+            Scribe_References.Look(ref presentationTarget, "presentationTarget");
+            Scribe_Values.Look(ref presentationKind, "presentationKind");
             Scribe_Values.Look(ref startedTick, "startedTick", -1);
             Scribe_Values.Look(ref nextLineIndex, "nextLineIndex", 0);
             Scribe_Values.Look(ref nextLineTick, "nextLineTick", -1);
@@ -310,6 +318,8 @@ namespace RimHistory.Core
                 .Where(def => def != null && elapsed >= def.earliestStartOffsetTicks && elapsed <= def.latestStartOffsetTicks
                     && (!def.oncePerCeremony || !reception.completedTopicIds.Contains(def.defName))
                     && (!def.requiresVillage || runtime.residents.Any(pawn => IsAvailable(pawn, map)))
+                    && (!def.requiresArtwork || FindAccessibleArtwork(map, ResolveCells(map, scene, false), elapsed > 3200) != null)
+                    && (!def.requiresFirelight || reception.eveningMode && FindActiveFirelight(map, ResolveCells(map, scene, false)) != null)
                     && (def.requiredRoleBindings ?? new List<string>()).All(role => RolePawns(role, runtime, map).Any()))
                 .OrderByDescending(def => def.important).ThenBy(def => def.earliestStartOffsetTicks).FirstOrDefault();
             if (topic == null) { reception.nextTopicTick = elapsed + 300; return; }
@@ -322,7 +332,11 @@ namespace RimHistory.Core
             members = members.Take(4).ToList();
             if (members.Count < 2) { reception.completedTopicIds.Add(topic.defName); reception.nextTopicTick = elapsed + 240; return; }
             List<IntVec3> cells = ResolveCells(map, scene, topic.requiredRoleBindings.Contains("Successor"));
-            List<IntVec3> targets = SelectCells(cells, members.Count, map, members[0].Position);
+            Thing presentationTarget = topic.requiresArtwork ? FindAccessibleArtwork(map, cells, elapsed > 3200)
+                : topic.requiresFirelight ? FindActiveFirelight(map, cells) : null;
+            List<IntVec3> presentationCells = presentationTarget == null ? cells : FeatureAdjacentCells(map, presentationTarget, cells);
+            List<IntVec3> targets = SelectCells(presentationCells, members.Count, map,
+                presentationTarget?.Position ?? members[0].Position);
             if (targets.Count != members.Count) { reception.completedTopicIds.Add(topic.defName); reception.nextTopicTick = elapsed + 240; return; }
             var group = new HistoricalReceptionActivityGroup
             {
@@ -330,6 +344,8 @@ namespace RimHistory.Core
                 topicDefName = topic.defName,
                 participants = members,
                 targetCells = targets,
+                presentationTarget = presentationTarget,
+                presentationKind = topic.requiresArtwork ? "Artwork" : topic.requiresFirelight ? "Firelight" : null,
                 startedTick = now,
                 nextLineTick = now + Math.Max(120, topic.maximumSetupTicks),
                 started = true
@@ -349,40 +365,54 @@ namespace RimHistory.Core
             if (group == null || topic == null) { reception.currentTopicId = null; return; }
             if (group.participants.Any(pawn => pawn == null || !IsAvailable(pawn, map)))
             {
-                CompleteTopic(reception, group, topic.defName, "参加者不可用");
+                CompleteTopic(instance, reception, group, topic.defName, "参加者不可用");
+                return;
+            }
+            if (!group.presentationKind.NullOrEmpty() && (group.presentationTarget == null
+                || group.presentationTarget.Destroyed || group.presentationTarget.Map != map
+                || group.presentationKind == "Firelight" && !IsActiveLight(group.presentationTarget)))
+            {
+                CompleteTopic(instance, reception, group, topic.defName, "表现设施失效");
                 return;
             }
             bool assembled = group.participants.Select((pawn, index) => pawn.Position.DistanceToSquared(group.targetCells[index]) <= 4).All(value => value);
             if (!assembled)
             {
                 if (now - group.startedTick > topic.maximumSetupTicks)
-                    CompleteTopic(reception, group, topic.defName, "集合超时");
+                CompleteTopic(instance, reception, group, topic.defName, "集合超时");
                 return;
             }
             if (now < group.nextLineTick) return;
             if (group.nextLineIndex >= topic.dialogueLines.Count)
             {
-                CompleteTopic(reception, group, topic.defName, "主题完成");
+                CompleteTopic(instance, reception, group, topic.defName, "主题完成");
                 return;
             }
             HistoricalReceptionDialogueLine line = topic.dialogueLines[group.nextLineIndex];
             Pawn speaker = RolePawns(line.speakerRole, runtime, map).FirstOrDefault(group.participants.Contains);
             if (speaker == null)
             {
-                CompleteTopic(reception, group, topic.defName, "说话者不可用");
+                CompleteTopic(instance, reception, group, topic.defName, "说话者不可用");
                 return;
             }
             if (!HistoricalAccessionDialogueService.PlayReceptionLine(instance, speaker, line.text, topic.defName, group.nextLineIndex)) return;
             group.nextLineIndex++;
             group.nextLineTick = now + 180;
             if (group.nextLineIndex >= topic.dialogueLines.Count)
-                CompleteTopic(reception, group, topic.defName, "主题完成");
+                CompleteTopic(instance, reception, group, topic.defName, "主题完成");
         }
 
-        private static void CompleteTopic(HistoricalCeremonyReceptionRuntime reception,
+        private static void CompleteTopic(HistoricalEventInstance instance, HistoricalCeremonyReceptionRuntime reception,
             HistoricalReceptionActivityGroup group, string topicId, string reason)
         {
             if (!reception.completedTopicIds.Contains(topicId)) reception.completedTopicIds.Add(topicId);
+            if (reason == "主题完成" && group?.presentationTarget != null)
+            {
+                if (group.presentationKind == "Artwork")
+                    HistoricalPreparationPresentationService.RecordArtworkAppreciation(instance, group.presentationTarget);
+                else if (group.presentationKind == "Firelight")
+                    HistoricalPreparationPresentationService.RecordFirelitConversation(instance);
+            }
             ReleaseGroup(group);
             reception.groups.Remove(group);
             reception.currentTopicId = null;
@@ -549,7 +579,9 @@ namespace RimHistory.Core
         {
             var selected = new List<IntVec3>();
             foreach (IntVec3 cell in cells.Where(cell => cell.DistanceToSquared(center) <= 225)
-                .OrderBy(cell => cell.DistanceToSquared(center)).ThenBy(cell => cell.z).ThenBy(cell => cell.x))
+                .OrderBy(cell => LocalFilthPenalty(cell, map))
+                .ThenByDescending(cell => map.glowGrid?.GroundGlowAt(cell) ?? 0f)
+                .ThenBy(cell => cell.DistanceToSquared(center)).ThenBy(cell => cell.z).ThenBy(cell => cell.x))
             {
                 if (selected.Any(other => other.DistanceToSquared(cell) < 4)) continue;
                 if (cell.GetFirstThing<Pawn>(map) != null) continue;
@@ -557,6 +589,55 @@ namespace RimHistory.Core
                 if (selected.Count >= count) break;
             }
             return selected;
+        }
+
+        private static int LocalFilthPenalty(IntVec3 cell, Map map) => cell.GetThingList(map)
+            .Count(thing => thing is Filth || thing is Corpse);
+
+        private static Thing FindAccessibleArtwork(Map map, List<IntVec3> allowedCells, bool preferFine)
+        {
+            if (map == null || allowedCells == null || allowedCells.Count == 0) return null;
+            HashSet<IntVec3> allowed = new HashSet<IntVec3>(allowedCells);
+            return allowedCells.SelectMany(cell => cell.GetThingList(map)).OfType<Building>()
+                .Where(building => !building.Destroyed && building.Spawned && building.TryGetComp<CompArt>() != null
+                    && GenRadial.RadialCellsAround(building.Position, 2.5f, true)
+                        .Any(adjacent => adjacent.InBounds(map) && adjacent.Standable(map) && allowed.Contains(adjacent)
+                            && CivilianLife.DangerAt(map, adjacent) == CivilianDanger.Safe))
+                .Distinct().OrderByDescending(building => preferFine ? building.TryGetComp<CompQuality>()?.Quality ?? QualityCategory.Awful
+                    : QualityCategory.Normal).ThenBy(building => building.Position.DistanceToSquared(map.Center)).FirstOrDefault();
+        }
+
+        private static Thing FindActiveFirelight(Map map, List<IntVec3> allowedCells)
+        {
+            if (map == null || allowedCells == null || allowedCells.Count == 0) return null;
+            HashSet<IntVec3> allowed = new HashSet<IntVec3>(allowedCells);
+            return allowedCells.SelectMany(cell => cell.GetThingList(map)).OfType<Building>()
+                .Where(building => !building.Destroyed && (building.def.defName == "Brazier" || building.def.defName == "Campfire")
+                    && IsActiveLight(building) && FeatureAdjacentCells(map, building, allowedCells).Count >= 2)
+                .Distinct().OrderBy(building => building.Position.DistanceToSquared(map.Center)).FirstOrDefault();
+        }
+
+        private static bool IsActiveLight(Thing thing)
+        {
+            if (thing == null || thing.Destroyed || !thing.Spawned) return false;
+            CompRefuelable fuel = thing.TryGetComp<CompRefuelable>();
+            if (fuel != null && !fuel.HasFuel) return false;
+            CompFlickable flickable = thing.TryGetComp<CompFlickable>();
+            if (flickable != null && !flickable.SwitchIsOn) return false;
+            CompPowerTrader power = thing.TryGetComp<CompPowerTrader>();
+            if (power != null && !power.PowerOn) return false;
+            CompGlower glower = thing.TryGetComp<CompGlower>();
+            return glower?.Glows == true;
+        }
+
+        private static List<IntVec3> FeatureAdjacentCells(Map map, Thing feature, List<IntVec3> allowedCells)
+        {
+            if (map == null || feature == null) return new List<IntVec3>();
+            HashSet<IntVec3> allowed = new HashSet<IntVec3>(allowedCells ?? new List<IntVec3>());
+            return GenRadial.RadialCellsAround(feature.Position, 3f, true)
+                .Where(cell => cell.InBounds(map) && cell.Standable(map) && cell.GetEdifice(map) == null
+                    && allowed.Contains(cell) && CivilianLife.DangerAt(map, cell) == CivilianDanger.Safe
+                    && feature.Position.DistanceToSquared(cell) > 0).Distinct().ToList();
         }
 
         private static bool IsInReceptionArea(IntVec3 cell, Map map, HistoricalAccessionSceneDef scene) =>
