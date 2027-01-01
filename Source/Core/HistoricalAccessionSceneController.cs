@@ -25,6 +25,9 @@ namespace RimHistory.Core
         public string entrancePositionMarkerId = "zw_accession_entrance_position";
         public string exitPositionMarkerId = "zw_accession_exit_position";
         public string assemblyPositionMarkerId = "zw_accession_assembly_position";
+        public string receptionAreaMarkerId = "zw_accession_reception_area";
+        public string principalReceptionAreaMarkerId = "zw_accession_principal_reception_area";
+        public string guardRestAreaMarkerId = "zw_accession_guard_rest_area";
         public int witnessRadius = 35;
         public int officialCount = 6;
         public int royalClanMemberCount = 8;
@@ -90,6 +93,7 @@ namespace RimHistory.Core
         public HistoricalBanquetRuntime banquet;
         public HistoricalCeremonyLayoutContext layout;
         public HistoricalCeremonyPerformanceRuntime performance;
+        public HistoricalCeremonyReceptionRuntime reception;
 
         public void ExposeData()
         {
@@ -120,6 +124,7 @@ namespace RimHistory.Core
             Scribe_Deep.Look(ref banquet, "banquet");
             Scribe_Deep.Look(ref layout, "ceremonyLayout");
             Scribe_Deep.Look(ref performance, "formalPerformance");
+            Scribe_Deep.Look(ref reception, "ceremonyReception");
             if (Scribe.mode == LoadSaveMode.PostLoadInit)
             {
                 temporaryActors = (temporaryActors ?? new List<Pawn>()).Where(pawn => pawn != null).Distinct().ToList();
@@ -345,6 +350,7 @@ namespace RimHistory.Core
             runtime.phaseTicks += delta;
             HistoricalAccessionDialogueService.Tick(instance, scene, runtime, map);
             HistoricalCeremonyPerformanceService.Tick(instance, scene, runtime, map, currentTick);
+            HistoricalCeremonyReceptionService.Tick(instance, scene, runtime, map, currentTick);
             if (runtime.phase < 5 && (currentTick % 60) < Math.Max(1, delta))
                 HistoricalCeremonySpatialAssignmentService.Maintain(runtime, map);
 
@@ -401,14 +407,21 @@ namespace RimHistory.Core
             {
                 SendNotice("即位仪式结束，宾客仍可在礼院中交谈。宴席将在稍后开始。");
                 HistoricalCeremonySeatingService.ReleaseAssignments(instance);
+                HistoricalCeremonySpatialAssignmentService.Release(runtime);
                 runtime.phase = 7;
                 runtime.phaseTicks = 0;
+                long plannedReceptionEnd = instance.scheduledTick + 4L * GenDate.TicksPerHour;
+                runtime.phaseDurationOverrideTicks = Math.Max(0, Math.Min(scene.socialReceptionTicks,
+                    (int)Math.Max(0, plannedReceptionEnd - currentTick)));
+                HistoricalCeremonyReceptionService.Begin(instance, scene, runtime, map, currentTick);
                 RecordCeremonyPhase(instance, "ZW_SocialReception", currentTick, runtime);
                 HistoricalEventTimelineService.RecordScenePhase(instance, runtime, 7, currentTick);
                 HistoricalAccessionDialogueService.OnScenePhaseEntered(instance, runtime.phase);
             }
-            else if (runtime.phase == 7 && runtime.phaseTicks >= scene.socialReceptionTicks)
+            else if (runtime.phase == 7 && runtime.phaseTicks >= Math.Max(0,
+                runtime.phaseDurationOverrideTicks >= 0 ? runtime.phaseDurationOverrideTicks : scene.socialReceptionTicks))
             {
+                HistoricalCeremonyReceptionService.End(instance, runtime, map, currentTick);
                 SendNotice("即位宴席开始。");
                 bool banquetStarted = HistoricalBanquetService.TryStart(instance, scene, runtime, map);
                 if (banquetStarted) HistoricalAccessionDialogueService.OnBanquetStarted(instance);

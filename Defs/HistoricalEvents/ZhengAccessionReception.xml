@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+  <RimHistory.Core.HistoricalDialogueCueDef>
+    <defName>HCS004_ReceptionLine</defName><eventId>HE_ZhengWuGongAccession</eventId><category>Scripted</category><triggerType>HCS004Manual</triggerType><speakerRole>BehaviorActor</speakerRole><priority>75</priority><maxPerEvent>128</maxPerEvent><cooldownTicks>150</cooldownTicks><expirationTicks>0</expirationTicks><recordInFinalReport>true</recordInFinalReport><recordInHistoricalLog>true</recordInHistoricalLog><allowSpeakerFallback>false</allowSpeakerFallback><texts><li>礼成之后，宾客在礼院中交谈休息。</li></texts>
+  </RimHistory.Core.HistoricalDialogueCueDef>
+
+  <RimHistory.Core.HistoricalReceptionTopicDef>
+    <defName>ZW_Reception_RoyalHouseFuture</defName><earliestStartOffsetTicks>300</earliestStartOffsetTicks><latestStartOffsetTicks>1200</latestStartOffsetTicks><maximumSetupTicks>600</maximumSetupTicks><important>true</important><requiredRoleBindings><li>Successor</li><li>Official</li></requiredRoleBindings><optionalRoleBindings><li>Host</li></optionalRoleBindings><dialogueLines>
+      <li><speakerRole>Official</speakerRole><text>王室遭此大难，诸侯各有所虑。今后天下恐难复昔日之安。</text></li><li><speakerRole>Successor</speakerRole><text>王室虽遭重创，周之宗庙尚在，诸侯亦不可轻弃旧有之义。</text></li><li><speakerRole>Official</speakerRole><text>若王室不能再守故地，郑国又当何往？</text></li><li><speakerRole>Successor</speakerRole><text>此事不可不早作筹谋。然而百姓尚未安顿，亦不可轻举。</text></li>
+    </dialogueLines>
+  </RimHistory.Core.HistoricalReceptionTopicDef>
+  <RimHistory.Core.HistoricalReceptionTopicDef>
+    <defName>ZW_Reception_Inheritance</defName><earliestStartOffsetTicks>1300</earliestStartOffsetTicks><latestStartOffsetTicks>2500</latestStartOffsetTicks><maximumSetupTicks>600</maximumSetupTicks><important>true</important><requiredRoleBindings><li>Successor</li><li>RoyalClanMember</li></requiredRoleBindings><optionalRoleBindings><li>Official</li></optionalRoleBindings><dialogueLines>
+      <li><speakerRole>RoyalClanMember</speakerRole><text>今日见君上承位，令人想起先君昔日受封之时。</text></li><li><speakerRole>Successor</speakerRole><text>先君留给我的，不只是一国之位。</text></li><li><speakerRole>RoyalClanMember</speakerRole><text>还有宗族、土地与百姓。</text></li><li><speakerRole>Successor</speakerRole><text>土地尚可失而复得，百姓若离散，国又从何而立？</text></li>
+    </dialogueLines>
+  </RimHistory.Core.HistoricalReceptionTopicDef>
+  <RimHistory.Core.HistoricalReceptionTopicDef>
+    <defName>ZW_Reception_SoldiersAndFamilies</defName><earliestStartOffsetTicks>2550</earliestStartOffsetTicks><latestStartOffsetTicks>3700</latestStartOffsetTicks><maximumSetupTicks>600</maximumSetupTicks><important>true</important><requiredRoleBindings><li>Official</li><li>Guard</li></requiredRoleBindings><dialogueLines>
+      <li><speakerRole>Official</speakerRole><text>先前王室之难，许多士卒未能归来。</text></li><li><speakerRole>Guard</speakerRole><text>从军之人，所盼者不过是家中亲人尚且平安。</text></li><li><speakerRole>Official</speakerRole><text>君侯有名可传，普通士卒却常无人知其姓名。</text></li><li><speakerRole>Guard</speakerRole><text>纵无人知其名，家中仍有人等他归来。</text></li>
+    </dialogueLines>
+  </RimHistory.Core.HistoricalReceptionTopicDef>
+  <RimHistory.Core.HistoricalReceptionTopicDef>
+    <defName>ZW_Reception_WhatPeopleNeed</defName><earliestStartOffsetTicks>500</earliestStartOffsetTicks><latestStartOffsetTicks>4100</latestStartOffsetTicks><maximumSetupTicks>600</maximumSetupTicks><important>false</important><requiresVillage>true</requiresVillage><requiredRoleBindings><li>Official</li><li>LocalResident</li></requiredRoleBindings><dialogueLines>
+      <li><speakerRole>Official</speakerRole><text>近来乡间生活如何？</text></li><li><speakerRole>LocalResident</speakerRole><text>天下之事，小民所知不多。只盼家人平安，田里有收。</text></li><li><speakerRole>Official</speakerRole><text>若夜有屋可归，冬有衣可穿，家中无人病倒，便已很好。</text></li><li><speakerRole>LocalResident</speakerRole><text>百姓所愿虽朴素，为政者却未必容易做到。</text></li>
+    </dialogueLines>
+  </RimHistory.Core.HistoricalReceptionTopicDef>
+  <RimHistory.Core.HistoricalReceptionTopicDef>
+    <defName>ZW_Reception_RitualAndGovernance</defName><earliestStartOffsetTicks>700</earliestStartOffsetTicks><latestStartOffsetTicks>4000</latestStartOffsetTicks><maximumSetupTicks>600</maximumSetupTicks><important>false</important><requiredRoleBindings><li>Host</li><li>Official</li></requiredRoleBindings><dialogueLines>
+      <li><speakerRole>Host</speakerRole><text>今日众人各守其位，礼仪终得顺利举行。</text></li><li><speakerRole>Official</speakerRole><text>礼院之内有序，礼院之外的天下却未必有序。</text></li><li><speakerRole>Host</speakerRole><text>正因天下纷乱，才更不可轻弃礼。</text></li><li><speakerRole>Official</speakerRole><text>故礼不可废，民生亦不可轻。</text></li>
+    </dialogueLines>
+  </RimHistory.Core.HistoricalReceptionTopicDef>
+  <RimHistory.Core.HistoricalReceptionTopicDef>
+    <defName>ZW_Reception_FeudalObligations</defName><earliestStartOffsetTicks>3000</earliestStartOffsetTicks><latestStartOffsetTicks>4150</latestStartOffsetTicks><maximumSetupTicks>450</maximumSetupTicks><important>false</important><requiredRoleBindings><li>Official</li></requiredRoleBindings><optionalRoleBindings><li>Host</li><li>RoyalClanMember</li></optionalRoleBindings><dialogueLines>
+      <li><speakerRole>Official</speakerRole><text>昔日诸侯受命于王，今王室有难，诸侯之心却未必相同。</text></li><li><speakerRole>Host</speakerRole><text>各国皆有百姓，各有土地，遇此大乱，自然先虑自身安危。</text></li><li><speakerRole>Official</speakerRole><text>若人人只顾其国，天下旧有之序又将如何？</text></li>
+    </dialogueLines>
+  </RimHistory.Core.HistoricalReceptionTopicDef>
+  <RimHistory.Core.HistoricalReceptionTopicDef>
+    <defName>ZW_Reception_RememberingOldFriends</defName><earliestStartOffsetTicks>3100</earliestStartOffsetTicks><latestStartOffsetTicks>4200</latestStartOffsetTicks><maximumSetupTicks>450</maximumSetupTicks><important>false</important><requiredRoleBindings><li>RoyalClanMember</li></requiredRoleBindings><optionalRoleBindings><li>Official</li></optionalRoleBindings><dialogueLines>
+      <li><speakerRole>RoyalClanMember</speakerRole><text>今日虽有宾客相聚，许多熟悉的面孔却已不在。</text></li><li><speakerRole>Official</speakerRole><text>人之一生，聚散竟如此难料。</text></li><li><speakerRole>RoyalClanMember</speakerRole><text>生者尚能相聚，便当珍惜今日。</text></li>
+    </dialogueLines>
+  </RimHistory.Core.HistoricalReceptionTopicDef>
+  <RimHistory.Core.HistoricalReceptionTopicDef>
+    <defName>ZW_Reception_SettledVillage</defName><earliestStartOffsetTicks>400</earliestStartOffsetTicks><latestStartOffsetTicks>4200</latestStartOffsetTicks><maximumSetupTicks>500</maximumSetupTicks><important>false</important><requiresVillage>true</requiresVillage><requiredRoleBindings><li>Official</li><li>LocalResident</li></requiredRoleBindings><optionalRoleBindings><li>RoyalClanMember</li></optionalRoleBindings><dialogueLines>
+      <li><speakerRole>Official</speakerRole><text>礼院附近已有居民安顿下来。</text></li><li><speakerRole>RoyalClanMember</speakerRole><text>乱世之中，能有一处安居之所，已非易事。</text></li><li><speakerRole>LocalResident</speakerRole><text>白日各有所事，晚间家人相聚，日子总算安稳些了。</text></li><li><speakerRole>Official</speakerRole><text>若郑国百姓皆能如此，新君亦可少些忧虑。</text></li>
+    </dialogueLines>
+  </RimHistory.Core.HistoricalReceptionTopicDef>
+</Defs>

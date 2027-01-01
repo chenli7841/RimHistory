@@ -301,6 +301,9 @@
     <entrancePositionMarkerId>zw_accession_entrance_position</entrancePositionMarkerId>
     <exitPositionMarkerId>zw_accession_exit_position</exitPositionMarkerId>
     <assemblyPositionMarkerId>zw_accession_assembly_position</assemblyPositionMarkerId>
+    <receptionAreaMarkerId>zw_accession_reception_area</receptionAreaMarkerId>
+    <principalReceptionAreaMarkerId>zw_accession_principal_reception_area</principalReceptionAreaMarkerId>
+    <guardRestAreaMarkerId>zw_accession_guard_rest_area</guardRestAreaMarkerId>
     <officialCount>6</officialCount>
     <royalClanMemberCount>8</royalClanMemberCount>
     <guardCount>12</guardCount>

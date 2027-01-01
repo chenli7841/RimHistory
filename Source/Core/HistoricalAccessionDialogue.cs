@@ -217,6 +217,32 @@ namespace RimHistory.Core
             state.lastServiceTick = -1;
         }
 
+        public static bool PlayReceptionLine(HistoricalEventInstance instance, Pawn speaker, string text,
+            string topicId, int lineIndex)
+        {
+            if (instance?.eventId != EventId || instance.accessionScene?.phase != 7
+                || speaker == null || !CanSpeak(speaker, false) || string.IsNullOrWhiteSpace(text)) return false;
+            HistoricalDialogueCueDef cue = DefDatabase<HistoricalDialogueCueDef>.GetNamedSilentFail("HCS004_ReceptionLine");
+            if (cue == null) return false;
+            HistoricalAccessionDialogueState state = State(instance);
+            int now = Find.TickManager?.TicksGame ?? 0;
+            string uniqueId = "HCS004:" + topicId + ":" + lineIndex;
+            if (WasPlayedOrQueued(state, uniqueId)) return true;
+            if (now < state.speechUntilTick || now - state.lastSpeechTick < cue.cooldownTicks) return false;
+            bool displayed = DisplayEnabled(cue.category)
+                && HistoricalCinematicManager.ShowNonBlockingSpeechBubble(speaker, text);
+            string reason = !DisplayEnabled(cue.category) ? "DisplayDisabled" : !displayed ? "BubblePresentationFailed" : null;
+            if (cue.recordInHistoricalLog)
+                Record(instance, cue, speaker, text, "礼成交流主题 " + topicId, now, 7, displayed, reason);
+            state.playedCueIds.Add(uniqueId);
+            state.lastSpeechTick = now;
+            state.speechUntilTick = now + BubbleLockTicks;
+            state.lastSpeechPriority = cue.priority;
+            state.lastSpeechSpeakerId = speaker.GetUniqueLoadID();
+            state.lastSpeechSpeakerTick = now;
+            return true;
+        }
+
         public static void OnHousingArrival(Pawn pawn, VillageHousingSubQuestRuntime task)
         {
             if (pawn?.Map == null || pawn.Dead || pawn.Downed

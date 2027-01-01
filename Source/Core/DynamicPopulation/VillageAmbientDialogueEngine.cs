@@ -734,6 +734,7 @@ namespace RimHistory.Core.DynamicPopulation
             && !pawn.Downed && !pawn.InMentalState && HistoricalVillageSocialPolicyService.IsRegisteredHistoricalVillager(pawn, out _)
             && !HistoricalCinematicManager.IsControlled(pawn) && !HistoricalCeremonySeatingService.IsControlled(pawn)
             && !HistoricalCeremonyPerformanceService.IsControlled(pawn)
+            && !HistoricalCeremonyReceptionService.IsControlled(pawn)
             && pawn.Awake() && pawn.CurJob?.def != JobDefOf.LayDown
             && !HealthAIUtility.ShouldSeekMedicalRest(pawn) && CivilianLife.DangerAt(pawn.Map, pawn.Position) == CivilianDanger.Safe;
 
