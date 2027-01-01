@@ -2,77 +2,77 @@
 <Defs>
   <!-- 固定剧情对白按即位场景阶段触发，短间隔由运行时队列平滑处理。 -->
   <RimHistory.Core.HistoricalDialogueCueDef>
-    <defName>HR_ZW_DLG_001</defName><eventId>HE_ZhengWuGongAccession</eventId><category>Scripted</category><triggerType>ScriptedPhase</triggerType><scenePhase>0</scenePhase><triggerTick>0</triggerTick><speakerRole>Elder</speakerRole><priority>100</priority><texts><li>先君殉于王事，郑人至今未能忘其恩德。</li></texts>
+    <defName>HR_ZW_DLG_001</defName><eventId>HE_ZhengWuGongAccession</eventId><category>Scripted</category><triggerType>HCS003LegacyDisabled</triggerType><scenePhase>0</scenePhase><triggerTick>0</triggerTick><speakerRole>Elder</speakerRole><priority>100</priority><texts><li>先君殉于王事，郑人至今未能忘其恩德。</li></texts>
   </RimHistory.Core.HistoricalDialogueCueDef>
   <RimHistory.Core.HistoricalDialogueCueDef>
-    <defName>HR_ZW_DLG_002</defName><eventId>HE_ZhengWuGongAccession</eventId><category>Scripted</category><triggerType>ScriptedPhase</triggerType><scenePhase>0</scenePhase><triggerTick>450</triggerTick><speakerRole>Official</speakerRole><priority>100</priority><texts><li>王室遭难，关中不宁，我郑国今后又当往何处去？</li></texts>
+    <defName>HR_ZW_DLG_002</defName><eventId>HE_ZhengWuGongAccession</eventId><category>Scripted</category><triggerType>HCS003LegacyDisabled</triggerType><scenePhase>0</scenePhase><triggerTick>450</triggerTick><speakerRole>Official</speakerRole><priority>100</priority><texts><li>王室遭难，关中不宁，我郑国今后又当往何处去？</li></texts>
   </RimHistory.Core.HistoricalDialogueCueDef>
   <RimHistory.Core.HistoricalDialogueCueDef>
-    <defName>HR_ZW_DLG_003</defName><eventId>HE_ZhengWuGongAccession</eventId><category>Scripted</category><triggerType>ScriptedPhase</triggerType><scenePhase>0</scenePhase><triggerTick>900</triggerTick><speakerRole>Official</speakerRole><priority>100</priority><texts><li>公子掘突尚在，郑国宗祀不可断绝。</li></texts>
+    <defName>HR_ZW_DLG_003</defName><eventId>HE_ZhengWuGongAccession</eventId><category>Scripted</category><triggerType>HCS003LegacyDisabled</triggerType><scenePhase>0</scenePhase><triggerTick>900</triggerTick><speakerRole>Official</speakerRole><priority>100</priority><texts><li>公子掘突尚在，郑国宗祀不可断绝。</li></texts>
   </RimHistory.Core.HistoricalDialogueCueDef>
   <RimHistory.Core.HistoricalDialogueCueDef>
-    <defName>HR_ZW_DLG_004</defName><eventId>HE_ZhengWuGongAccession</eventId><category>Scripted</category><triggerType>ScriptedPhase</triggerType><scenePhase>0</scenePhase><triggerTick>1350</triggerTick><speakerRole>Elder</speakerRole><priority>100</priority><texts><li>国不可一日无君。今日之事，关乎郑人的将来。</li></texts>
+    <defName>HR_ZW_DLG_004</defName><eventId>HE_ZhengWuGongAccession</eventId><category>Scripted</category><triggerType>HCS003LegacyDisabled</triggerType><scenePhase>0</scenePhase><triggerTick>1350</triggerTick><speakerRole>Elder</speakerRole><priority>100</priority><texts><li>国不可一日无君。今日之事，关乎郑人的将来。</li></texts>
   </RimHistory.Core.HistoricalDialogueCueDef>
   <RimHistory.Core.HistoricalDialogueCueDef>
-    <defName>HR_ZW_DLG_005</defName><eventId>HE_ZhengWuGongAccession</eventId><category>Scripted</category><triggerType>ScriptedPhase</triggerType><scenePhase>0</scenePhase><triggerTick>1800</triggerTick><speakerRole>Host</speakerRole><priority>100</priority><allowSpeakerFallback>false</allowSpeakerFallback><texts><li>诸位且稍候，公子即将至此。</li></texts>
+    <defName>HR_ZW_DLG_005</defName><eventId>HE_ZhengWuGongAccession</eventId><category>Scripted</category><triggerType>HCS003LegacyDisabled</triggerType><scenePhase>0</scenePhase><triggerTick>1800</triggerTick><speakerRole>Host</speakerRole><priority>100</priority><allowSpeakerFallback>false</allowSpeakerFallback><texts><li>诸位且稍候，公子即将至此。</li></texts>
   </RimHistory.Core.HistoricalDialogueCueDef>
 
   <RimHistory.Core.HistoricalDialogueCueDef>
-    <defName>HR_ZW_DLG_006</defName><eventId>HE_ZhengWuGongAccession</eventId><category>Scripted</category><triggerType>ScriptedPhase</triggerType><scenePhase>2</scenePhase><triggerTick>0</triggerTick><speakerRole>Host</speakerRole><priority>100</priority><texts><li>请诸位各就其位，今日当共迎新君。</li></texts>
+    <defName>HR_ZW_DLG_006</defName><eventId>HE_ZhengWuGongAccession</eventId><category>Scripted</category><triggerType>HCS003LegacyDisabled</triggerType><scenePhase>2</scenePhase><triggerTick>0</triggerTick><speakerRole>Host</speakerRole><priority>100</priority><texts><li>请诸位各就其位，今日当共迎新君。</li></texts>
   </RimHistory.Core.HistoricalDialogueCueDef>
   <RimHistory.Core.HistoricalDialogueCueDef>
-    <defName>HR_ZW_DLG_007</defName><eventId>HE_ZhengWuGongAccession</eventId><category>Scripted</category><triggerType>ScriptedPhase</triggerType><scenePhase>2</scenePhase><triggerTick>700</triggerTick><speakerRole>Guard</speakerRole><priority>100</priority><texts><li>公子已至。</li></texts>
+    <defName>HR_ZW_DLG_007</defName><eventId>HE_ZhengWuGongAccession</eventId><category>Scripted</category><triggerType>HCS003LegacyDisabled</triggerType><scenePhase>2</scenePhase><triggerTick>700</triggerTick><speakerRole>Guard</speakerRole><priority>100</priority><texts><li>公子已至。</li></texts>
   </RimHistory.Core.HistoricalDialogueCueDef>
   <RimHistory.Core.HistoricalDialogueCueDef>
-    <defName>HR_ZW_DLG_008</defName><eventId>HE_ZhengWuGongAccession</eventId><category>Scripted</category><triggerType>ScriptedPhase</triggerType><scenePhase>2</scenePhase><triggerTick>1400</triggerTick><speakerRole>Elder</speakerRole><priority>100</priority><texts><li>愿先君在天之灵，护佑郑人。</li></texts>
+    <defName>HR_ZW_DLG_008</defName><eventId>HE_ZhengWuGongAccession</eventId><category>Scripted</category><triggerType>HCS003LegacyDisabled</triggerType><scenePhase>2</scenePhase><triggerTick>1400</triggerTick><speakerRole>Elder</speakerRole><priority>100</priority><texts><li>愿先君在天之灵，护佑郑人。</li></texts>
   </RimHistory.Core.HistoricalDialogueCueDef>
 
   <RimHistory.Core.HistoricalDialogueCueDef>
-    <defName>HR_ZW_DLG_009</defName><eventId>HE_ZhengWuGongAccession</eventId><category>Scripted</category><triggerType>ScriptedPhase</triggerType><scenePhase>3</scenePhase><triggerTick>0</triggerTick><speakerRole>Host</speakerRole><priority>100</priority><texts><li>先君不幸殉于王事，今郑国不可无主。请公子承继君位，以安郑人。</li></texts>
+    <defName>HR_ZW_DLG_009</defName><eventId>HE_ZhengWuGongAccession</eventId><category>Scripted</category><triggerType>HCS003LegacyDisabled</triggerType><scenePhase>3</scenePhase><triggerTick>0</triggerTick><speakerRole>Host</speakerRole><priority>100</priority><texts><li>先君不幸殉于王事，今郑国不可无主。请公子承继君位，以安郑人。</li></texts>
   </RimHistory.Core.HistoricalDialogueCueDef>
   <RimHistory.Core.HistoricalDialogueCueDef>
-    <defName>HR_ZW_DLG_010</defName><eventId>HE_ZhengWuGongAccession</eventId><category>Scripted</category><triggerType>ScriptedPhase</triggerType><scenePhase>3</scenePhase><triggerTick>350</triggerTick><speakerRole>Successor</speakerRole><priority>100</priority><allowSpeakerFallback>false</allowSpeakerFallback><texts><li>先君之志，掘突不敢忘。</li></texts>
+    <defName>HR_ZW_DLG_010</defName><eventId>HE_ZhengWuGongAccession</eventId><category>Scripted</category><triggerType>HCS003LegacyDisabled</triggerType><scenePhase>3</scenePhase><triggerTick>350</triggerTick><speakerRole>Successor</speakerRole><priority>100</priority><allowSpeakerFallback>false</allowSpeakerFallback><texts><li>先君之志，掘突不敢忘。</li></texts>
   </RimHistory.Core.HistoricalDialogueCueDef>
   <RimHistory.Core.HistoricalDialogueCueDef>
-    <defName>HR_ZW_DLG_011</defName><eventId>HE_ZhengWuGongAccession</eventId><category>Scripted</category><triggerType>ScriptedPhase</triggerType><scenePhase>3</scenePhase><triggerTick>700</triggerTick><speakerRole>Elder</speakerRole><priority>100</priority><texts><li>愿君保我宗庙社稷，使郑人有所依归。</li></texts>
+    <defName>HR_ZW_DLG_011</defName><eventId>HE_ZhengWuGongAccession</eventId><category>Scripted</category><triggerType>HCS003LegacyDisabled</triggerType><scenePhase>3</scenePhase><triggerTick>700</triggerTick><speakerRole>Elder</speakerRole><priority>100</priority><texts><li>愿君保我宗庙社稷，使郑人有所依归。</li></texts>
   </RimHistory.Core.HistoricalDialogueCueDef>
   <RimHistory.Core.HistoricalDialogueCueDef>
-    <defName>HR_ZW_DLG_012</defName><eventId>HE_ZhengWuGongAccession</eventId><category>Scripted</category><triggerType>ScriptedPhase</triggerType><scenePhase>3</scenePhase><triggerTick>1050</triggerTick><speakerRole>Successor</speakerRole><priority>100</priority><allowSpeakerFallback>false</allowSpeakerFallback><texts><li>当与诸位同心，共度今日之难。</li></texts>
+    <defName>HR_ZW_DLG_012</defName><eventId>HE_ZhengWuGongAccession</eventId><category>Scripted</category><triggerType>HCS003LegacyDisabled</triggerType><scenePhase>3</scenePhase><triggerTick>1050</triggerTick><speakerRole>Successor</speakerRole><priority>100</priority><allowSpeakerFallback>false</allowSpeakerFallback><texts><li>当与诸位同心，共度今日之难。</li></texts>
   </RimHistory.Core.HistoricalDialogueCueDef>
   <RimHistory.Core.HistoricalDialogueCueDef>
-    <defName>HR_ZW_DLG_013</defName><eventId>HE_ZhengWuGongAccession</eventId><category>Scripted</category><triggerType>ScriptedPhase</triggerType><scenePhase>3</scenePhase><triggerTick>1250</triggerTick><speakerRole>Host</speakerRole><priority>100</priority><texts><li>自今日起，郑国已有新君。</li></texts>
+    <defName>HR_ZW_DLG_013</defName><eventId>HE_ZhengWuGongAccession</eventId><category>Scripted</category><triggerType>HCS003LegacyDisabled</triggerType><scenePhase>3</scenePhase><triggerTick>1250</triggerTick><speakerRole>Host</speakerRole><priority>100</priority><texts><li>自今日起，郑国已有新君。</li></texts>
   </RimHistory.Core.HistoricalDialogueCueDef>
   <RimHistory.Core.HistoricalDialogueCueDef>
-    <defName>HR_ZW_DLG_014</defName><eventId>HE_ZhengWuGongAccession</eventId><category>Scripted</category><triggerType>ScriptedPhase</triggerType><scenePhase>3</scenePhase><triggerTick>1500</triggerTick><speakerRole>Official</speakerRole><priority>100</priority><texts><li>愿从君命！</li></texts>
+    <defName>HR_ZW_DLG_014</defName><eventId>HE_ZhengWuGongAccession</eventId><category>Scripted</category><triggerType>HCS003LegacyDisabled</triggerType><scenePhase>3</scenePhase><triggerTick>1500</triggerTick><speakerRole>Official</speakerRole><priority>100</priority><texts><li>愿从君命！</li></texts>
   </RimHistory.Core.HistoricalDialogueCueDef>
   <RimHistory.Core.HistoricalDialogueCueDef>
-    <defName>HR_ZW_DLG_015</defName><eventId>HE_ZhengWuGongAccession</eventId><category>Scripted</category><triggerType>ScriptedPhase</triggerType><scenePhase>3</scenePhase><triggerTick>1650</triggerTick><speakerRole>Successor</speakerRole><priority>100</priority><allowSpeakerFallback>false</allowSpeakerFallback><texts><li>愿郑人各安其生，国中不复有今日之患。</li></texts>
+    <defName>HR_ZW_DLG_015</defName><eventId>HE_ZhengWuGongAccession</eventId><category>Scripted</category><triggerType>HCS003LegacyDisabled</triggerType><scenePhase>3</scenePhase><triggerTick>1650</triggerTick><speakerRole>Successor</speakerRole><priority>100</priority><allowSpeakerFallback>false</allowSpeakerFallback><texts><li>愿郑人各安其生，国中不复有今日之患。</li></texts>
   </RimHistory.Core.HistoricalDialogueCueDef>
 
   <RimHistory.Core.HistoricalDialogueCueDef>
-    <defName>HR_ZW_DLG_016</defName><eventId>HE_ZhengWuGongAccession</eventId><category>Scripted</category><triggerType>ScriptedPhase</triggerType><scenePhase>4</scenePhase><triggerTick>0</triggerTick><speakerRole>Official</speakerRole><priority>100</priority><texts><li>先君生前已有经营东方之意。今关中多难，此事当早作筹谋。</li></texts>
+    <defName>HR_ZW_DLG_016</defName><eventId>HE_ZhengWuGongAccession</eventId><category>Scripted</category><triggerType>HCS003LegacyDisabled</triggerType><scenePhase>4</scenePhase><triggerTick>0</triggerTick><speakerRole>Official</speakerRole><priority>100</priority><texts><li>先君生前已有经营东方之意。今关中多难，此事当早作筹谋。</li></texts>
   </RimHistory.Core.HistoricalDialogueCueDef>
   <RimHistory.Core.HistoricalDialogueCueDef>
-    <defName>HR_ZW_DLG_017</defName><eventId>HE_ZhengWuGongAccession</eventId><category>Scripted</category><triggerType>ScriptedPhase</triggerType><scenePhase>4</scenePhase><triggerTick>500</triggerTick><speakerRole>Successor</speakerRole><priority>100</priority><allowSpeakerFallback>false</allowSpeakerFallback><texts><li>先君所谋，当继续行之。</li></texts>
+    <defName>HR_ZW_DLG_017</defName><eventId>HE_ZhengWuGongAccession</eventId><category>Scripted</category><triggerType>HCS003LegacyDisabled</triggerType><scenePhase>4</scenePhase><triggerTick>500</triggerTick><speakerRole>Successor</speakerRole><priority>100</priority><allowSpeakerFallback>false</allowSpeakerFallback><texts><li>先君所谋，当继续行之。</li></texts>
   </RimHistory.Core.HistoricalDialogueCueDef>
   <RimHistory.Core.HistoricalDialogueCueDef>
-    <defName>HR_ZW_DLG_018</defName><eventId>HE_ZhengWuGongAccession</eventId><category>Scripted</category><triggerType>ScriptedPhase</triggerType><scenePhase>4</scenePhase><triggerTick>1000</triggerTick><speakerRole>Elder</speakerRole><priority>100</priority><texts><li>王室虽遭大难，郑国仍当奉周。</li></texts>
+    <defName>HR_ZW_DLG_018</defName><eventId>HE_ZhengWuGongAccession</eventId><category>Scripted</category><triggerType>HCS003LegacyDisabled</triggerType><scenePhase>4</scenePhase><triggerTick>1000</triggerTick><speakerRole>Elder</speakerRole><priority>100</priority><texts><li>王室虽遭大难，郑国仍当奉周。</li></texts>
   </RimHistory.Core.HistoricalDialogueCueDef>
   <RimHistory.Core.HistoricalDialogueCueDef>
-    <defName>HR_ZW_DLG_019</defName><eventId>HE_ZhengWuGongAccession</eventId><category>Scripted</category><triggerType>ScriptedPhase</triggerType><scenePhase>4</scenePhase><triggerTick>1500</triggerTick><speakerRole>Successor</speakerRole><priority>100</priority><allowSpeakerFallback>false</allowSpeakerFallback><texts><li>先安郑人，再谋国事。</li></texts>
+    <defName>HR_ZW_DLG_019</defName><eventId>HE_ZhengWuGongAccession</eventId><category>Scripted</category><triggerType>HCS003LegacyDisabled</triggerType><scenePhase>4</scenePhase><triggerTick>1500</triggerTick><speakerRole>Successor</speakerRole><priority>100</priority><allowSpeakerFallback>false</allowSpeakerFallback><texts><li>先安郑人，再谋国事。</li></texts>
   </RimHistory.Core.HistoricalDialogueCueDef>
 
   <RimHistory.Core.HistoricalDialogueCueDef>
-    <defName>HR_ZW_DLG_020</defName><eventId>HE_ZhengWuGongAccession</eventId><category>Scripted</category><triggerType>ScriptedPhase</triggerType><scenePhase>5</scenePhase><triggerTick>0</triggerTick><speakerRole>Elder</speakerRole><priority>100</priority><texts><li>自先君遇难以来，今日郑人终于又能聚于一处。</li></texts>
+    <defName>HR_ZW_DLG_020</defName><eventId>HE_ZhengWuGongAccession</eventId><category>Scripted</category><triggerType>HCS003LegacyDisabled</triggerType><scenePhase>5</scenePhase><triggerTick>0</triggerTick><speakerRole>Elder</speakerRole><priority>100</priority><texts><li>自先君遇难以来，今日郑人终于又能聚于一处。</li></texts>
   </RimHistory.Core.HistoricalDialogueCueDef>
   <RimHistory.Core.HistoricalDialogueCueDef>
-    <defName>HR_ZW_DLG_021</defName><eventId>HE_ZhengWuGongAccession</eventId><category>Scripted</category><triggerType>ScriptedPhase</triggerType><scenePhase>5</scenePhase><triggerTick>700</triggerTick><speakerRole>Official</speakerRole><priority>100</priority><texts><li>前路虽未可知，郑国终究还有希望。</li></texts>
+    <defName>HR_ZW_DLG_021</defName><eventId>HE_ZhengWuGongAccession</eventId><category>Scripted</category><triggerType>HCS003LegacyDisabled</triggerType><scenePhase>5</scenePhase><triggerTick>700</triggerTick><speakerRole>Official</speakerRole><priority>100</priority><texts><li>前路虽未可知，郑国终究还有希望。</li></texts>
   </RimHistory.Core.HistoricalDialogueCueDef>
   <RimHistory.Core.HistoricalDialogueCueDef>
-    <defName>HR_ZW_DLG_022</defName><eventId>HE_ZhengWuGongAccession</eventId><category>Scripted</category><triggerType>ScriptedPhase</triggerType><scenePhase>5</scenePhase><triggerTick>1400</triggerTick><speakerRole>Successor</speakerRole><priority>100</priority><allowSpeakerFallback>false</allowSpeakerFallback><texts><li>诸位且各归其所，往后的事，还需同心而为。</li></texts>
+    <defName>HR_ZW_DLG_022</defName><eventId>HE_ZhengWuGongAccession</eventId><category>Scripted</category><triggerType>HCS003LegacyDisabled</triggerType><scenePhase>5</scenePhase><triggerTick>1400</triggerTick><speakerRole>Successor</speakerRole><priority>100</priority><allowSpeakerFallback>false</allowSpeakerFallback><texts><li>诸位且各归其所，往后的事，还需同心而为。</li></texts>
   </RimHistory.Core.HistoricalDialogueCueDef>
 
-  <RimHistory.Core.HistoricalDialogueCueDef><defName>HR_ZW_END_NARRATION</defName><eventId>HE_ZhengWuGongAccession</eventId><category>Scripted</category><triggerType>ScriptedPhase</triggerType><scenePhase>5</scenePhase><triggerTick>2100</triggerTick><speakerRole>Narrator</speakerRole><priority>80</priority><texts><li>郑桓公死于西周覆灭之际。公子掘突继承君位，是为郑武公。在王室动荡之中，郑国迎来了新的国君，也将踏上新的道路。</li></texts></RimHistory.Core.HistoricalDialogueCueDef>
+  <RimHistory.Core.HistoricalDialogueCueDef><defName>HR_ZW_END_NARRATION</defName><eventId>HE_ZhengWuGongAccession</eventId><category>Scripted</category><triggerType>HCS003LegacyDisabled</triggerType><scenePhase>5</scenePhase><triggerTick>2100</triggerTick><speakerRole>Narrator</speakerRole><priority>80</priority><texts><li>郑桓公死于西周覆灭之际。公子掘突继承君位，是为郑武公。在王室动荡之中，郑国迎来了新的国君，也将踏上新的道路。</li></texts></RimHistory.Core.HistoricalDialogueCueDef>
   <!-- 低优先级环境对白，每条配置最多出现一次且不写入最终报告。 -->
   <RimHistory.Core.HistoricalDialogueCueDef><defName>HR_ZW_AMB_001</defName><eventId>HE_ZhengWuGongAccession</eventId><category>Ambient</category><triggerType>AmbientPhase</triggerType><scenePhase>0</scenePhase><speakerRole>Official</speakerRole><priority>20</priority><recordInFinalReport>false</recordInFinalReport><recordInHistoricalLog>false</recordInHistoricalLog><texts><li>自王室遭难以来，已有许久不曾见到诸位。</li><li>不知东方如今是何情形。</li><li>先君在时，郑人尚有依靠。</li><li>今日迎立新君，但愿国中早日安定。</li><li>往后的路，恐怕还很长。</li></texts></RimHistory.Core.HistoricalDialogueCueDef>
   <RimHistory.Core.HistoricalDialogueCueDef><defName>HR_ZW_AMB_002</defName><eventId>HE_ZhengWuGongAccession</eventId><category>Ambient</category><triggerType>AmbientPhase</triggerType><scenePhase>1</scenePhase><speakerRole>Villager</speakerRole><priority>20</priority><recordInFinalReport>false</recordInFinalReport><recordInHistoricalLog>false</recordInHistoricalLog><texts><li>听说公子今日便要继承君位。</li><li>但愿往后能有些太平日子。</li><li>只盼家中老小都能平安。</li><li>今日来了许多平日难得一见的人。</li><li>听闻新君将承先君之志。</li></texts></RimHistory.Core.HistoricalDialogueCueDef>
@@ -103,7 +103,3 @@
   <RimHistory.Core.HistoricalDialogueCueDef><defName>HR_ZW_BANQUET_SERVED</defName><eventId>HE_ZhengWuGongAccession</eventId><category>Dynamic</category><triggerType>BanquetAllServed</triggerType><speakerRole>Host</speakerRole><priority>80</priority><texts><li>今日众宾皆得饱食，多谢筹备饭食之人的心意。</li></texts></RimHistory.Core.HistoricalDialogueCueDef>
   <RimHistory.Core.HistoricalDialogueCueDef><defName>HR_ZW_BANQUET_LAVISH_ALL</defName><eventId>HE_ZhengWuGongAccession</eventId><category>Dynamic</category><triggerType>BanquetAllLavish</triggerType><speakerRole>Host</speakerRole><priority>80</priority><texts><li>今日席面丰盛，众宾皆尽欢。多谢诸位用心筹备。</li></texts></RimHistory.Core.HistoricalDialogueCueDef>
 </Defs>
-
-
-
-

@@ -89,6 +89,7 @@ namespace RimHistory.Core
         public HistoricalCeremonySeatingRuntime seating;
         public HistoricalBanquetRuntime banquet;
         public HistoricalCeremonyLayoutContext layout;
+        public HistoricalCeremonyPerformanceRuntime performance;
 
         public void ExposeData()
         {
@@ -118,6 +119,7 @@ namespace RimHistory.Core
             Scribe_Deep.Look(ref seating, "seating");
             Scribe_Deep.Look(ref banquet, "banquet");
             Scribe_Deep.Look(ref layout, "ceremonyLayout");
+            Scribe_Deep.Look(ref performance, "formalPerformance");
             if (Scribe.mode == LoadSaveMode.PostLoadInit)
             {
                 temporaryActors = (temporaryActors ?? new List<Pawn>()).Where(pawn => pawn != null).Distinct().ToList();
@@ -342,6 +344,7 @@ namespace RimHistory.Core
             runtime.lastTick = currentTick;
             runtime.phaseTicks += delta;
             HistoricalAccessionDialogueService.Tick(instance, scene, runtime, map);
+            HistoricalCeremonyPerformanceService.Tick(instance, scene, runtime, map, currentTick);
             if (runtime.phase < 5 && (currentTick % 60) < Math.Max(1, delta))
                 HistoricalCeremonySpatialAssignmentService.Maintain(runtime, map);
 
@@ -381,14 +384,12 @@ namespace RimHistory.Core
             else if (runtime.phase == 3)
             {
                 int evaluationGraceTicks = HistoricalCeremonySeatingService.EvaluationGraceTicks(instance);
-                if (!runtime.resultApplied && runtime.phaseTicks >= Math.Min(evaluationGraceTicks,
-                    Math.Max(1, scene.acclamationTicks / 3)))
+                if (!runtime.resultApplied && runtime.phaseTicks >= Math.Max(evaluationGraceTicks, 1500))
                 {
                     HistoricalCeremonySeatingService.CaptureSnapshot(instance, map);
                     runtime.resultApplied = true;
                     RecordWitnesses(instance, scene, map, runtime);
-                    SendNotice("郑人共立公子掘突为新君。后世称郑武公。\n\n主持臣属：国不可无主，请公子承继。\n公子掘突：当承先君之志，安集郑人。\n\n人物称谓与对白为场景演绎。"
-                        , critical: true);
+                    SendNotice("郑人共立公子掘突为新君，后世称郑武公。历史结果按既定事件进程结算，现场礼仪演出仍继续进行。", critical: true);
                     instance.resultApplied = true;
                     instance.historicalGoalAchieved = true;
                     EasternZhouHistoricalRulerPatch.RefreshCurrentHistoricalRulers();

@@ -733,6 +733,7 @@ namespace RimHistory.Core.DynamicPopulation
         private static bool IsLegalSpeaker(Pawn pawn) => pawn?.Spawned == true && !pawn.Destroyed && !pawn.Dead
             && !pawn.Downed && !pawn.InMentalState && HistoricalVillageSocialPolicyService.IsRegisteredHistoricalVillager(pawn, out _)
             && !HistoricalCinematicManager.IsControlled(pawn) && !HistoricalCeremonySeatingService.IsControlled(pawn)
+            && !HistoricalCeremonyPerformanceService.IsControlled(pawn)
             && pawn.Awake() && pawn.CurJob?.def != JobDefOf.LayDown
             && !HealthAIUtility.ShouldSeekMedicalRest(pawn) && CivilianLife.DangerAt(pawn.Map, pawn.Position) == CivilianDanger.Safe;
 

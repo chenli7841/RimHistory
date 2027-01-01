@@ -966,10 +966,17 @@ namespace RimHistory.Core.DynamicPopulation
                 __result = new ThinkResult(ceremonyJob, null);
                 return false;
             }
+            if (HistoricalCeremonyPerformanceService.TryGetControlJob(___pawn, out Job performanceJob))
+            {
+                __0 = null;
+                __result = new ThinkResult(performanceJob, null);
+                return false;
+            }
             VillageFoodSupplyService.ClearStaleClaim(___pawn, record);
             VillageMealService.ClearStaleSession(___pawn, record);
             if (HistoricalCinematicManager.IsControlled(___pawn)
-                || HistoricalCeremonySeatingService.IsControlled(___pawn)) return true;
+                || HistoricalCeremonySeatingService.IsControlled(___pawn)
+                || HistoricalCeremonyPerformanceService.IsControlled(___pawn)) return true;
             if (record.ArrivalInProgress && VillageHousingSubQuestService.IsManagedHousingArrival(___pawn, record))
             {
                 if (VillageHousingSubQuestService.IsInsideAssignedHome(___pawn, record))

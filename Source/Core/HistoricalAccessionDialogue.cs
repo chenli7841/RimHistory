@@ -429,6 +429,7 @@ namespace RimHistory.Core
         private static void PlayAmbient(HistoricalEventInstance instance, HistoricalAccessionSceneRuntime runtime,
             Map map, HistoricalAccessionDialogueState state, int now)
         {
+            if (HistoricalCeremonyPerformanceService.IsRunning(instance)) return;
             if (runtime.phase < 0 || runtime.phase > 5 || runtime.phase == 3 || runtime.phase == 6) return;
             if (state.nextAmbientTick < 0) state.nextAmbientTick = now + Rand.RangeInclusive(300, 900);
             if (now < state.nextAmbientTick || now < state.speechUntilTick
@@ -447,6 +448,31 @@ namespace RimHistory.Core
             if (text == null) return;
             Emit(instance, cue, speaker, "环境对白", now, runtime.phase, cue.defName);
             state.lastAmbientText = text;
+        }
+
+        public static bool PlayPerformanceCue(HistoricalEventInstance instance, HistoricalAccessionSceneRuntime runtime,
+            Map map, string cueDefName, string stepId, string branchContext)
+        {
+            HistoricalDialogueCueDef cue = cueDefName.NullOrEmpty()
+                ? null : DefDatabase<HistoricalDialogueCueDef>.GetNamedSilentFail(cueDefName);
+            if (instance == null || runtime == null || cue == null)
+            {
+                Log.Warning("[RimHistory][HCS] Performance dialogue cue unavailable: " + (cueDefName ?? "<null>"));
+                return true;
+            }
+            Pawn speaker = ResolveSpeaker(instance, runtime, map, cue.speakerRole, null);
+            if (speaker == null && cue.allowSpeakerFallback)
+                speaker = ResolveFallbackSpeaker(runtime, map, cue.speakerRole);
+            if (speaker == null)
+            {
+                MarkUnavailable(instance, cue, "HCS003:" + stepId, "SpeakerUnavailable", Find.TickManager?.TicksGame ?? 0, runtime.phase);
+                return true;
+            }
+            string uniqueId = "HCS003:" + stepId;
+            if (WasPlayedOrQueued(State(instance), uniqueId)) return true;
+            Request(instance, cue, speaker, "正式演出 " + stepId + (branchContext.NullOrEmpty() ? "" : " / " + branchContext),
+                Find.TickManager?.TicksGame ?? 0, runtime.phase, uniqueId);
+            return true;
         }
 
         private static bool Request(HistoricalEventInstance instance, HistoricalDialogueCueDef cue, Pawn speaker,
@@ -473,7 +499,7 @@ namespace RimHistory.Core
                     speakerPawnLoadId = speaker?.GetUniqueLoadID(),
                     context = context,
                     expiresTick = now + cue.expirationTicks,
-                    queuedPhase = cue.category == "Scripted" ? phase : -1
+                    queuedPhase = cue.category == "Scripted" && cue.triggerType != "HCS003Manual" ? phase : -1
                 });
                 return true;
             }
@@ -486,7 +512,8 @@ namespace RimHistory.Core
             foreach (HistoricalPendingDialogueCue pending in state.pending.ToList())
             {
                 HistoricalDialogueCueDef cue = DefDatabase<HistoricalDialogueCueDef>.GetNamedSilentFail(pending.cueDefName);
-                if (cue == null || now > pending.expiresTick || cue.category == "Scripted" && pending.queuedPhase != runtime.phase)
+                if (cue == null || now > pending.expiresTick || cue.category == "Scripted"
+                    && pending.queuedPhase >= 0 && pending.queuedPhase != runtime.phase)
                 {
                     state.pending.Remove(pending);
                     if (cue != null) MarkUnavailable(instance, cue, pending.uniqueCueId, "ScenePhaseExpired", now, runtime.phase);
@@ -590,6 +617,8 @@ namespace RimHistory.Core
                 .Concat(map?.mapPawns?.AllPawnsSpawned ?? Enumerable.Empty<Pawn>())
                 .Where(pawn => (CivilianResidentIdentity.IsCivilianResident(pawn) || runtime?.crowd?.Contains(pawn) == true)
                     && CanSpeak(pawn, false)).RandomElementWithFallback();
+            if (role == "LocalResident") return (runtime?.residents ?? new List<Pawn>())
+                .Where(pawn => CanSpeak(pawn, false)).RandomElementWithFallback();
             if (role == "BanquetGuest") return runtime.banquet?.participants?.Where(item => item?.state == HistoricalBanquetParticipantState.Served)
                 .Select(item => item.pawn).Where(pawn => CanSpeak(pawn, false)).RandomElementWithFallback();
             if (role == "Official") return runtime.officials?.Where(pawn => CanSpeak(pawn, true)).RandomElementWithFallback()
@@ -607,6 +636,7 @@ namespace RimHistory.Core
             if (requestedRole == "Villager") return map?.mapPawns?.AllPawnsSpawned
                 .Where(pawn => CivilianResidentIdentity.IsCivilianResident(pawn) && CanSpeak(pawn, false))
                 .RandomElementWithFallback();
+            if (requestedRole == "LocalResident") return runtime?.residents?.Where(pawn => CanSpeak(pawn, false)).RandomElementWithFallback();
             // Official/elder/minister roles may be represented by another assigned official,
             // then the host. Ordinary villagers are never promoted to formal speakers.
             return runtime?.officials?.Where(pawn => CanSpeak(pawn, true)).RandomElementWithFallback()

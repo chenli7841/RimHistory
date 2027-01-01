@@ -75,6 +75,7 @@ namespace RimHistory.Core
             {
                 Pawn pawn = slot?.pawn;
                 if (pawn == null || !pawn.Spawned || pawn.Map != map || pawn.Dead || pawn.Downed
+                    || runtime.performance?.processionStarted == true && runtime.attendants?.Contains(pawn) == true
                     || runtime.seating?.assignments?.Any(item => item?.pawn == pawn && item.seat != null) == true
                     || !slot.targetCell.InBounds(map) || !IsUsable(slot.targetCell, map)) continue;
                 if (pawn.InMentalState || pawn.CurJob?.def == holdDef) continue;
@@ -113,6 +114,8 @@ namespace RimHistory.Core
                     && slot.targetCell.InBounds(pawn.Map)) == true);
             HistoricalCeremonyFormationSlot assignment = instance?.accessionScene?.layout?.slots?.FirstOrDefault(slot => slot?.pawn == pawn);
             if (assignment == null) return false;
+            if (instance.accessionScene.performance?.processionStarted == true
+                && instance.accessionScene.attendants?.Contains(pawn) == true) return false;
             if (instance.accessionScene.seating?.audienceInitialized == true
                 && instance.accessionScene.seating.assignments?.Any(item => item?.pawn == pawn && item.seat != null) == true) return false;
             if (CivilianResidentIdentity.IsCivilianResident(pawn)

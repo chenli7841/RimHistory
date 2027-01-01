@@ -53,6 +53,8 @@ namespace RimHistory.Core
         public IntVec3 standingCell = IntVec3.Invalid;
         public int reassignmentAttempts;
         public bool everAssigned;
+        public bool temporarilyStanding;
+        public IntVec3 temporaryStandingCell = IntVec3.Invalid;
 
         public void ExposeData()
         {
@@ -62,6 +64,8 @@ namespace RimHistory.Core
             Scribe_Values.Look(ref standingCell, "standingCell", IntVec3.Invalid);
             Scribe_Values.Look(ref reassignmentAttempts, "reassignmentAttempts", 0);
             Scribe_Values.Look(ref everAssigned, "everAssigned", false);
+            Scribe_Values.Look(ref temporarilyStanding, "temporarilyStanding", false);
+            Scribe_Values.Look(ref temporaryStandingCell, "temporaryStandingCell", IntVec3.Invalid);
         }
     }
 
@@ -389,6 +393,61 @@ namespace RimHistory.Core
             }
             runtime.audienceControlActive = false;
         }
+
+        public static void StandAudience(HistoricalEventInstance instance, Map map)
+        {
+            HistoricalCeremonySeatingRuntime runtime = instance?.accessionScene?.seating;
+            if (runtime == null || map == null || map.Disposed) return;
+            runtime.audienceControlActive = true;
+            HashSet<IntVec3> reserved = new HashSet<IntVec3>();
+            foreach (HistoricalCeremonySeatAssignment assignment in runtime.assignments ?? new List<HistoricalCeremonySeatAssignment>())
+            {
+                Pawn pawn = assignment?.pawn;
+                Building seat = assignment?.seat;
+                if (!IsActuallySeated(assignment, map) || pawn.InMentalState || pawn.Downed || pawn.Dead
+                    || CivilianLife.DangerAt(map, pawn.Position) != CivilianDanger.Safe
+                    || HealthAIUtility.ShouldSeekMedicalRest(pawn)) continue;
+                IntVec3 cell = GenAdj.CellsAdjacent8Way(seat).Where(candidate => candidate.InBounds(map) && candidate.Standable(map)
+                        && !reserved.Contains(candidate) && !OccupiedByPawnAt(candidate, map, pawn)
+                        && pawn.CanReach(candidate, PathEndMode.OnCell, Danger.Some))
+                    .OrderBy(candidate => candidate.DistanceToSquared(pawn.Position)).FirstOrDefault();
+                if (!cell.IsValid) continue;
+                assignment.temporarilyStanding = true;
+                assignment.temporaryStandingCell = cell;
+                reserved.Add(cell);
+                pawn.jobs?.EndCurrentJob(JobCondition.InterruptForced);
+                JobDef holdDef = DefDatabase<JobDef>.GetNamedSilentFail(HistoricalCeremonySpatialAssignmentService.HoldJobDefName);
+                if (holdDef == null) continue;
+                Job hold = JobMaker.MakeJob(holdDef, cell);
+                hold.playerForced = true;
+                pawn.jobs?.TryTakeOrderedJob(hold, JobTag.Misc);
+            }
+        }
+
+        public static void RestoreAudience(HistoricalEventInstance instance, Map map)
+        {
+            HistoricalCeremonySeatingRuntime runtime = instance?.accessionScene?.seating;
+            JobDef sitDef = DefDatabase<JobDef>.GetNamedSilentFail(JobDefName);
+            if (runtime == null || map == null || map.Disposed || sitDef == null) return;
+            foreach (HistoricalCeremonySeatAssignment assignment in runtime.assignments ?? new List<HistoricalCeremonySeatAssignment>())
+            {
+                Pawn pawn = assignment?.pawn;
+                Building seat = assignment?.seat;
+                if (!assignment.temporarilyStanding || pawn?.Spawned != true || pawn.Map != map || pawn.Dead || pawn.Downed
+                    || pawn.InMentalState || seat?.Spawned != true || seat.Map != map
+                    || !HistoricalSeatEvaluator.ReachableAndReservable(pawn, seat)) continue;
+                Job job = JobMaker.MakeJob(sitDef, seat, seat);
+                job.playerForced = true;
+                if (pawn.jobs?.TryTakeOrderedJob(job, JobTag.Misc) == true)
+                {
+                    assignment.temporarilyStanding = false;
+                    assignment.temporaryStandingCell = IntVec3.Invalid;
+                }
+            }
+        }
+
+        private static bool OccupiedByPawnAt(IntVec3 cell, Map map, Pawn except) =>
+            map.mapPawns?.AllPawnsSpawned?.Any(pawn => pawn != null && pawn != except && !pawn.Dead && pawn.Position == cell) == true;
 
         public static bool IsControlled(Pawn pawn)
         {

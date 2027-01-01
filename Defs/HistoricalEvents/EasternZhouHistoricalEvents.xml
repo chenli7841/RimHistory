@@ -308,8 +308,8 @@
     <attendantCount>4</attendantCount>
     <gatheringTicks>0</gatheringTicks>
     <narrationTicks>0</narrationTicks>
-    <entranceTicks>0</entranceTicks>
-    <acclamationTicks>5000</acclamationTicks>
+    <entranceTicks>833</entranceTicks>
+    <acclamationTicks>4167</acclamationTicks>
     <closingTicks>1</closingTicks>
     <socialReceptionTicks>5000</socialReceptionTicks>
     <privateAudienceTicks>3750</privateAudienceTicks>
